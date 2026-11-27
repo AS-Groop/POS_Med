@@ -131,7 +131,9 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
   let consistent = true;
   for (const l of sale.lines) {
     const gross = lineGross(l.packPrice, l.units, l.packSize);
-    if (l.gross !== gross || l.total !== gross - l.discount || l.vat !== vatIncluded(l.total, l.vatRateBp)) consistent = false;
+    // Qaytarish qatorida summa asl chekdagi summaning mutanosib ulushi, shuning uchun narx × miqdor tekshirilmaydi.
+    if (sale.type === 'sale' && (l.gross !== gross || l.total !== gross - l.discount)) consistent = false;
+    if (l.vat !== vatIncluded(l.total, l.vatRateBp)) consistent = false;
     total += l.total;
   }
   const paid = sale.payments.reduce((a, p) => a + p.amount, 0);

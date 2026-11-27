@@ -1,0 +1,150 @@
+/**
+ * Lokal API: kassir interfeysi yadro bilan shu orqali gaplashadi.
+ *
+ * Faqat 127.0.0.1 da tinglaydi. Himoya:
+ *  - Host sarlavhasi tekshiriladi (DNS rebinding ga qarshi);
+ *  - har bir so'rov sessiya cookie sini talab qiladi (HttpOnly, SameSite=Strict), u faqat
+ *    shu manzildan ochilgan sahifaga beriladi — boshqa sayt brauzer orqali kassaga buyruq bera olmaydi.
+ */
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import fastifyStatic from '@fastify/static';
+import { type ReceiptType, SaleError } from '@pos-med/domain';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { type Cart, type PosEngine, PosError } from './engine.ts';
+import { type ReceiptProductInfo, renderReceipt } from './receipt.ts';
+import type { Store } from './store.ts';
+
+const COOKIE = 'pos_session';
+
+const zMoney = z.number().int().nonnegative().max(9e15);
+const zPrescription = z.object({ kind: z.enum(['electronic', 'paper']), number: z.string().trim().min(1).max(80), verified: z.boolean().default(false), doctor: z.string().max(200).optional() });
+const zCart = z.object({
+  lines: z.array(z.object({ productId: z.string().uuid(), batchId: z.string().uuid().optional(), units: z.number().int().positive(), discount: zMoney.optional(), markingCodes: z.array(z.string().max(400)).max(500).optional(), prescription: zPrescription.nullable().optional() })).max(500),
+  receiptDiscount: zMoney.optional(),
+});
+const zPayment = z.object({ method: z.enum(['cash', 'card', 'qr']), amount: zMoney.positive(), cardType: z.enum(['personal', 'corporate', 'social']).optional(), rrn: z.string().max(40).optional(), socialCardMasked: z.string().max(20).optional() });
+
+export interface LocalApiOptions {
+  engine: PosEngine;
+  store: Store;
+  /** Yig'ilgan interfeys papkasi (bo'lsa shu serverdan beriladi). */
+  uiDir?: string;
+  port: number;
+}
+
+export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyInstance> {
+  const { engine, store } = options;
+  const app = Fastify({ logger: false });
+  const sessionToken = randomBytes(32).toString('base64url');
+  const allowedHosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`, '127.0.0.1:5174', 'localhost:5174']);
+
+  const hasSession = (cookieHeader: string | undefined): boolean => {
+    const value = cookieHeader?.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+    if (!value) return false;
+    const a = Buffer.from(value);
+    const b = Buffer.from(sessionToken);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+
+  app.addHook('onRequest', async (req, reply) => {
+    if (!allowedHosts.has(req.headers.host ?? '')) return reply.status(403).send({ error: { code: 'BAD_HOST', message: 'Ruxsat etilmagan manzil' } });
+    if (!req.url.startsWith('/api/')) return;
+    const site = req.headers['sec-fetch-site'];
+    if (site && site !== 'same-origin' && site !== 'none') return reply.status(403).send({ error: { code: 'CROSS_SITE', message: 'Boshqa saytdan so\'rov rad etildi' } });
+    if (req.url === '/api/bootstrap') return;
+    if (!hasSession(req.headers.cookie)) return reply.status(401).send({ error: { code: 'NO_SESSION', message: 'Sessiya yo\'q: sahifani qayta oching' } });
+  });
+
+  app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
+    if (err instanceof PosError) return reply.status(err.code === 'UNAUTHENTICATED' ? 401 : 422).send({ error: { code: err.code, message: err.message, details: err.details } });
+    if (err instanceof SaleError) return reply.status(422).send({ error: { code: err.code, message: err.message } });
+    if (err instanceof z.ZodError) return reply.status(400).send({ error: { code: 'VALIDATION', message: `${err.issues[0]?.path.join('.')}: ${err.issues[0]?.message}` } });
+    if (err.statusCode && err.statusCode < 500) return reply.status(err.statusCode).send({ error: { code: 'BAD_REQUEST', message: err.message } });
+    console.error(err);
+    return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Ichki xato' } });
+  });
+
+  // Sahifa ochilganda sessiya cookie sini beradi.
+  app.get('/api/bootstrap', async (_req, reply) => {
+    reply.header('set-cookie', `${COOKIE}=${sessionToken}; Path=/; HttpOnly; SameSite=Strict`);
+    return engine.status();
+  });
+
+  app.get('/api/status', async () => engine.status());
+  app.post('/api/activate', async (req) => {
+    const body = z.object({ serverUrl: z.string().url(), code: z.string().trim().min(8).max(8) }).parse(req.body);
+    await engine.activate(body.serverUrl, body.code.toUpperCase());
+    return engine.status();
+  });
+  app.post('/api/sync', async () => engine.sync());
+  app.post('/api/login', async (req) => {
+    const body = z.object({ login: z.string().min(1).max(60), password: z.string().min(1).max(200) }).parse(req.body);
+    return engine.login(body.login, body.password);
+  });
+  app.post('/api/logout', async () => {
+    engine.logout();
+    return { ok: true };
+  });
+
+  app.post('/api/shift/open', async (req) => engine.openShift(z.object({ openingCash: zMoney }).parse(req.body).openingCash));
+  app.post('/api/shift/close', async (req) => engine.closeShift(z.object({ countedCash: zMoney }).parse(req.body).countedCash));
+  app.get('/api/shift/report', async () => engine.shiftReport());
+  app.post('/api/cash', async (req) => {
+    const body = z.object({ direction: z.enum(['in', 'out']), amount: zMoney.positive(), reason: z.string().trim().min(1).max(300) }).parse(req.body);
+    engine.cashOperation(body.direction, body.amount, body.reason);
+    return { ok: true };
+  });
+
+  app.get('/api/search', async (req) => ({ items: engine.search(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
+  app.get('/api/analogs/:id', async (req) => ({ items: engine.analogs(z.object({ id: z.string().uuid() }).parse(req.params).id) }));
+  app.post('/api/scan', async (req) => engine.scan(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input));
+  app.post('/api/quote', async (req) => engine.quote(zCart.parse(req.body) as Cart));
+  app.post('/api/checkout', async (req) => {
+    const body = z.object({ cart: zCart, payments: z.array(zPayment).min(1).max(5) }).parse(req.body);
+    const sale = await engine.checkout(body.cart as Cart, body.payments);
+    void engine.sync();
+    return { sale, receiptText: receiptText(sale.id) };
+  });
+
+  app.get('/api/sales', async () => ({ items: engine.recentSales().map((s) => ({ id: s.id, number: s.number, type: s.type as ReceiptType, createdAt: s.createdAt, total: s.total, synced: s.synced, fiscalMode: s.fiscal.mode })) }));
+  app.get('/api/sales/by-number/:number', async (req) => {
+    const sale = engine.findSaleByNumber(z.object({ number: z.coerce.number().int().positive() }).parse(req.params).number);
+    return { sale, refundable: sale.type === 'sale' ? engine.refundable(sale.id) : [], receiptText: receiptText(sale.id) };
+  });
+  app.post('/api/refund', async (req) => {
+    const body = z
+      .object({ saleId: z.string().uuid(), items: z.array(z.object({ lineId: z.string().uuid(), units: z.number().int().positive() })).min(1), method: z.enum(['cash', 'card', 'qr']), cardType: z.enum(['personal', 'corporate', 'social']).optional() })
+      .parse(req.body);
+    const sale = await engine.refund(body.saleId, body.items, body.method, body.cardType);
+    void engine.sync();
+    return { sale, receiptText: receiptText(sale.id) };
+  });
+
+  app.get('/api/held', async () => ({ items: engine.listHeld() }));
+  app.post('/api/held', async (req) => {
+    const body = z.object({ cart: zCart, label: z.string().max(100).default('') }).parse(req.body);
+    return engine.hold(body.cart as Cart, body.label);
+  });
+  app.post('/api/held/:id/resume', async (req) => engine.resumeHeld(z.object({ id: z.string().uuid() }).parse(req.params).id));
+
+  function receiptText(saleId: string): string {
+    const sale = engine.getSale(saleId);
+    const config = engine.config!;
+    const products = new Map<string, ReceiptProductInfo>();
+    for (const l of sale.lines) {
+      const p = store.get<{ trade_name: string; unit_name: string; mxik_code: string | null }>('select trade_name, unit_name, mxik_code from products where id = ?', l.productId);
+      const barcode = store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 limit 1', l.productId)?.gtin ?? null;
+      if (p) products.set(l.productId, { name: p.trade_name, unitName: p.unit_name, mxikCode: p.mxik_code, barcode });
+    }
+    const cashier = store.get<{ full_name: string }>('select full_name from cashiers where id = ?', sale.cashierId)?.full_name ?? '';
+    return renderReceipt(sale, config, cashier, products);
+  }
+
+  if (options.uiDir && existsSync(options.uiDir)) {
+    await app.register(fastifyStatic, { root: options.uiDir });
+    app.setNotFoundHandler((req, reply) => (req.url.startsWith('/api/') ? reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Topilmadi' } }) : reply.sendFile('index.html')));
+  }
+  return app;
+}
