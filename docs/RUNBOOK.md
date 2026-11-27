@@ -27,11 +27,13 @@ pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
   Sozlamalar → Kassalar → «Faollashtirish kodi», yoki tugunni qayta ishga tushiring.
 - Obuna cheklovlarini ko'rish: operator panelida dorixonani oching → «Tahrirlash» → to'langan muddatni o'tmishdagi sanaga qo'ying
   (yoki «Obunani to'xtatish»), so'ng boshqaruv panelida «Hozir sinxronlash».
-- Namoyish tovarlari, MXIK va markirovka kodlari o'ylab topilgan. Markirovka kodini skaner o'rniga klaviaturadan kiritish mumkin:
-  `<GS>` yozuvi ajratuvchi belgi sifatida qabul qilinadi. Kod namunasi (Panadol, 93-qadoq):
-  `01047800010000441728083121DEMO000000093<GS>91EE06<GS>92bmFtb3lpc2g=`
+- Namoyish tovarlari, MXIK va markirovka kodlari o'ylab topilgan. **Skanersiz sinash:** markirovkasiz tovarlar (Tibbiy niqob, Askorbin
+  kislotasi, Shprits, Vitamin D3) kodsiz sotiladi. Markirovkali dorini sotish uchun boshqaruv panelida Kirim → o'tkazilgan hujjat →
+  qatordagi «Kodlar» tugmasini bosing, ro'yxat OXIRIDAGI kodlardan birini nusxalab (ular hali sotilmagan), kassaning qidiruv maydoniga
+  joylang va Enter bosing. Kodni qo'lda terishda ajratuvchi belgi o'rniga `<GS>` yozish mumkin.
 - Ma'lumotlar: `apps/hub/data/`, `apps/server/data/`, `apps/pos/data/` — uchalasi git'ga tushmaydi.
   Noldan boshlash uchun shu papkalarni o'chiring (kassa bazasi bilan birga faollashtirish, tugun bazasi bilan birga ulanish ham o'chadi).
+- Qo'llanmalarni PDF qilish: `node scripts/qollanma-pdf.mjs` → `docs/qollanma/pdf/` (git'ga kiritilmaydi, istalgan payt qayta yaratiladi).
 - Ishlab chiqishda interfeyslarni alohida (issiq qayta yuklash bilan) ochish: `pnpm dev:web` (5173), `pnpm dev:operator` (5175), `pnpm dev:pos` (5174).
 
 ## Dorixona tugunini o'rnatish (qoralama)

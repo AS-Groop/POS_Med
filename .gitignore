@@ -15,3 +15,7 @@ coverage/
 .vite/
 # Eski namoyish ma'lumotlari (qo'lda o'chirish mumkin)
 data-*/
+# PDF yaratishdagi vaqtinchalik HTML fayllar
+docs/qollanma/.pdf-*.html
+# Qo'llanmalarning PDF nusxalari: `node scripts/qollanma-pdf.mjs` bilan qayta yaratiladi
+docs/qollanma/pdf/

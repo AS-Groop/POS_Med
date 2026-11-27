@@ -22,6 +22,15 @@ Operatorda:           Markaziy server (+ Operator paneli)
 - Omborchi panelda kirim qiladi → kassa shu tovarni ko'radi va sotadi → chek panelga qaytadi.
 - Dorixona serveri markaziy serverdan obuna litsenziyasini oladi va unga o'z holatini yuboradi.
 
+## PDF ko'rinishi
+
+```
+node scripts/qollanma-pdf.mjs
+```
+
+Uchta fayl `docs/qollanma/pdf/` papkasida paydo bo'ladi (muqova, raqamlangan rasmlar, sahifa raqamlari bilan). PDF fayllar git'ga
+kiritilmaydi: ular har doim shu papkadagi `.md` fayllardan qayta yaratiladi, shuning uchun matnni faqat `.md` da tahrirlang.
+
 ## Suratlar haqida
 
 Suratlar `img/` papkasida, namoyish ma'lumotlarida olingan. Tovar nomlari tanish xalqaro nomlarga asoslangan, lekin narxlar, kodlar,

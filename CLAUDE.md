@@ -48,7 +48,7 @@ apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, 
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
-scripts/          screenshots.mjs — qo'llanma suratlarini namoyish ma'lumotlarida qayta oladi
+scripts/          screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
 
 DIQQAT: `apps/server` nomi tarixiy — bu markaziy server emas, dorixona tuguni. Markaziy server `apps/hub`.
