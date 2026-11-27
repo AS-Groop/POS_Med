@@ -31,7 +31,17 @@ pnpm demo:pos        # kassa, http://127.0.0.1:4310
 
 Kirish ma'lumotlari va kassani faollashtirish: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-Tekshiruv: `pnpm check` (typecheck, 64 ta test, yig'ish).
+Tekshiruv: `pnpm check` (typecheck, 65 ta test, yig'ish).
+
+## Foydalanuvchi qo'llanmalari
+
+Har bir sahifa va oyna surati bilan: [docs/qollanma](docs/qollanma/README.md).
+
+| Qo'llanma | Kim uchun |
+|---|---|
+| [1. Kassa](docs/qollanma/1-kassa.md) | Provizor-kassir |
+| [2. Boshqaruv paneli](docs/qollanma/2-boshqaruv-paneli.md) | Egasi, mudir, omborchi, buxgalter |
+| [3. Operator paneli](docs/qollanma/3-operator-paneli.md) | Xizmat ko'rsatuvchi |
 
 ## Hujjatlar
 
@@ -47,10 +57,6 @@ Tekshiruv: `pnpm check` (typecheck, 64 ta test, yig'ish).
 
 ## Ko'rinish
 
-| Operator: dorixona holati | Panel: obuna va ulanish |
-|---|---|
-| ![Operator](docs/screenshots/operator-dorixona-holati.jpg) | ![Obuna](docs/screenshots/panel-obuna-va-ulanish.jpg) |
-
-| Kassa: tekshiruvlar | Kassa: sinov cheki | Panel: kirim hujjati |
+| Kassa | Boshqaruv paneli | Operator paneli |
 |---|---|---|
-| ![Kassa savati](docs/screenshots/kassa-savat-tekshiruvlar.jpg) | ![Sinov cheki](docs/screenshots/kassa-chek-sinov-rejimi.jpg) | ![Kirim](docs/screenshots/panel-kirim-hujjati.jpg) |
+| ![Kassa](docs/qollanma/img/kassa/09-savat-tayyor.jpg) | ![Panel](docs/qollanma/img/panel/02-bosh-sahifa.jpg) | ![Operator](docs/qollanma/img/operator/02-umumiy-holat.jpg) |

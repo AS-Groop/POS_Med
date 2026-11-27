@@ -16,8 +16,10 @@ pnpm demo:server     # http://127.0.0.1:3000 — dorixona tuguni + boshqaruv pan
 pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
 ```
 
-- **Operator paneli** (3100): kirish ma'lumotlari `apps/hub/src/demo.ts` dagi `HUB_DEMO.operator` da.
-- **Boshqaruv paneli** (3000): `apps/server/src/seed.ts` dagi `DEMO.owner` (shuningdek `DEMO.cashier`, `DEMO.storekeeper`).
+- **Operator paneli** (3100): kirish ma'lumotlari `apps/hub/src/seed.ts` dagi `HUB_DEMO` da (administrator, hisob-kitob, qo'llab-quvvatlash).
+- **Boshqaruv paneli** (3000): `apps/server/src/seed.ts` dagi `DEMO` (egasi, mudir, kassir, omborchi, buxgalter, kuzatuvchi).
+- **Nima ko'rinadi:** dorixonada 52 ta dori, turli muddatli partiyalar, barcha hujjat turlari, 14 kunlik savdo va ogohlantirishlar;
+  markazda har xil obuna bosqichidagi 10 ta dorixona. Foydalanish tartibi: `docs/qollanma/`.
 - **Tugunni markazga ulash:** `pnpm demo:hub` chiqishidagi 8 belgili ulash kodini boshqaruv panelida «Sozlamalar → Obuna va ulanish» ga
   kiriting (manzil: `http://127.0.0.1:3100`). Shundan keyin operator panelida dorixona «Onlayn» bo'ladi, obuna nazorati yoqiladi.
   Kod muddati o'tsa: operator panelida dorixona → «Ulash kodi».

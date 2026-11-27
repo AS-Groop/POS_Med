@@ -13,3 +13,5 @@ data/
 .pglite/
 coverage/
 .vite/
+# Eski namoyish ma'lumotlari (qo'lda o'chirish mumkin)
+data-*/

@@ -10,9 +10,22 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 64 ta test (`packages/domain` 32, `apps/server` 13, `apps/pos` 11, `apps/hub` 8), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 65 ta test (`packages/domain` 32, `apps/server` 14, `apps/pos` 11, `apps/hub` 8), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
+
+## Qo'llanmalar va namoyish ma'lumotlari
+
+| Narsa | Holat |
+|---|---|
+| Foydalanuvchi qo'llanmalari: kassa, boshqaruv paneli, operator paneli (`docs/qollanma/`) | Tayyor — 108 ta surat, har bir sahifa va oyna qamralgan |
+| Suratlarni qayta olish skripti (`scripts/screenshots.mjs`, tizimdagi Edge orqali) | Tayyor |
+| Dorixona namoyish ma'lumotlari: 52 dori, 4 joy, barcha hujjat turlari va holatlari, 14 kunlik savdo, EHF, barcha rollar | Tayyor (test bilan) |
+| Markaz namoyish ma'lumotlari: har xil obuna bosqichidagi 10 dorixona, to'lovlar, onlayn/oflayn tugunlar | Tayyor |
+| Dorixona serveri va markaziy serverni o'rnatish bo'yicha foydalanuvchi qo'llanmasi | **Yo'q** — faqat RUNBOOK.md (dasturchi uchun); o'rnatuvchi paydo bo'lgach yoziladi |
+
+Suratga olish skripti interfeysning 100 dan ortiq holatini haqiqiy brauzerda bosib o'tadi; shu jarayonda barcha sahifa va oynalar ochilib
+tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqaruv paneli sahifalari ham).
 
 ## 1. Umumiy domen (`packages/domain`) — Tayyor
 
@@ -80,12 +93,12 @@ bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy Postg
 | Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), chek printeri, pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |
 | Bank terminali / QR-to'lov integratsiyasi | **Yo'q** — summa va RRN qo'lda kiritiladi |
 | Chegirma kiritish ekrani, bonus/ijtimoiy karta | Yadroda chegirma bor, ekranda kiritish yo'q; bonus/ijtimoiy karta yo'q |
+| Analoglar | Yadroda bor (`/api/analogs/:id`), ekranda alohida tugma yo'q — MNN bo'yicha qidiruvda ko'rinadi |
 
 ## 5. Veb-panel (`apps/web`)
 
-Barcha sahifalar yozilgan va yig'iladi. Qo'lda ochib ko'rilgan: kirish, bosh sahifa, qoldiq, kirim ro'yxati va hujjati.
-Qolgan sahifalar (ko'chirish, hisobdan chiqarish, inventarizatsiya, EHF, cheklar, hisobotlar, sozlamalar, audit) yozilgan,
-ular chaqiradigan server yo'llari testlangan, lekin ekranning o'zi qo'lda sinalmagan. Avtomatik UI testlari yo'q.
+Barcha sahifalar va oynalar yozilgan, yig'iladi va suratga olish skripti orqali haqiqiy brauzerda ochib ko'rilgan (58 ta surat).
+Skript sahifani ochadi va asosiy amallarni bajaradi, lekin natijani tekshirmaydi: tasdiqlovchi avtomatik UI testlari hali yo'q.
 
 Qo'shimcha: «Sozlamalar → Obuna va ulanish» (holat, markazga ulash, eksport) qo'lda ochib ko'rilgan; obuna ogohlantirishi va
 tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'lda sinalmagan (server tomoni testlangan).
@@ -108,9 +121,9 @@ tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'
 
 ## 7. Operator paneli (`apps/operator`)
 
-Barcha sahifalar yozilgan va yig'iladi. Qo'lda ochib ko'rilgan (haqiqiy tugun ulangan holda): kirish, umumiy holat, dorixona tafsiloti.
-Yozilgan, lekin ekranda qo'lda sinalmagan: dorixona yaratish, to'lov, to'xtatish, tahrirlash, ma'lumot nusxasi oynasi, tariflar, operatorlar,
-jurnal (ular chaqiradigan server yo'llari testlangan).
+Barcha sahifalar va oynalar yozilgan, yig'iladi va suratga olish skripti orqali haqiqiy brauzerda, haqiqiy tugun ulangan holda ochib
+ko'rilgan (23 ta surat). To'lovni saqlash, obunani to'xtatish va dorixona yaratish oynalari ochilgan va to'ldirilgan, lekin ekrandan
+yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 
 ## Ma'lum cheklovlar va texnik qarz
 

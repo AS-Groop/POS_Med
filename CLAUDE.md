@@ -6,6 +6,9 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 
 ## Doimiy qoidalar
 
+0. **Interfeys o'zgarsa, qo'llanma ham o'zgaradi.** Sahifa, oyna, tugma yoki xabar matni o'zgarganda `docs/qollanma/` dagi tegishli
+   bo'limni yangilang va suratlarni `scripts/screenshots.mjs` bilan qayta oling (tartibi `docs/qollanma/README.md` da).
+   Qo'llanmada faqat haqiqatda ishlaydigan narsa yoziladi; yo'q imkoniyatlar har bir qo'llanmaning "Hali yo'q" bo'limida.
 1. **Hujjatlarni yuritish majburiy.** Har bir mazmunli o'zgarishda shu faylni va `docs/` ichidagi tegishli hujjatni
    o'sha o'zgarish bilan birga yangilang. Ayniqsa `docs/STATUS.md` (nima tayyor, nima qoralama) doim haqiqatga mos bo'lsin.
    Bu Azizning doimiy talabi: keyingi sessiya kontekstsiz boshlanadi.
@@ -44,6 +47,8 @@ apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tu
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS
+docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
+scripts/          screenshots.mjs — qo'llanma suratlarini namoyish ma'lumotlarida qayta oladi
 ```
 
 DIQQAT: `apps/server` nomi tarixiy — bu markaziy server emas, dorixona tuguni. Markaziy server `apps/hub`.
@@ -60,7 +65,9 @@ pnpm demo:pos         # kassa (sinov fiskal rejimi), http://127.0.0.1:4310
 pnpm dev:web | dev:operator | dev:pos    # interfeyslarni issiq qayta yuklash bilan (5173 / 5175 / 5174)
 ```
 
-Namoyish kirish ma'lumotlari: tugun — `apps/server/src/seed.ts` dagi `DEMO`; markaz — `apps/hub/src/demo.ts` dagi `HUB_DEMO`.
+Namoyish kirish ma'lumotlari: tugun — `apps/server/src/seed.ts` dagi `DEMO` (barcha rollar); markaz — `apps/hub/src/seed.ts` dagi `HUB_DEMO`.
+Namoyish ma'lumotlari boy (52 dori, barcha hujjat turlari, 14 kunlik savdo, 10 ta dorixona): yangi holat qo'shilsa seed fayllariga ham qo'shing
+(`apps/server/test/seed.test.ts` qamrovni tekshiradi).
 Kassa faollashtirish kodi `pnpm demo:server`, tugunni ulash kodi `pnpm demo:hub` chiqishida. Batafsil: `docs/RUNBOOK.md`.
 Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/data` papkalarini o'chiring
 (faqat foydalanuvchi roziligi bilan — u yerda lokal baza bor).
