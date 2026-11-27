@@ -1,5 +1,5 @@
 /** Markaziy server API mijozi. Token faqat shu brauzer oynasi xotirasida (sessionStorage) saqlanadi. */
-import { type Permission, type Role, can } from '@pos-med/domain';
+import { type LicenseStatus, type Permission, type Role, can } from '@pos-med/domain';
 import { useCallback, useEffect, useState } from 'react';
 
 const TOKEN_KEY = 'posmed.token';
@@ -43,6 +43,19 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', pat
   return data as T;
 }
 
+/** Faylni yuklab oladi (eksport). Token sarlavhada ketishi uchun oddiy havola o'rniga fetch ishlatiladi. */
+export async function download(path: string, filename: string): Promise<void> {
+  const token = getToken();
+  const response = await fetch(`/api${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) throw new ApiError(response.status, 'DOWNLOAD', 'Faylni yuklab bo\'lmadi');
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
 export const qs = (params: Record<string, string | number | boolean | null | undefined>): string => {
   const parts = Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`);
   return parts.length ? `?${parts.join('&')}` : '';
@@ -69,6 +82,8 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []): { data: T
 export interface Session {
   user: { id: string; login: string; fullName: string; role: Role; branchId: string | null };
   org: { id: string; name: string; tin: string; vatPayer: boolean; settings: any };
+  /** Obuna holati; null — litsenziya nazorati yoqilmagan. */
+  license: LicenseStatus | null;
   branches: { id: string; name: string; address: string; active: boolean }[];
   locations: { id: string; branchId: string; name: string; kind: 'sale' | 'storage' | 'quarantine' | 'fridge'; active: boolean }[];
 }

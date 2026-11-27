@@ -16,8 +16,10 @@
     "dev:server": "pnpm --filter @pos-med/server dev",
     "dev:web": "pnpm --filter @pos-med/web dev",
     "dev:pos": "pnpm --filter @pos-med/pos dev",
-    "demo:server": "pnpm --filter @pos-med/server demo",
-    "demo:pos": "pnpm --filter @pos-med/pos demo"
+    "demo:server": "pnpm --filter @pos-med/web build && pnpm --filter @pos-med/server demo",
+    "demo:pos": "pnpm --filter @pos-med/pos demo",
+    "dev:operator": "pnpm --filter @pos-med/operator dev",
+    "demo:hub": "pnpm --filter @pos-med/operator build && pnpm --filter @pos-med/hub demo"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

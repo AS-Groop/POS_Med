@@ -7,25 +7,61 @@
 
 ## Namoyish (PostgreSQL siz)
 
-Uchta terminalda:
+To'rtta terminalda (markaziy server ixtiyoriy — usiz ham dorixona tomoni ishlaydi):
 
 ```
 pnpm install
-pnpm demo:server     # http://127.0.0.1:3000 — birinchi ishga tushishda namoyish ma'lumotlari yuklanadi
-pnpm dev:web         # http://127.0.0.1:5173 — boshqaruv paneli
+pnpm demo:hub        # http://127.0.0.1:3100 — markaziy server + operator paneli (siz uchun)
+pnpm demo:server     # http://127.0.0.1:3000 — dorixona tuguni + boshqaruv paneli
 pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
 ```
 
-- Panelga kirish: login va parol `apps/server/src/seed.ts` dagi `DEMO.owner` da (shuningdek `DEMO.cashier`, `DEMO.storekeeper`).
-- Kassani faollashtirish: `pnpm demo:server` chiqishidagi 8 belgili kod (30 daqiqa amal qiladi). Muddati o'tsa — panelda
-  Sozlamalar → Kassalar → «Faollashtirish kodi», yoki serverni qayta ishga tushiring.
+- **Operator paneli** (3100): kirish ma'lumotlari `apps/hub/src/demo.ts` dagi `HUB_DEMO.operator` da.
+- **Boshqaruv paneli** (3000): `apps/server/src/seed.ts` dagi `DEMO.owner` (shuningdek `DEMO.cashier`, `DEMO.storekeeper`).
+- **Tugunni markazga ulash:** `pnpm demo:hub` chiqishidagi 8 belgili ulash kodini boshqaruv panelida «Sozlamalar → Obuna va ulanish» ga
+  kiriting (manzil: `http://127.0.0.1:3100`). Shundan keyin operator panelida dorixona «Onlayn» bo'ladi, obuna nazorati yoqiladi.
+  Kod muddati o'tsa: operator panelida dorixona → «Ulash kodi».
+- **Kassani faollashtirish:** `pnpm demo:server` chiqishidagi kod (30 daqiqa). Muddati o'tsa — boshqaruv panelida
+  Sozlamalar → Kassalar → «Faollashtirish kodi», yoki tugunni qayta ishga tushiring.
+- Obuna cheklovlarini ko'rish: operator panelida dorixonani oching → «Tahrirlash» → to'langan muddatni o'tmishdagi sanaga qo'ying
+  (yoki «Obunani to'xtatish»), so'ng boshqaruv panelida «Hozir sinxronlash».
 - Namoyish tovarlari, MXIK va markirovka kodlari o'ylab topilgan. Markirovka kodini skaner o'rniga klaviaturadan kiritish mumkin:
   `<GS>` yozuvi ajratuvchi belgi sifatida qabul qilinadi. Kod namunasi (Panadol, 93-qadoq):
   `01047800010000441728083121DEMO000000093<GS>91EE06<GS>92bmFtb3lpc2g=`
-- Ma'lumotlar: `apps/server/data/` (PGlite, namoyish kalitlari) va `apps/pos/data/` (kassa bazasi, qurilma kaliti). Ikkalasi git'ga tushmaydi.
-  Noldan boshlash uchun ikkala papkani o'chiring (kassa bazasi bilan birga faollashtirish ham o'chadi).
+- Ma'lumotlar: `apps/hub/data/`, `apps/server/data/`, `apps/pos/data/` — uchalasi git'ga tushmaydi.
+  Noldan boshlash uchun shu papkalarni o'chiring (kassa bazasi bilan birga faollashtirish, tugun bazasi bilan birga ulanish ham o'chadi).
+- Ishlab chiqishda interfeyslarni alohida (issiq qayta yuklash bilan) ochish: `pnpm dev:web` (5173), `pnpm dev:operator` (5175), `pnpm dev:pos` (5174).
 
-## Ishchi server
+## Dorixona tugunini o'rnatish (qoralama)
+
+```
+pnpm --filter @pos-med/web build
+pnpm --filter @pos-med/server node     # NODE_DATA_DIR, PORT (3000), HOST (0.0.0.0), DATABASE_URL (ixtiyoriy), LICENSE_MODE (enforce)
+```
+
+1. Tugun dorixonadagi doim yoniq turadigan kompyuterda ishlaydi. Panel: `http://<tugun-manzili>:3000`. Kassalar faollashtirishda shu manzilni kiritadi.
+2. Brauzerda birinchi marta: `POST /setup` (hozircha ekran yo'q — so'rov qo'lda yoki skript bilan), keyin kirish.
+3. `enforce` rejimida ulanmagan tugun faqat ko'rish rejimida: «Sozlamalar → Obuna va ulanish» da markaz manzili va ulash kodini kiriting.
+   Tugundagi tashkilot STIR i markazdagi dorixona STIR i bilan bir xil bo'lishi shart.
+4. Baza: `DATABASE_URL` berilsa PostgreSQL (tavsiya), berilmasa o'rnatilgan PGlite (`NODE_DATA_DIR/pglite`).
+5. Zaxira: `NODE_DATA_DIR` ni muntazam nusxalang. Markazdagi nusxa hozircha faqat ko'rish uchun (avtomatik tiklash yo'q).
+
+Hali yo'q: o'rnatuvchi, Windows xizmati sifatida ishga tushirish, HTTPS, birinchi sozlash ekrani, avtoyangilanish.
+
+## Markaziy serverni joylashtirish (operator)
+
+`.env`: `DATABASE_URL`, `JWT_SECRET` (≥32 belgi), `SECRETS_KEY` (64 hex — litsenziya imzosining maxfiy kaliti shu bilan shifrlanadi; yo'qotilsa
+barcha tugunlarni qayta ulash kerak), `PORT` (3100), `CORS_ORIGINS`.
+
+```
+pnpm --filter @pos-med/operator build
+pnpm --filter @pos-med/hub start       # migratsiyalar avtomatik; operator paneli shu manzilda
+```
+
+Birinchi administrator: `POST /setup`. Server oldiga HTTPS qo'ying — tugunlar internet orqali ulanadi. Bazani kunlik zaxiralang:
+unda to'lovlar tarixi, litsenziya kaliti va barcha dorixonalar nusxasi bor.
+
+## Tugunni PostgreSQL bilan ishga tushirish (ilgari "ishchi server")
 
 1. Baza va rollar (superuser sifatida, bir marta):
    ```sql

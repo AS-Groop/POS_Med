@@ -1,11 +1,11 @@
 import { ROLES, ROLE_LABELS_UZ } from '@pos-med/domain';
 import { Field, Modal, dateTimeUz, useAction } from '@pos-med/ui';
 import { useState } from 'react';
-import { LOCATION_KIND, type Session, api, useLoad } from '../api.ts';
+import { LOCATION_KIND, type Session, api, download, todayIso, useLoad } from '../api.ts';
 
 export function AdminPage(props: { session: Session }) {
-  const [tab, setTab] = useState<'users' | 'registers' | 'structure' | 'rules'>('users');
-  const tabs: [typeof tab, string][] = [['users', 'Foydalanuvchilar'], ['registers', 'Kassalar'], ['structure', 'Filiallar va joylar'], ['rules', 'Qoidalar']];
+  const [tab, setTab] = useState<'users' | 'registers' | 'structure' | 'rules' | 'node'>('users');
+  const tabs: [typeof tab, string][] = [['users', 'Foydalanuvchilar'], ['registers', 'Kassalar'], ['structure', 'Filiallar va joylar'], ['rules', 'Qoidalar'], ['node', 'Obuna va ulanish']];
   return (
     <div>
       <div className="page-head"><h1>Sozlamalar</h1></div>
@@ -14,6 +14,7 @@ export function AdminPage(props: { session: Session }) {
       {tab === 'registers' && <Registers session={props.session} />}
       {tab === 'structure' && <Structure session={props.session} />}
       {tab === 'rules' && <Rules session={props.session} />}
+      {tab === 'node' && <NodePanel />}
     </div>
   );
 }
@@ -196,6 +197,88 @@ function Rules(props: { session: Session }) {
         {bool('receipt', 'requireMarkingCodes', 'Markirovkalangan tovar kirimida har bir qadoq kodi majburiy')}
       </div>
       <div><button className="btn primary" disabled={busy} onClick={() => run(async () => { await api('PATCH', '/org/settings', s); }, 'Qoidalar saqlandi')}>Saqlash</button></div>
+    </div>
+  );
+}
+
+const STAGE: Record<string, { cls: string; label: string }> = {
+  active: { cls: 'ok', label: 'Faol' },
+  grace: { cls: 'warn', label: 'Imtiyozli davr' },
+  restricted: { cls: 'danger', label: 'Cheklangan' },
+  suspended: { cls: 'danger', label: 'To\'xtatilgan' },
+};
+const MODULE: Record<string, string> = { edo: 'EHF (Didox)', reports: 'Hisobotlar', multi_branch: 'Bir nechta filial' };
+
+/** Markaziy serverga ulanish, obuna holati va ma'lumotni yuklab olish. */
+function NodePanel() {
+  const { data, reload } = useLoad<any>('/node/status');
+  const [hubUrl, setHubUrl] = useState('');
+  const [code, setCode] = useState('');
+  const [from, setFrom] = useState(`${todayIso().slice(0, 8)}01`);
+  const [to, setTo] = useState(todayIso());
+  const [busy, run] = useAction();
+  if (!data) return <div className="empty">Yuklanmoqda…</div>;
+  const license = data.license;
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <div className="row spread">
+          <h2>Obuna</h2>
+          {license ? <span className={`badge ${STAGE[license.stage]!.cls}`}>{STAGE[license.stage]!.label}</span> : <span className="badge">Nazorat yoqilmagan</span>}
+        </div>
+        {license ? (
+          <>
+            <div className={`alert ${license.stage === 'active' && !license.warning ? 'ok' : license.stage === 'active' ? 'warn' : 'danger'}`}>{license.message}</div>
+            <div className="grid4">
+              <div className="stat"><span className="label">Tarif</span><b>{license.plan ?? '—'}</b></div>
+              <div className="stat"><span className="label">To'langan muddat</span><b>{license.paidUntil ?? '—'}</b></div>
+              <div className="stat"><span className="label">Kassalar / filiallar chegarasi</span><b>{license.maxRegisters} / {license.modules.includes('multi_branch') ? license.maxBranches : 1}</b></div>
+              <div className="stat"><span className="label">Qo'shimcha modullar</span><b>{license.modules.length ? license.modules.map((m: string) => MODULE[m] ?? m).join(', ') : 'yo\'q'}</b></div>
+            </div>
+          </>
+        ) : (
+          <p className="muted">Bu tugun markaziy serverga ulanmagan va obuna nazorati qo'llanmayapti (namoyish yoki ishlab chiqish rejimi).</p>
+        )}
+      </div>
+
+      <div className="card stack">
+        <div className="row spread">
+          <h2>Markaziy server bilan aloqa</h2>
+          {data.enrolled && <button className="btn" disabled={busy} onClick={() => run(async () => { const r = await api('POST', '/node/sync'); reload(); if (!r.ok) throw new Error(r.error ?? 'Aloqa yo\'q'); }, 'Sinxronlandi')}>Hozir sinxronlash</button>}
+        </div>
+        {data.enrolled ? (
+          <div className="stack">
+            <div className="grid3">
+              <div className="stat"><span className="label">Manzil</span><b>{data.hubUrl}</b></div>
+              <div className="stat"><span className="label">Tashkilot (shartnoma bo'yicha)</span><b>{data.tenantName}</b></div>
+              <div className="stat"><span className="label">Oxirgi aloqa</span><b>{dateTimeUz(data.lastContactAt)}</b></div>
+            </div>
+            {data.lastError && <div className="alert warn small">Oxirgi urinish: {data.lastError}. Dastur ishlashda davom etadi; aloqa tiklangach ma'lumot o'zi yuboriladi.</div>}
+          </div>
+        ) : (
+          <div className="stack">
+            <p className="muted">Xizmat ko'rsatuvchidan bir martalik ulash kodini oling. Ulangach obuna holati shu yerda ko'rinadi, ma'lumotlaringizning zaxira nusxasi esa markaziy serverga yuborib turiladi.</p>
+            <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+              <div className="grow"><Field label="Markaziy server manzili"><input className="input" placeholder="https://..." value={hubUrl} onChange={(e) => setHubUrl(e.target.value)} /></Field></div>
+              <Field label="Ulash kodi"><input className="input" style={{ width: 160, letterSpacing: '0.15em', textTransform: 'uppercase' }} maxLength={8} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /></Field>
+              <button className="btn primary" disabled={busy || code.length !== 8 || !hubUrl} onClick={() => run(async () => { await api('POST', '/node/enroll', { hubUrl, code }); window.location.reload(); }, 'Ulandi')}>Ulash</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="card stack">
+        <h2>Ma'lumotni yuklab olish</h2>
+        <p className="muted">Ma'lumotlaringiz sizniki: obuna holatidan qat'i nazar ularni istalgan payt yuklab olishingiz mumkin (CSV, Excel'da ochiladi).</p>
+        <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+          <button className="btn" disabled={busy} onClick={() => run(() => download('/export/products.csv', 'tovarlar.csv'))}>Tovarlar</button>
+          <button className="btn" disabled={busy} onClick={() => run(() => download('/export/stock.csv', 'qoldiq.csv'))}>Qoldiq</button>
+          <span className="grow" />
+          <Field label="Sanadan"><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="Sanagacha"><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <button className="btn" disabled={busy} onClick={() => run(() => download(`/export/sales.csv?from=${from}&to=${to}`, `cheklar_${from}_${to}.csv`))}>Cheklar</button>
+        </div>
+      </div>
     </div>
   );
 }

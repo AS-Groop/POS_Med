@@ -35,6 +35,7 @@ export interface Status {
   shift: { id: string; opened_at: string; opening_cash: number } | null;
   offline: OfflineState;
   lock: { code: string; message: string } | null;
+  license: { stage: string; warning: boolean; paidUntil: string | null; message: string } | null;
   fiscal: { ready: true; mode: 'fiscal' | 'test'; notice?: string } | { ready: false; reason: string };
   pendingEvents: number;
   rejectedEvents: number;

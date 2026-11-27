@@ -22,7 +22,26 @@ qolganlari — ishlab chiqishdagi tanlov, u o'zgartirishi mumkin.
 11. **Standart siyosat qat'iy:** Rx retseptsiz sotilmaydi, markirovkali tovar kodsiz sotilmaydi va kirim qilinmaydi. Sozlamada yumshatish mumkin.
 12. **Qaytgan dori karantinga**, qayta sotuvga emas.
 
+## 2026-11-27 — dorixonada oflayn ishlash va operator nazorati (Aziz talabi)
+
+Aziz talabi: kassa ham, boshqaruv paneli ham dorixonada o'rnatiladi va internet uzilganda ishlaydi; asosiy server Azizda,
+u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
+
+13. **Dorixona tuguni + markaziy server.** Avvalgi server dorixona ichidagi tugunga aylandi (kod o'zgarmadi, ustiga litsenziya va
+    markaz bilan aloqa qo'shildi); operator uchun alohida `apps/hub` va `apps/operator` yozildi. Muqobil — panelni brauzerda oflayn
+    keshlash — ombor amallarini ikki tomonda ziddiyatsiz yuritishni talab qilardi va ancha murakkab.
+14. **Litsenziya imzolangan va oflayn tekshiriladi**, alohida "token tarqatish" yo'q: u mavjud fon aloqasi orqali yangilanadi.
+15. **Cheklash bosqichma-bosqich**, ko'rish va eksport hech qachon yopilmaydi, kassa cheki har doim qabul qilinadi.
+    Standart: 5 kun imtiyozli + 10 kun cheklangan; har bir dorixona uchun sozlanadi.
+16. **Markazda nusxa umumiy ko'rinishda (jsonb)**, sxema takrorlanmaydi. Operator ko'rishi sababli va jurnal bilan.
+17. **To'lov qo'lda qayd qilinadi** (bank o'tkazmasi, naqd). To'lov tizimlari (Click, Payme) bilan avtomatik bog'lash keyingi bosqich.
+
 ## Azizdan kutilayotgan qarorlar
+
+- Obuna nimaga qarab hisoblanadi: hozir tarifda kassalar va filiallar soni chegarasi bor, narx esa oylik bitta summa.
+  Har bir kassa uchun alohida narx kerak bo'lsa, tarif modeli o'zgartiriladi.
+- Bir nechta binodagi filiallar: bitta tugunga tarmoq orqali ulanish yetarlimi yoki har bir filialda o'z tuguni (oflayn) kerakmi.
+- Imtiyozli va cheklangan davr uzunligi, sotuvni to'liq to'xtatish sharti — ofertada qanday yoziladi (huquqshunos bilan).
 
 - Fiskalizatsiya yo'li: A (reyestrdagi hamkor kassa) yoki C (o'z virtual kassani reyestrga kiritish). `FiscalModule` ning haqiqiy amalga oshirilishi shunga bog'liq.
 - Desktop qobig'i va o'rnatuvchi qachon kerak (birinchi sinov dorixonasi oldidan).

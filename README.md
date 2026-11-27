@@ -1,11 +1,20 @@
 # POS_Med
 
-O'zbekistondagi dorixonalar uchun tizim. Uch qism bitta platformada:
+O'zbekistondagi dorixonalar uchun tizim. Beshta dastur, ikki tomonda:
 
-1. **Kassa (POS)** — dorixona kompyuterida lokal ishlaydi: skaner, partiya va muddat nazorati, markirovka kodlari, retsept,
-   narx chegarasi; internet uzilganda ham sotadi va cheklarni navbatda saqlaydi.
-2. **Markaziy server** — ko'p dorixona uchun: ombor hisobi, kassalar bilan sinxron, EHF (Didox) orqali kirim.
-3. **Boshqaruv veb-paneli** — kirim-chiqim, inventarizatsiya, narxlar, hisobotlar, foydalanuvchilar va kassalar.
+**Dorixonada (internetsiz ham ishlaydi)**
+
+1. **Kassa (POS)** — skaner, partiya va muddat nazorati, markirovka kodlari, retsept, narx chegarasi; cheklarni navbatda saqlaydi.
+2. **Dorixona tuguni** — dorixonadagi lokal server: ombor hisobi, kassalar bilan sinxron, EHF (Didox) orqali kirim.
+3. **Boshqaruv paneli** — kirim-chiqim, inventarizatsiya, narxlar, hisobotlar, foydalanuvchilar; tugunning o'zidan ochiladi.
+
+**Xizmat ko'rsatuvchida (operator)**
+
+4. **Markaziy server** — dorixonalar, tariflar, to'lovlar, imzolangan litsenziya, tugunlar holati, ma'lumot nusxasi.
+5. **Operator paneli** — barcha dorixonalarni kuzatish, obunani boshqarish.
+
+Obuna to'lanmasa cheklash bosqichma-bosqich: avval ogohlantirish, keyin imtiyozli davr, keyin qo'shimcha bo'limlar yopiladi,
+eng oxirida sotuv to'xtaydi. Dorixona o'z ma'lumotini har doim ko'ra oladi va yuklab ola oladi.
 
 > **Muhim.** Tizim hali haqiqiy savdoda ishlatishga tayyor emas: fiskal modul bilan integratsiya yo'q (protokol operator bilan
 > shartnomadan keyin beriladi). Sinov rejimida urilgan cheklar **fiskal chek emas** va shunday deb belgilanadi.
@@ -15,14 +24,14 @@ O'zbekistondagi dorixonalar uchun tizim. Uch qism bitta platformada:
 
 ```
 pnpm install
-pnpm demo:server     # 1-terminal: server, http://127.0.0.1:3000
-pnpm dev:web         # 2-terminal: boshqaruv paneli, http://127.0.0.1:5173
-pnpm demo:pos        # 3-terminal: kassa, http://127.0.0.1:4310
+pnpm demo:hub        # markaziy server + operator paneli, http://127.0.0.1:3100
+pnpm demo:server     # dorixona tuguni + boshqaruv paneli, http://127.0.0.1:3000
+pnpm demo:pos        # kassa, http://127.0.0.1:4310
 ```
 
 Kirish ma'lumotlari va kassani faollashtirish: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-Tekshiruv: `pnpm check` (typecheck, 50 ta test, yig'ish).
+Tekshiruv: `pnpm check` (typecheck, 64 ta test, yig'ish).
 
 ## Hujjatlar
 
@@ -37,6 +46,10 @@ Tekshiruv: `pnpm check` (typecheck, 50 ta test, yig'ish).
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Qabul qilingan va kutilayotgan qarorlar |
 
 ## Ko'rinish
+
+| Operator: dorixona holati | Panel: obuna va ulanish |
+|---|---|
+| ![Operator](docs/screenshots/operator-dorixona-holati.jpg) | ![Obuna](docs/screenshots/panel-obuna-va-ulanish.jpg) |
 
 | Kassa: tekshiruvlar | Kassa: sinov cheki | Panel: kirim hujjati |
 |---|---|---|

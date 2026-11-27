@@ -1,5 +1,8 @@
 # API ma'lumotnomasi
 
+Ikki server bor: **dorixona tuguni** (`apps/server`, quyida "Tugun") va **markaziy server** (`apps/hub`, oxirgi bo'lim).
+Ikkalasi ham yo'llarni `/api` prefiksi bilan ham qabul qiladi (panel shu serverdan berilganda).
+
 Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/src/modules/*.ts` da, kassa↔server formatlari
 `packages/domain/src/wire.ts` da. Yo'l qo'shilganda yoki o'zgarganda bu fayl ham yangilanadi; xatti-harakat
 `apps/server/test/server.test.ts` bilan tekshiriladi.
@@ -12,7 +15,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
   409 holat ziddiyati, 422 hujjatni o'tkazib bo'lmadi (`details.errors[]`), 423 kirish bloklangan.
 - Veb-panel ishlab chiqishda `/api/...` orqali murojaat qiladi (Vite proksi prefiksni olib tashlaydi).
 
-## Markaziy server
+## Tugun (dorixonadagi server)
 
 | Yo'l | Huquq | Vazifa |
 |---|---|---|
@@ -50,6 +53,14 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /edo/links` | `edo.use` | Qatorni tovar kartochkasiga bog'lash (eslab qolinadi) |
 | `POST /edo/documents/:id/create-receipt` | `stock.receive` | EHFdan kirim qoralamasi |
 
+| `GET /node/status` | kirgan | Markazga ulanish va obuna holati |
+| `POST /node/enroll` `{ hubUrl, code }` | `org.manage` | Tugunni markaziy serverga ulash (bir martalik kod) |
+| `POST /node/sync` | `org.manage` | Markaz bilan hozir aloqa qilish |
+| `GET /export/products.csv` · `/export/stock.csv` · `/export/sales.csv?from=&to=` | o'qish huquqi | Ma'lumotni yuklab olish; obuna holatidan qat'i nazar ochiq |
+
+Obuna sababli yopilgan amal `402 { error: { code: "SUBSCRIPTION", message, details: { stage, paidUntil } } }` qaytaradi.
+Nazoratdan tashqari yo'llar: `/auth/*`, `/setup`, `/node/*`, `/pos/*`, `/export/*`, barcha `GET` (hisobotlardan tashqari).
+
 Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_off`, `supplier_return` (`stock.move`), `inventory` (`stock.inventory`).
 
 ### Kassa uchun
@@ -70,3 +81,30 @@ Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING
 `POST /api/shift/open`, `POST /api/shift/close`, `GET /api/shift/report`, `POST /api/cash`, `GET /api/search?q=`, `GET /api/analogs/:id`,
 `POST /api/scan`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
 `GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/http.ts`.
+
+## Markaziy server (`apps/hub`, standart port 3100)
+
+Operator: `Authorization: Bearer <token>`. Tugun: `Authorization: Node <token>`. Rollar: `admin` (hammasi), `billing`
+(dorixona, tarif, to'lov), `support` (kuzatuv, ulash kodi, ma'lumotni ko'rish). Sxemalar: `apps/hub/src/app.ts`;
+xatti-harakat: `apps/hub/test/hub.test.ts`.
+
+| Yo'l | Kim | Vazifa |
+|---|---|---|
+| `POST /setup` | birinchi marta ochiq | Birinchi administrator |
+| `POST /auth/login` · `GET /auth/me` | — · operator | Kirish; operator va litsenziya ochiq kaliti |
+| `GET/POST /operators` · `PATCH /operators/:id` | admin | Operatorlar |
+| `GET /plans` · `POST /plans` · `PUT /plans/:id` | operator · billing | Tariflar (narx, modullar, kassa/filial chegarasi) |
+| `GET /overview` | operator | Yig'ma holat va e'tibor talab qiladigan dorixonalar |
+| `GET /tenants` · `GET /tenants/:id` | operator | Dorixonalar: obuna bosqichi, aloqa, tugunlar, to'lovlar, litsenziyalar |
+| `POST /tenants` | billing | Yangi dorixona (sinov muddati bilan) va uning birinchi tuguni |
+| `PATCH /tenants/:id` | billing | Ma'lumot, tarif, cheklash kunlari, obunani to'xtatish/tiklash (sabab majburiy); muddatni qo'lda — faqat admin |
+| `POST /tenants/:id/payments` | billing | To'lovni qayd qilish va muddatni uzaytirish |
+| `POST /tenants/:id/nodes` · `PATCH /nodes/:id` | support, billing | Tugun qo'shish, nomlash, o'chirish |
+| `POST /nodes/:id/enroll-code` | support, billing | Bir martalik ulash kodi (60 daqiqa) |
+| `GET /nodes/:id/telemetry` | operator | Holat tarixi |
+| `GET /tenants/:id/data` | operator | Nusxadagi jadvallar va qatorlar soni |
+| `GET /tenants/:id/data/:table?reason=` | support | Nusxani ko'rish — sabab majburiy, jurnalga yoziladi |
+| `GET /audit` | admin | Operatorlar amallari jurnali |
+| `POST /node/enroll` `{ code, tin, appVersion }` | ochiq | Kod → tugun tokeni, litsenziya, ochiq kalit. STIR shartnomadagi bilan mos bo'lishi shart |
+| `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
+| `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |

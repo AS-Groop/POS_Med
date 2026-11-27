@@ -2,25 +2,40 @@
 
 ## Umumiy ko'rinish
 
+Tizim ikki tomonga bo'linadi: **dorixona tomoni** (hamma ish shu yerda bajariladi va internetga bog'liq emas) va
+**operator tomoni** (xizmat ko'rsatuvchi: obuna, litsenziya, kuzatuv, ma'lumot nusxasi).
+
 ```
-   Dorixona kompyuteri                                   Bulut (yoki O'zbekistondagi data-markaz)
- ┌──────────────────────────────────────┐              ┌───────────────────────────────────────┐
- │  Kassir ekrani (React)               │              │  Markaziy server (Fastify)            │
- │        │ lokal API, 127.0.0.1:4310   │   HTTPS      │   ├ kirish, rollar, audit              │
- │  Kassa yadrosi (Node)                │◄────────────►│   ├ ma'lumotnomalar, ombor hujjatlari  │
- │   ├ SQLite: tovar, partiya, kodlar,  │  /pos/sync   │   ├ kassa sinxroni va qabul            │
- │   │  cheklar, navbat, jurnal         │  /pos/push   │   └ EHF moduli ── Didox API            │
- │   └ FiscalModule ──► fiskal modul    │              │  PostgreSQL (har jadvalda org_id, RLS) │
- │        (USB-token / virtual; HOZIR   │              └───────────────▲───────────────────────┘
- │         YO'Q — interfeys ortida)     │                              │ HTTPS
- └──────────────────────────────────────┘              ┌───────────────┴───────────────────────┐
-                                                       │  Boshqaruv veb-paneli (React)         │
-                                                       └───────────────────────────────────────┘
+        DORIXONA (lokal tarmoq, internetsiz ham ishlaydi)                    OPERATOR (xizmat ko'rsatuvchi)
+ ┌─────────────────────────────────────────────────────────────┐        ┌──────────────────────────────────────┐
+ │  Kassa kompyuteri                 Dorixona tuguni (apps/server)      │  Markaziy server (apps/hub)          │
+ │ ┌───────────────────────┐        ┌─────────────────────────────┐    │   ├ dorixonalar, tariflar, to'lovlar │
+ │ │ Kassir ekrani (React) │        │ Ombor va kassa API si        │    │   ├ litsenziya berish (Ed25519 imzo) │
+ │ │ Kassa yadrosi (Node)  │◄──────►│ Boshqaruv paneli (statik)    │◄──►│   ├ tugunlar holati (kuzatuv)        │
+ │ │  SQLite, navbat       │  LAN   │ Litsenziya nazorati          │HTTPS│   └ ma'lumot nusxasi (replica_rows)  │
+ │ │  FiscalModule → fiskal│        │ Markaz bilan fon aloqasi     │    │  PostgreSQL                          │
+ │ │  modul (HOZIR YO'Q)   │        │ PostgreSQL yoki PGlite       │    │  Operator paneli (apps/operator)     │
+ │ └───────────────────────┘        └──────────────▲──────────────┘    └──────────────────────────────────────┘
+ │        Panel foydalanuvchilari (brauzer) ───────┘ LAN        │
+ └─────────────────────────────────────────────────────────────┘
 ```
 
-Uch qism — bitta platforma: ombor (server) yagona "haqiqat manbai", kassa shu ombordan sotadi.
-Qoldiq ikki joyda mustaqil yuritilmaydi: kassa serverdagi qoldiqning nusxasini ko'radi va undan faqat
-hali serverga yetib bormagan o'z sotuvlarini ayiradi.
+- **Dorixona tuguni** — avvalgi "markaziy server"ning o'zi, endi dorixonaning ichida ishlaydi. U dorixona uchun yagona
+  "haqiqat manbai": ombor, hujjatlar, cheklar shu yerda. Boshqaruv panelini ham o'zi beradi (brauzer tugun manzilini ochadi).
+- **Kassa** tugunga lokal tarmoq orqali ulanadi; tugun bilan aloqa uzilsa ham o'z lokal bazasi bilan sotadi (24 soat chegarasi).
+- **Markaziy server** dorixonaning ish ma'lumotini yuritmaydi. U litsenziya beradi, holatni kuzatadi va nusxa saqlaydi.
+  Shuning uchun markaziy server yoki internet ishlamay qolsa, dorixonada hech narsa to'xtamaydi.
+
+Uzilishlarga chidamlilik:
+
+| Nima uzildi | Nima ishlaydi |
+|---|---|
+| Internet (dorixona ↔ markaz) | Hammasi: panel, kassalar, ombor. Litsenziya muddati tugun soatiga qarab hisoblanadi. Aloqa tiklangach holat va nusxa yuboriladi. |
+| Lokal tarmoq (kassa ↔ tugun) | Kassa o'z bazasi bilan sotadi, cheklar navbatda. Panel shu kompyuterda ishlamaydi (u tugunga ulanadi). |
+| Tugun kompyuteri | Kassalar sotishda davom etadi (24 soat). Panel va ombor amallari tugun qayta ishga tushguncha to'xtaydi. |
+
+CHEKLOV: hozir bitta tashkilot uchun bitta tugun. Bir nechta binodagi filiallar o'sha tugunga tarmoq orqali ulanadi, ya'ni
+ular uchun oflayn ishlash faqat kassa darajasida. Har bir filialga alohida tugun (o'zaro sinxron bilan) — keyingi bosqich (DECISIONS.md).
 
 ## Texnologiyalar va nega
 
@@ -109,3 +124,27 @@ Haqiqiy integratsiya — shu interfeysning yangi amalga oshirilishi; kassaning q
 - "Oxirgi aloqa" = server bilan oxirgi muvaffaqiyatli sinxron. Fiskal modul o'z navbatini o'zi yuritadi — haqiqiy modul ulangach uning holati ham hisobga olinadi.
 - Kompyuter soati orqaga surilsa kassa bloklanadi (chegarani aylanib o'tishga qarshi).
 - Lokal baza yaxlitligi buzilsa (jurnal zanjiri, o'zgartirilgan yoki o'chirilgan chek) kassa bloklanadi.
+
+## Obuna va litsenziya
+
+- Markaziy server har bir tugunga **imzolangan litsenziya** beradi (`packages/domain/src/license.ts`, imzo: `domain/node.ts`, Ed25519):
+  tashkilot, tarif, modullar, kassa/filial chegarasi, to'langan muddat, imtiyozli va cheklangan davr kunlari.
+- Tugun litsenziyani ochiq kalit bilan tekshiradi va muddatni **o'zi** hisoblaydi — internet shart emas.
+  Soatni orqaga surish yordam bermaydi: hisob tugun ko'rgan eng katta vaqtdan yuritiladi.
+- Bosqichlar: `active` → `grace` (hammasi ishlaydi) → `restricted` (EHF, hisobotlar, yangi kirim yopiq; sotuv ishlaydi) → `suspended`
+  (sotuv va o'zgartirishlar yopiq). **Ko'rish va eksport hech qachon yopilmaydi.** Kassadan kelgan chek har doim qabul qilinadi.
+- Nazorat joylari: tugunda `http.ts` dagi `preHandler` (yo'l bo'yicha), `documents.ts` (kirim), `admin.ts` (kassa/filial soni);
+  kassada `engine.lockReason()` — tugun bergan `salesBlockedAt` vaqti kelganda kassa aloqasiz ham sotuvni to'xtatadi.
+- Litsenziya har "yurak urishi"da (60 soniya) yangilanadi: to'lov qayd qilinsa yoki obuna to'xtatilsa, tugun buni keyingi aloqada biladi.
+- Markaz bilan `offlineLimitDays` (standart 30) kundan ortiq aloqa bo'lmasa, to'langan bo'lsa ham cheklangan rejim.
+- Rejimlar (`LICENSE_MODE`): `enforce` (ishchi), `auto` (faqat ulangan bo'lsa — namoyish), `off` (testlar).
+
+## Kuzatuv va ma'lumot nusxasi
+
+- **Holat (telemetriya):** tugun har siklda yig'ma ko'rsatkichlarni yuboradi — versiya, kassalar va ularning oxirgi aloqasi,
+  bugungi savdo, ochiq/kritik ogohlantirishlar, muddati o'tgan va manfiy qoldiqlar, tugundagi obuna bosqichi. Markazda oxirgi holat
+  `nodes.telemetry` da, 30 kunlik tarix `telemetry_log` da.
+- **Nusxa:** tugun o'zgargan qatorlarni (`updated_xid` bo'yicha, kalitli kursor) `POST /node/replicate` ga yuboradi; markazda
+  `replica_rows (node_id, table_name, pk) → jsonb`. Hujjat va chek qatorlari ota yozuv ichida ketadi. Parol xeshlari va tokenlar yuborilmaydi.
+- **Maxfiylik:** operator dorixona ma'lumotini faqat sabab ko'rsatib ko'radi; har bir ko'rish `hub_audit` ga yoziladi.
+- Nusxa hozir faqat ko'rish va zaxira uchun: undan tugunni avtomatik tiklash vositasi hali yo'q.

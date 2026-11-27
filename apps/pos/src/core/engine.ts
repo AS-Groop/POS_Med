@@ -191,6 +191,12 @@ export class PosEngine {
     if (!this.config) return { code: 'NOT_ACTIVATED', message: 'Kassa faollashtirilmagan' };
     const offline = this.offlineState();
     if (offline.status === 'locked') return { code: offline.reason, message: OFFLINE_LOCK_MESSAGES_UZ[offline.reason] };
+    // Obuna: kassa tugun bilan aloqasiz qolgan bo'lsa ham, sotuv to'xtaydigan vaqt kelganda o'zi to'xtaydi.
+    // Soat orqaga surilishi yuqoridagi oflayn tekshiruvida ushlanadi.
+    const license = this.config.license;
+    if (license && (license.stage === 'suspended' || (license.salesBlockedAt !== null && this.now().getTime() >= Date.parse(license.salesBlockedAt)))) {
+      return { code: 'SUBSCRIPTION', message: license.stage === 'suspended' ? license.message : 'Obuna muddati tugagan: sotuv to\'xtatilgan. Dorixona rahbariyatiga murojaat qiling.' };
+    }
     return null;
   }
 
@@ -205,6 +211,7 @@ export class PosEngine {
       shift,
       offline: this.offlineState(),
       lock: this.lockReason(),
+      license: this.config?.license ?? null,
       fiscal,
       pendingEvents: this.store.get<{ n: number }>("select count(*) as n from outbox where status = 'pending'")!.n,
       rejectedEvents: this.store.get<{ n: number }>("select count(*) as n from outbox where status = 'rejected'")!.n,

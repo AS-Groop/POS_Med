@@ -242,6 +242,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       {status.lock && <div className="strip lock">{status.lock.message}</div>}
       {!status.fiscal.ready && <div className="strip lock">{status.fiscal.reason}</div>}
       {status.fiscal.ready && status.fiscal.mode === 'test' && <div className="strip test">SINOV REJIMI — fiskal modul ulanmagan. Bu kassada urilgan cheklar FISKAL CHEK EMAS va haqiqiy savdoda ishlatilmaydi.</div>}
+      {!status.lock && status.license?.warning && <div className="strip warn">{status.license.message}</div>}
       {status.offline.status === 'offline' && status.offline.warning && <div className="strip warn">Internet uzilgan. Kassa bloklanishiga oz vaqt qoldi — aloqani tiklang.</div>}
     </div>
   );

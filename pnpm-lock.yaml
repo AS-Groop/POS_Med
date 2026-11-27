@@ -42,6 +42,34 @@ importers:
         specifier: ^4.0.0
         version: 4.6.7
 
+  apps/operator:
+    dependencies:
+      '@pos-med/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@pos-med/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      react:
+        specifier: ^19.1.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.1.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: ^5.0.0
+        version: 5.2.0(supports-color@8.1.1)(vite@7.3.8(@types/node@24.19.4)(tsx@4.23.15))
+      vite:
+        specifier: ^7.0.0
+        version: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)
+
   apps/pos:
     dependencies:
       '@fastify/static':

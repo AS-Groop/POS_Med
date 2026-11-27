@@ -5,7 +5,6 @@ import type { FastifyInstance } from 'fastify';
 
 export async function serveUi(http: FastifyInstance, uiDir: string): Promise<boolean> {
   if (!existsSync(uiDir)) return false;
-  await http.register(fastifyStatic, { root: uiDir, wildcard: false });
-  http.get('/', (_req, reply) => reply.sendFile('index.html'));
+  await http.register(fastifyStatic, { root: uiDir, wildcard: false, index: 'index.html' });
   return true;
 }

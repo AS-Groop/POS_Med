@@ -57,6 +57,12 @@ Inventarizatsiyani faqat shu dorilar bo'yicha boshlash mumkin (`scope: controlle
 
 `packages/domain/src/roles.ts`: egasi, mudir, provizor-kassir, omborchi, buxgalter, faqat ko'ruvchi. Parol: kassir uchun kamida 6, mudir va egasi uchun 8 belgi.
 
+## Obuna
+
+Qoidalar `packages/domain/src/license.ts` da, to'liq tavsif ARCHITECTURE.md ("Obuna va litsenziya").
+Qisqasi: muddat tugashiga 7 kun qolganda ogohlantirish; keyin imtiyozli davr; keyin EHF, hisobotlar va yangi kirim yopiladi;
+oxirida sotuv to'xtaydi. Ma'lumotni ko'rish va yuklab olish (Sozlamalar → Obuna va ulanish → CSV) har doim ochiq.
+
 ## Ochiq savollar ("tekshirish kerak")
 
 Bular tadqiqotda aniqlanmagan yoki manbalar zid; kodda taxmin sozlama sifatida qo'yilgan.

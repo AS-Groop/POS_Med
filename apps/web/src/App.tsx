@@ -83,7 +83,9 @@ export function App() {
   if (loading) return <div className="login"><div className="muted">Yuklanmoqda…</div></div>;
   if (!session) return <Login onDone={load} />;
 
-  const routes = ROUTES.filter((r) => allowed(session, r.permission));
+  // Tarifga kirmaydigan bo'limlar menyuda ko'rsatilmaydi.
+  const lacks = (module: 'edo' | 'reports') => Boolean(session.license && !session.license.modules.includes(module));
+  const routes = ROUTES.filter((r) => allowed(session, r.permission) && !(r.path === 'ehf' && lacks('edo')) && !(r.path === 'hisobotlar' && lacks('reports')));
   const route = routes.find((r) => r.path === path) ?? routes[0]!;
   const groups = [...new Set(routes.map((r) => r.group))];
 
@@ -106,7 +108,14 @@ export function App() {
           <button className="btn sm" onClick={() => { setToken(null); setSession(null); }}>Chiqish</button>
         </div>
       </nav>
-      <main className="main" key={`${route.path}/${param ?? ''}`}>{route.render(session, param)}</main>
+      <main className="main" key={`${route.path}/${param ?? ''}`}>
+        {session.license?.warning && (
+          <div className={`alert ${session.license.stage === 'active' ? 'warn' : 'danger'}`} style={{ marginBottom: 16 }}>
+            <b>Obuna:</b> {session.license.message}
+          </div>
+        )}
+        {route.render(session, param)}
+      </main>
     </div>
   );
 }

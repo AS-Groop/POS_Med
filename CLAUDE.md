@@ -1,6 +1,7 @@
 # POS_Med — ishlash bo'yicha ko'rsatma (Claude va dasturchilar uchun)
 
-O'zbekistondagi dorixonalar uchun tizim: kassa (POS), markaziy server va boshqaruv veb-paneli.
+O'zbekistondagi dorixonalar uchun tizim. Dorixona tomoni: kassa (POS), dorixona tuguni (lokal server) va boshqaruv paneli —
+uchalasi internetsiz ishlaydi. Operator tomoni (Aziz): markaziy server va operator paneli — obuna, litsenziya, kuzatuv.
 Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xato matnlari ham o'zbek tilida (davlat tili — qonun talabi).
 
 ## Doimiy qoidalar
@@ -20,36 +21,48 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 6. **Qonunchilikka bog'liq raqamlar kodga qotirilmaydi**: ustama chegarasi, oflayn muddat, retsept siyosati — tashkilot
    sozlamalarida (`apps/server/src/settings.ts`), standart qiymatlar `packages/domain` da.
 7. **Kassa sotuvini server rad etmaydi.** Chek urilgan — dori berilgan. Server qayd qiladi va nomuvofiqlik bo'lsa `alerts` yaratadi.
-8. Tadqiqot xulosalari (talablar manbasi): https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF — qayta tadqiq qilmang, shunga tayaning.
+8. **Dorixona internetga bog'liq bo'lmasligi kerak.** Ish ma'lumoti tugunda yuritiladi; markaziy server faqat litsenziya, kuzatuv va nusxa.
+   Obuna cheklovi bosqichma-bosqich; ko'rish va eksport hech qachon yopilmaydi (`packages/domain/src/license.ts`).
+   Yangi yozish yo'li qo'shilganda u `http.ts` dagi obuna nazoratiga tushishini tekshiring; litsenziya holatini baza tranzaksiyasi
+   ICHIDA so'ramang (PGlite bitta ulanishli — qotib qoladi).
+9. Tadqiqot xulosalari (talablar manbasi): https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF — qayta tadqiq qilmang, shunga tayaning.
    "Tekshirish kerak" deb belgilangan savollar `docs/DOMAIN.md` oxirida.
 
 ## Tuzilma
 
 ```
-packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, server ham AYNAN shu kodni ishlatadi.
-                  money, gs1 (DataMatrix), pricing, stock (FEFO), sale, offline, roles, wire (kassa↔server formatlari)
-                  node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC   (import '@pos-med/domain/node')
+packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, markaz ham AYNAN shu kodni ishlatadi.
+                  money, gs1 (DataMatrix), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari)
+                  node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi)
+packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
-apps/server       Markaziy server: Fastify + PostgreSQL (RLS). migrations/*.sql, src/modules/*.ts, src/edo/* (Didox)
+apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
+                  src/edo/* (Didox), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API) + src/ui (kassir ekrani, React)
-apps/web          Boshqaruv veb-paneli (React + Vite), src/pages/*
+apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi
+apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
+apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS
 ```
+
+DIQQAT: `apps/server` nomi tarixiy — bu markaziy server emas, dorixona tuguni. Markaziy server `apps/hub`.
 
 ## Buyruqlar
 
 ```
 pnpm install
 pnpm check            # typecheck + testlar + yig'ish — har bir o'zgarishdan keyin
-pnpm test             # vitest (domain, server integratsion — PGlite, kassa yadrosi server bilan birga)
-pnpm demo:server      # namoyish serveri: PostgreSQL shart emas (PGlite), http://127.0.0.1:3000
-pnpm dev:web          # veb-panel, http://127.0.0.1:5173
+pnpm test             # vitest (domen, tugun, kassa + tugun, markaz + tugun — hammasi PGlite ustida)
+pnpm demo:hub         # markaziy server + operator paneli, http://127.0.0.1:3100
+pnpm demo:server      # dorixona tuguni + boshqaruv paneli, http://127.0.0.1:3000 (PostgreSQL shart emas)
 pnpm demo:pos         # kassa (sinov fiskal rejimi), http://127.0.0.1:4310
+pnpm dev:web | dev:operator | dev:pos    # interfeyslarni issiq qayta yuklash bilan (5173 / 5175 / 5174)
 ```
 
-Namoyish kirish ma'lumotlari `apps/server/src/seed.ts` dagi `DEMO` konstantasida; kassa faollashtirish kodi
-`pnpm demo:server` chiqishida. Namoyishni noldan boshlash: `apps/server/data` va `apps/pos/data` papkalarini o'chiring
+Namoyish kirish ma'lumotlari: tugun — `apps/server/src/seed.ts` dagi `DEMO`; markaz — `apps/hub/src/demo.ts` dagi `HUB_DEMO`.
+Kassa faollashtirish kodi `pnpm demo:server`, tugunni ulash kodi `pnpm demo:hub` chiqishida. Batafsil: `docs/RUNBOOK.md`.
+Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/data` papkalarini o'chiring
 (faqat foydalanuvchi roziligi bilan — u yerda lokal baza bor).
 
 ## Kod yozishdagi kelishuvlar
@@ -66,7 +79,8 @@ Namoyish kirish ma'lumotlari `apps/server/src/seed.ts` dagi `DEMO` konstantasida
 
 ## Hozirgi holat (qisqacha)
 
-To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, server va kassa yadrosi testlar bilan ishlaydi; ikkala
-interfeys asosiy oqimlarda brauzerda sinalgan. **Hali yo'q:** haqiqiy fiskal integratsiya, desktop qobig'i (o'rnatuvchi,
-chek printeri, pul qutisi), Didox bilan haqiqiy sinov, E-IMZO imzosi, elektron retsept API, lokal bazani shifrlash.
-Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.
+To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi va markaziy server testlar bilan ishlaydi;
+tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
+uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
+(tugun xizmati, desktop kassa, chek printeri), HTTPS va joylashtirish, Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
+to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.

@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-11-27. Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-11-27 (operator tomoni va dorixona tuguni qo'shilgandan keyin). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -10,9 +10,9 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (6 paket), 50 ta test (domen 27, server 13, kassa 10), ikkala interfeys yig'iladi.
-Server testlari PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida, kassa testlari haqiqiy server ilovasi bilan birga ishlaydi.
-Haqiqiy PostgreSQL serverida (`pg` drayveri bilan) hali ishga tushirilmagan — kod yo'li bor, sinov yo'q.
+`pnpm check` → typecheck (9 paket), 64 ta test (`packages/domain` 32, `apps/server` 13, `apps/pos` 11, `apps/hub` 8), uchala veb-interfeys yig'iladi.
+Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
+bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
 ## 1. Umumiy domen (`packages/domain`) — Tayyor
 
@@ -36,7 +36,7 @@ Haqiqiy PostgreSQL serverida (`pg` drayveri bilan) hali ishga tushirilmagan — 
 | `TestFiscalModule` (sinov: "FISKAL CHEK EMAS") | Tayyor |
 | Haqiqiy fiskal modul / hamkor kassa drayveri | **Yo'q** — protokol operator bilan shartnomadan keyin |
 
-## 3. Markaziy server (`apps/server`)
+## 3. Dorixona tuguni (`apps/server`) — dorixonaning ichidagi server
 
 | Narsa | Holat |
 |---|---|
@@ -56,6 +56,11 @@ Haqiqiy PostgreSQL serverida (`pg` drayveri bilan) hali ishga tushirilmagan — 
 | Asl Belgisi API (kodni tekshirish, muomaladan chiqarish) | **Yo'q** — kodlar faqat ichki hisobda yuritiladi |
 | Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan; retsept raqami chek bilan qayd qilinadi |
 | Buyurtma taklifi, buxgalteriya eksporti, Excel/1C dan import | **Yo'q** |
+| Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
+| Markaziy serverga ulanish, holat yuborish, ma'lumot nusxasini yuborish | Tayyor |
+| Boshqaruv panelini tugunning o'zidan berish; CSV eksport (tovar, qoldiq, cheklar) | Tayyor |
+| Tugunni dorixonada ishga tushirish (`node-main.ts`: PostgreSQL yoki o'rnatilgan PGlite) | **Qoralama** — o'rnatuvchi, Windows xizmati, HTTPS, avtoyangilanish yo'q; PGlite rejimi yuk ostida sinalmagan |
+| Bir tashkilotda bir nechta tugun (har filialda o'z oflayn tuguni) | **Yo'q** — hozir bitta tashkilot = bitta tugun |
 | Ishchi muhit: zaxira nusxa, monitoring, HTTPS, deploy skriptlari | **Yo'q** (RUNBOOK.md da talablar yozilgan) |
 
 ## 4. Kassa (`apps/pos`)
@@ -82,7 +87,37 @@ Barcha sahifalar yozilgan va yig'iladi. Qo'lda ochib ko'rilgan: kirish, bosh sah
 Qolgan sahifalar (ko'chirish, hisobdan chiqarish, inventarizatsiya, EHF, cheklar, hisobotlar, sozlamalar, audit) yozilgan,
 ular chaqiradigan server yo'llari testlangan, lekin ekranning o'zi qo'lda sinalmagan. Avtomatik UI testlari yo'q.
 
+Qo'shimcha: «Sozlamalar → Obuna va ulanish» (holat, markazga ulash, eksport) qo'lda ochib ko'rilgan; obuna ogohlantirishi va
+tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'lda sinalmagan (server tomoni testlangan).
+
+## 6. Markaziy server (`apps/hub`) — operator tomoni
+
+| Narsa | Holat |
+|---|---|
+| Operatorlar (admin / hisob-kitob / qo'llab-quvvatlash), kirish, jurnal | Tayyor |
+| Tariflar (narx, modullar, kassa va filial chegarasi) | Tayyor |
+| Dorixonalar, sinov muddati, to'lovni qayd qilish va muddatni uzaytirish, qo'lda to'xtatish/tiklash | Tayyor |
+| Imzolangan litsenziya berish (Ed25519), tugunni ulash (bir martalik kod, STIR tekshiruvi) | Tayyor |
+| Kuzatuv: tugun holati, kassalar, savdo, ogohlantirishlar, yig'ma ko'rinish | Tayyor |
+| Ma'lumot nusxasini qabul qilish; sabab va jurnal bilan ko'rish | Tayyor |
+| Nusxadan tugunni tiklash vositasi | **Yo'q** |
+| To'lov tizimlari (Click, Payme) bilan avtomatik bog'lash, hisob-faktura chiqarish | **Yo'q** — to'lov qo'lda qayd qilinadi |
+| Xabarnomalar (muddat tugashi, tugun oflayn) — SMS/Telegram/e-pochta | **Yo'q** — faqat panelda ko'rinadi |
+| Tugunlarga masofadan buyruq (yangilash, sozlama yuborish) | **Yo'q** |
+| Ikki bosqichli kirish (operatorlar uchun) | **Yo'q** |
+
+## 7. Operator paneli (`apps/operator`)
+
+Barcha sahifalar yozilgan va yig'iladi. Qo'lda ochib ko'rilgan (haqiqiy tugun ulangan holda): kirish, umumiy holat, dorixona tafsiloti.
+Yozilgan, lekin ekranda qo'lda sinalmagan: dorixona yaratish, to'lov, to'xtatish, tahrirlash, ma'lumot nusxasi oynasi, tariflar, operatorlar,
+jurnal (ular chaqiradigan server yo'llari testlangan).
+
 ## Ma'lum cheklovlar va texnik qarz
+
+- Litsenziya ochiq kaliti tugunga birinchi ulanishda qabul qilinadi (trust-on-first-use); o'rnatuvchi paydo bo'lgach dastur bilan birga beriladi.
+- Tugun ↔ markaz va kassa ↔ tugun aloqasi kodda HTTP; ishchi muhitda HTTPS (teskari proksi yoki sertifikat) shart.
+- Nusxada o'chirilgan qatorlar (masalan bekor qilingan kirimning markirovka kodlari) o'chirilmaydi.
+- Obuna cheklovi dasturiy: tugun kompyuteriga to'liq kirish huquqi bor odam uni aylanib o'tishi mumkin (kod ochiq ishlaydi). Haqiqiy himoya shartnoma va yangilanishlar orqali.
 
 - Kassa tokeni va qurilma kaliti lokal faylda ochiq saqlanadi (desktop qobig'ida OS himoyasiga o'tkaziladi).
 - Fiskal modul bekor qilgan chekda bazada bo'lmagan (noma'lum) markirovka kodi "omborda" holatiga qaytishi mumkin (`revertCodes`).
@@ -93,8 +128,8 @@ ular chaqiradigan server yo'llari testlangan, lekin ekranning o'zi qo'lda sinalm
 ## Keyingi qadamlar (tavsiya etilgan tartib)
 
 1. Operatorga integratsiya xati, parallel ravishda reyestrdagi kassa egasi bilan muzokara → `FiscalModule` ning haqiqiy amalga oshirilishi.
-2. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
-3. Desktop qobig'i: o'rnatuvchi, chek printeri (ESC/POS), pul qutisi, kalitni DPAPI da saqlash, bazani shifrlash.
-4. Haqiqiy PostgreSQL da sinov, zaxira nusxa va tiklash tartibi, deploy.
+2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), chek printeri, kalitlarni OS himoyasida saqlash, HTTPS.
+3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
+4. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.
 6. Asl Belgisi va elektron retsept integratsiyasi (hujjatlar olingach).

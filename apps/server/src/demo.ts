@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.ts';
 import { createPgliteDb, migrate } from './db.ts';
 import { DEMO, seedDemo } from './seed.ts';
+import { servePanel } from './static.ts';
 
 const dataDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'data');
 mkdirSync(dataDir, { recursive: true });
@@ -23,11 +24,14 @@ const secrets = JSON.parse(readFileSync(secretsFile, 'utf8')) as { jwtSecret: st
 
 const db = await createPgliteDb(join(dataDir, 'pglite'));
 await migrate(db);
-const app = await buildApp(db, { ...secrets, tokenTtlSeconds: 12 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/] as never, logger: false });
+// Litsenziya nazorati 'auto': tugun markaziy serverga ulangandagina qo'llanadi (namoyishni ulanmasdan ham ko'rish mumkin).
+const app = await buildApp(db, { ...secrets, tokenTtlSeconds: 12 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/], logger: false, licenseMode: 'auto' });
+const panelServed = await servePanel(app.http);
 const { seeded } = await seedDemo(app);
 
 const port = Number(process.env.PORT ?? 3000);
 await app.http.listen({ port, host: '127.0.0.1' });
+const stopUplink = app.uplink.start(30_000);
 
 // Faollashtirilmagan kassalar uchun kod chiqariladi (kassa dasturida bir marta kiritiladi).
 const pending = (await db.query<{ id: string; org_id: string; name: string }>('select id, org_id, name from registers where token_hash is null and active')).rows;
@@ -35,7 +39,8 @@ const login = await app.http.inject({ method: 'POST', url: '/auth/login', payloa
 const token = login.statusCode === 200 ? (JSON.parse(login.body) as { token: string }).token : null;
 
 console.log(`\nNamoyish serveri: http://127.0.0.1:${port}  ${seeded ? '(namoyish ma\'lumotlari yuklandi)' : ''}`);
-console.log(`Boshqaruv paneli uchun kirish ma'lumotlari: apps/server/src/seed.ts faylidagi DEMO konstantasida.`);
+console.log(panelServed ? `Boshqaruv paneli shu manzilda ochiladi.` : `Boshqaruv paneli yig'ilmagan: pnpm --filter @pos-med/web build (yoki pnpm dev:web).`);
+console.log(`Kirish ma'lumotlari: apps/server/src/seed.ts faylidagi DEMO konstantasida.`);
 if (token) {
   for (const reg of pending) {
     const res = await app.http.inject({ method: 'POST', url: `/registers/${reg.id}/activation-code`, headers: { authorization: `Bearer ${token}` } });
@@ -45,6 +50,7 @@ if (token) {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    stopUplink();
     await app.http.close();
     await db.close();
     process.exit(0);

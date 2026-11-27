@@ -236,6 +236,33 @@ describe('kassa yadrosi', () => {
     await expect(engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'cash', amount: 4_500_00 }])).rejects.toMatchObject({ code: 'NO_SHIFT' });
   });
 
+  it('obuna to\'xtatilganda yoki sotuv to\'xtash vaqti kelganda kassa sotmaydi', async () => {
+    const original = store.getMeta('config')!;
+    const withLicense = (license: object) => store.setMeta('config', JSON.stringify({ ...JSON.parse(original), license }));
+    const { engine: e } = makeEngine(store);
+    e.login('kassir1', 'kassir-1');
+    e.openShift(0);
+    const cart = { lines: [{ productId: ids.otc!, units: 1 }] };
+    const pay = [{ method: 'cash' as const, amount: 4_500_00 }];
+
+    withLicense({ stage: 'restricted', warning: true, paidUntil: '2026-11-01', salesBlockedAt: new Date(clock + 3_600_000).toISOString(), message: 'Obuna to\'lanmagan' });
+    expect(e.lockReason()).toBeNull(); // cheklangan bosqichda sotuv davom etadi
+    await e.checkout(cart, pay);
+
+    // Kassa tugunga ulana olmayapti, lekin sotuv to'xtash vaqti keldi: o'zi to'xtaydi.
+    clock += 2 * 3_600_000;
+    expect(e.lockReason()?.code).toBe('SUBSCRIPTION');
+    await expect(e.checkout(cart, pay)).rejects.toMatchObject({ code: 'SUBSCRIPTION' });
+    expect((await e.status()).license).toMatchObject({ stage: 'restricted' });
+
+    withLicense({ stage: 'suspended', warning: true, paidUntil: null, salesBlockedAt: null, message: 'Obuna to\'xtatilgan: shartnoma bekor qilingan' });
+    expect(e.lockReason()?.message).toContain('shartnoma bekor qilingan');
+
+    store.setMeta('config', original);
+    expect(e.lockReason()).toBeNull();
+    e.closeShift(e.shiftReport().expectedCash);
+  });
+
   it('fiskal modul ulanmagan bo\'lsa chek urilmaydi', async () => {
     const { engine: strict } = makeEngine(store, new UnconfiguredFiscalModule() as never);
     strict.login('kassir1', 'kassir-1');
