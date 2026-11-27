@@ -5,7 +5,8 @@
  *   POS_DATA_DIR     — lokal ma'lumotlar papkasi (standart: ./data)
  *   POS_PORT         — lokal API porti (standart: 4310)
  *   POS_FISCAL_MODE  — `unconfigured` (standart: chek urib bo'lmaydi) yoki `test`
- *                      (sinov: cheklar "FISKAL CHEK EMAS" deb belgilanadi)
+ *                      (sinov: cheklar "FISKAL CHEK EMAS" deb belgilanadi);
+ *                      buyruq satrida `--fiscal=test` ham shu vazifani bajaradi
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +19,8 @@ import { Store } from './store.ts';
 
 const dataDir = resolve(process.env.POS_DATA_DIR ?? 'data');
 const port = Number(process.env.POS_PORT ?? 4310);
-const fiscalMode = (process.env.POS_FISCAL_MODE ?? 'unconfigured') as FiscalMode;
+const fiscalArg = process.argv.find((a) => a.startsWith('--fiscal='))?.slice('--fiscal='.length);
+const fiscalMode = (fiscalArg ?? process.env.POS_FISCAL_MODE ?? 'unconfigured') as FiscalMode;
 if (fiscalMode !== 'unconfigured' && fiscalMode !== 'test') throw new Error(`POS_FISCAL_MODE noto'g'ri: ${fiscalMode}`);
 
 mkdirSync(dataDir, { recursive: true });

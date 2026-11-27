@@ -108,7 +108,9 @@ export function cleanScan(input: string): string {
 /** Satr GS1 markirovka kodiga o'xshaydimi (oddiy shtrix-kod emasmi). */
 export function looksLikeMarkingCode(input: string): boolean {
   const text = cleanScan(input);
-  return /^01\d{14}21/.test(text) || /^\(01\)\d{14}\(21\)/.test(text);
+  // GTIN dan keyin istalgan AI kelishi mumkin (21, 17, 10...). Oddiy shtrix-kod 14 raqamdan
+  // uzun bo'lmaydi, shuning uchun "01 + 14 raqam + yana nimadir" markirovka kodi demakdir.
+  return /^01\d{14}.{3,}/.test(text) || /^\(01\)\d{14}\(\d{2,3}\)/.test(text);
 }
 
 /** GS1 DataMatrix satrini tahlil qiladi. Tanib bo'lmasa Gs1ParseError tashlaydi. */

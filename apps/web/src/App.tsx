@@ -1,0 +1,136 @@
+import { type Permission, ROLE_LABELS_UZ } from '@pos-med/domain';
+import { Field, useAction } from '@pos-med/ui';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type Session, allowed, api, getToken, setToken, setUnauthorizedHandler } from './api.ts';
+import { AdminPage } from './pages/Admin.tsx';
+import { AlertsPage, AuditPage, Dashboard } from './pages/Dashboard.tsx';
+import { DocumentEditor, DocumentsPage } from './pages/Documents.tsx';
+import { EdoPage } from './pages/Edo.tsx';
+import { PartnersPage, ProductsPage } from './pages/Catalog.tsx';
+import { ReportsPage, SalesPage } from './pages/Sales.tsx';
+import { StockPage } from './pages/Stock.tsx';
+
+interface Route {
+  path: string;
+  label: string;
+  group: string;
+  permission: Permission;
+  render: (session: Session, param: string | null) => ReactNode;
+}
+
+const ROUTES: Route[] = [
+  { path: 'bosh', label: 'Bosh sahifa', group: '', permission: 'stock.read', render: (s) => <Dashboard session={s} /> },
+  { path: 'kirim', label: 'Kirim', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="receipt" id={p} /> : <DocumentsPage session={s} kind="receipt" />) },
+  { path: 'ehf', label: 'EHF (Didox)', group: 'Ombor', permission: 'edo.use', render: (s) => <EdoPage session={s} /> },
+  { path: 'qoldiq', label: 'Qoldiq va narxlar', group: 'Ombor', permission: 'stock.read', render: (s) => <StockPage session={s} /> },
+  { path: 'kochirish', label: 'Ko\'chirish', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="transfer" id={p} /> : <DocumentsPage session={s} kind="transfer" />) },
+  { path: 'chiqarish', label: 'Hisobdan chiqarish', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="write_off" id={p} /> : <DocumentsPage session={s} kind="write_off" />) },
+  { path: 'qaytarish', label: 'Yetkazib beruvchiga qaytarish', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="supplier_return" id={p} /> : <DocumentsPage session={s} kind="supplier_return" />) },
+  { path: 'inventarizatsiya', label: 'Inventarizatsiya', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="inventory" id={p} /> : <DocumentsPage session={s} kind="inventory" />) },
+  { path: 'sotuvlar', label: 'Cheklar', group: 'Savdo', permission: 'sales.read', render: (s) => <SalesPage session={s} /> },
+  { path: 'hisobotlar', label: 'Hisobotlar', group: 'Savdo', permission: 'reports.read', render: (s) => <ReportsPage session={s} /> },
+  { path: 'tovarlar', label: 'Tovarlar', group: 'Ma\'lumotnomalar', permission: 'catalog.read', render: (s) => <ProductsPage session={s} /> },
+  { path: 'kontragentlar', label: 'Kontragentlar', group: 'Ma\'lumotnomalar', permission: 'catalog.read', render: (s) => <PartnersPage session={s} /> },
+  { path: 'ogohlantirishlar', label: 'Ogohlantirishlar', group: 'Nazorat', permission: 'stock.read', render: (s) => <AlertsPage session={s} /> },
+  { path: 'audit', label: 'Harakatlar jurnali', group: 'Nazorat', permission: 'audit.read', render: () => <AuditPage /> },
+  { path: 'sozlamalar', label: 'Sozlamalar', group: 'Nazorat', permission: 'org.manage', render: (s) => <AdminPage session={s} /> },
+];
+
+export const go = (path: string) => {
+  window.location.hash = `#/${path}`;
+};
+
+function useHash(): [string, string | null] {
+  const read = (): [string, string | null] => {
+    const [path = 'bosh', param = null] = window.location.hash.replace(/^#\/?/, '').split('/');
+    return [path || 'bosh', param];
+  };
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const on = () => setValue(read());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return value;
+}
+
+export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(Boolean(getToken()));
+  const [path, param] = useHash();
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api('GET', '/auth/me');
+      const structure = await api('GET', '/branches');
+      setSession({ ...me, ...structure });
+    } catch {
+      setToken(null);
+      setSession(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setToken(null);
+      setSession(null);
+    });
+    if (getToken()) void load();
+  }, [load]);
+
+  if (loading) return <div className="login"><div className="muted">Yuklanmoqda…</div></div>;
+  if (!session) return <Login onDone={load} />;
+
+  const routes = ROUTES.filter((r) => allowed(session, r.permission));
+  const route = routes.find((r) => r.path === path) ?? routes[0]!;
+  const groups = [...new Set(routes.map((r) => r.group))];
+
+  return (
+    <div className="shell">
+      <nav className="nav">
+        <div className="brand">POS Med</div>
+        <div className="org">{session.org.name}<br />STIR {session.org.tin}</div>
+        {groups.map((g) => (
+          <div key={g}>
+            {g && <div className="group">{g}</div>}
+            {routes.filter((r) => r.group === g).map((r) => (
+              <a key={r.path} href={`#/${r.path}`} className={r.path === route.path ? 'on' : ''}>{r.label}</a>
+            ))}
+          </div>
+        ))}
+        <div className="me">
+          <b>{session.user.fullName}</b>
+          <div>{ROLE_LABELS_UZ[session.user.role]}</div>
+          <button className="btn sm" onClick={() => { setToken(null); setSession(null); }}>Chiqish</button>
+        </div>
+      </nav>
+      <main className="main" key={`${route.path}/${param ?? ''}`}>{route.render(session, param)}</main>
+    </div>
+  );
+}
+
+function Login(props: { onDone: () => Promise<void> }) {
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, run] = useAction();
+  const submit = () => run(async () => {
+    const result = await api<{ token: string }>('POST', '/auth/login', { login, password });
+    setToken(result.token);
+    await props.onDone();
+  });
+  return (
+    <div className="login">
+      <div className="card stack">
+        <div>
+          <h1>POS Med</h1>
+          <p className="muted">Dorixona boshqaruv paneli</p>
+        </div>
+        <Field label="Login"><input className="input" value={login} autoFocus autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
+        <Field label="Parol"><input className="input" type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
+        <button className="btn primary" disabled={busy || !login || !password} onClick={submit}>Kirish</button>
+      </div>
+    </div>
+  );
+}

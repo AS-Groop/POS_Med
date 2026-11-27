@@ -86,6 +86,7 @@ export interface QuotedLine {
   productName: string;
   unitName: string;
   packSize: number;
+  divisible: boolean;
   rx: boolean;
   marked: boolean;
   batchId: string;
@@ -633,7 +634,7 @@ export class PosEngine {
         );
         if (!product.mxik_code || !product.package_code) issues.push({ code: 'MARKING_UNKNOWN', blocking: false, message: 'Tovar kartochkasida MXIK yoki qadoq kodi yo\'q: fiskal chek uchun to\'ldirish kerak' });
         drafts.push({
-          productId: product.id, productName: product.trade_name, unitName: product.unit_name, packSize: product.pack_size, rx: Boolean(product.rx), marked: Boolean(product.marked),
+          productId: product.id, productName: product.trade_name, unitName: product.unit_name, packSize: product.pack_size, divisible: Boolean(product.divisible), rx: Boolean(product.rx), marked: Boolean(product.marked),
           batchId: batch.id, series: batch.series, expiryDate: batch.expiry_date, units, packPrice: batch.retail_price, vatRateBp: product.vat_rate_bp,
           markingCodes: lineCodes, prescription: line.prescription ?? null, issues, cartIndex, ownDiscount, check: { product, batch },
         });

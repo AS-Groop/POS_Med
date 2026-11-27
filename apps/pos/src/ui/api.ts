@@ -1,0 +1,140 @@
+/** Kassir interfeysi uchun lokal API mijozi va turlar. */
+import type { OfflineState, Payment, PosSale, Prescription, RegisterConfig, SaleIssue } from '@pos-med/domain';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError('CORE_DOWN', 'Kassa yadrosi javob bermayapti. Dasturni qayta ishga tushiring.');
+  }
+  const data = (await response.json().catch(() => ({}))) as { error?: { code: string; message: string } };
+  if (!response.ok) throw new ApiError(data.error?.code ?? 'ERROR', data.error?.message ?? `Xato: HTTP ${response.status}`);
+  return data as T;
+}
+
+export interface Status {
+  appVersion: string;
+  activated: boolean;
+  config: RegisterConfig | null;
+  cashier: { id: string; fullName: string; role: string } | null;
+  shift: { id: string; opened_at: string; opening_cash: number } | null;
+  offline: OfflineState;
+  lock: { code: string; message: string } | null;
+  fiscal: { ready: true; mode: 'fiscal' | 'test'; notice?: string } | { ready: false; reason: string };
+  pendingEvents: number;
+  rejectedEvents: number;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  time: string;
+}
+
+export interface ProductView {
+  id: string;
+  tradeName: string;
+  inn: string | null;
+  form: string | null;
+  dosage: string | null;
+  manufacturer: string | null;
+  unitName: string;
+  packSize: number;
+  divisible: boolean;
+  rx: boolean;
+  marked: boolean;
+  controlled: string;
+  available: number;
+  price: number | null;
+  batches: { id: string; series: string; expiryDate: string; retailPrice: number; available: number; blocked: boolean; expired: boolean }[];
+}
+
+export interface ScanResult {
+  kind: 'marking' | 'barcode';
+  product: ProductView;
+  code: { raw: string; identity: string; status: string; unitsLeft: number; batchId: string | null; expiry: string | null } | null;
+}
+
+export interface CartLine {
+  productId: string;
+  batchId?: string;
+  units: number;
+  discount?: number;
+  markingCodes?: string[];
+  prescription?: Prescription | null;
+}
+
+export interface QuotedLine {
+  productId: string;
+  productName: string;
+  unitName: string;
+  packSize: number;
+  divisible: boolean;
+  rx: boolean;
+  marked: boolean;
+  batchId: string;
+  series: string;
+  expiryDate: string;
+  units: number;
+  packPrice: number;
+  gross: number;
+  discount: number;
+  total: number;
+  vat: number;
+  markingCodes: string[];
+  prescription: Prescription | null;
+  issues: SaleIssue[];
+  cartIndex: number;
+}
+
+export interface Quote {
+  lines: QuotedLine[];
+  subtotal: number;
+  discountTotal: number;
+  total: number;
+  vatTotal: number;
+  blocking: boolean;
+}
+
+export interface ShiftReport {
+  shiftId: string;
+  openedAt: string;
+  openingCash: number;
+  saleCount: number;
+  saleTotal: number;
+  refundCount: number;
+  refundTotal: number;
+  cash: number;
+  card: number;
+  qr: number;
+  vat: number;
+  discount: number;
+  nonFiscalCount: number;
+  cashIn: number;
+  cashOut: number;
+  expectedCash: number;
+}
+
+export interface RefundableLine {
+  lineId: string;
+  productName: string;
+  unitName: string;
+  packSize: number;
+  units: number;
+  refundedUnits: number;
+  total: number;
+}
+
+export type { Payment, PosSale, Prescription };

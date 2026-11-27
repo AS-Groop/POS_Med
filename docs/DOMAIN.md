@@ -1,0 +1,71 @@
+# Dorixonaga xos qoidalar va ularning koddagi o'rni
+
+Talablar manbasi — tahlil hujjati: https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF.
+Bu yerda qoida qisqacha, kodda qayerda amalga oshirilgani va qanday sozlanishi yozilgan.
+
+## Partiya va miqdor
+
+- Hisob birligi — partiya: tovar + seriya + yaroqlilik muddati + baza narx + kirim narxi + sotuv narxi (`batches`).
+- Miqdor baza birlikda (tabletka, ampula...). `products.pack_size` — qadoqdagi birliklar; `divisible` — bo'lib sotish mumkinmi.
+  Qadoq hajmini tovar bo'yicha harakat bo'lgach o'zgartirib bo'lmaydi (yangi kartochka yaratiladi).
+- Chiqim FEFO bo'yicha (`allocateFefo`): muddati yaqin partiya birinchi; muddati o'tgan va bloklangan partiyalar chetda.
+  Skanerlangan markirovka kodi bo'lsa — o'sha kodning partiyasi.
+- Yaroqlilik muddati kuni ham sotish mumkin, ertasidan boshlab taqiqlanadi.
+
+## Markirovka (Asl Belgisi)
+
+- Har bir qadoq kodi kirimda saqlanadi (`marking_codes`, kalit = GTIN + seriya raqami), chekda ko'rsatiladi va sotilgach `sold` bo'ladi.
+- Kod to'liq holda (skanerdan o'qilganidek) saqlanadi va chekka/EHFga shunday uzatiladi.
+- Kirim: markirovkalangan tovarda kodlar soni = qadoqlar soni; koddagi GTIN tovar shtrix-kodiga, koddagi muddat (AI 17) qatordagi muddatga mos kelishi kerak; kod avval kirim qilinmagan bo'lishi kerak.
+- Sotuv: kodsiz sotish taqiqlangan (sozlama `salePolicy.requireMarkingCodes`); sotilgan, qaytgan yoki hisobdan chiqarilgan kod qayta sotilmaydi.
+- Qisman sotuv: qadoq ochilganda kod `opened` holatiga o'tadi va `units_left` kamayadi; qolgani keyingi cheklarda shu kod bilan sotiladi.
+- Qaytarish: kod `returned`, joyi karantin. Hisobdan chiqarish: `written_off`. Yetkazib beruvchiga qaytarish: `supplier_returned`.
+- Ko'chirishda markirovkali tovar butun qadoqlarda va kodlari bilan ko'chiriladi.
+
+## Narx
+
+- Retsept (Rx) dorilari: chakana narx ≤ baza narx × (1 + ustama chegarasi) × (1 + QQS) va ≤ referent narx. Standart chegara 20% (`pricing.rxRetailMarkupCapBp`).
+- Retseptsiz dorilar va tibbiy buyumlar: erkin narx, lekin kirim narxidan past emas (`price.override` huquqi va sabab bilan istisno).
+- Tekshiruv uch joyda: kirimni o'tkazishda, narxni o'zgartirishda, kassada (va server chekni qabul qilganda qayta tekshiradi).
+- Har bir narx o'zgarishi `price_history` va audit jurnaliga yoziladi.
+
+## Retsept
+
+- `products.rx` — retsept bo'yicha beriladi. Kassada retsept ma'lumoti (turi, raqami) kiritilmaguncha sotuv bloklanadi (`salePolicy.rxPolicy = require`; `warn` / `off` ga o'zgartirish mumkin).
+- Elektron retsept platformasi bilan tekshiruv yo'q (`Prescription.verified = false`): ochiq API hujjati topilmagan.
+- Bemor ma'lumoti (JShShIR, tashxis) hozir saqlanmaydi — faqat retsept raqami va ixtiyoriy shifokor.
+
+## Nazoratdagi dorilar (predmet-miqdoriy hisob)
+
+`products.controlled`: `narcotic`, `psychotropic`, `potent`. Hisobot `/reports/controlled-journal`: davr boshi, kirim, chiqim, davr oxiri — partiya bo'yicha.
+Inventarizatsiyani faqat shu dorilar bo'yicha boshlash mumkin (`scope: controlled`).
+
+## Chek va to'lov
+
+- Qator summasi = qadoq narxi × birliklar / qadoq hajmi (yarmidan yuqoriga yaxlitlanadi).
+- Chek chegirmasi qatorlarga mutanosib taqsimlanadi; QQS chegirmadan keyingi summadan ajratiladi.
+- To'lov: naqd, karta, QR yoki aralash. Karta to'lovida karta turi (shaxsiy, korporativ, ijtimoiy) majburiy; RRN qayd qilinadi.
+  Naqd bo'lmagan to'lov chek summasidan oshmaydi; qaytim faqat naqddan.
+- Qaytarish: asl chek bo'yicha, qisman bo'lishi mumkin; qisman qaytarishlar yig'indisi asl summaga tiyingacha teng. Qaytgan dori karantinga tushadi.
+- Chekdagi rekvizitlar: `apps/pos/src/core/receipt.ts` va `FiscalReceiptRequest` (`packages/fiscal`).
+
+## Seriyani bloklash (chaqirib olish)
+
+`POST /recalls` — tovar + seriya bo'yicha barcha partiyalarni bloklaydi; kassaga keyingi sinxronda yetib boradi va sotuv bloklanadi.
+
+## Rollar
+
+`packages/domain/src/roles.ts`: egasi, mudir, provizor-kassir, omborchi, buxgalter, faqat ko'ruvchi. Parol: kassir uchun kamida 6, mudir va egasi uchun 8 belgi.
+
+## Ochiq savollar ("tekshirish kerak")
+
+Bular tadqiqotda aniqlanmagan yoki manbalar zid; kodda taxmin sozlama sifatida qo'yilgan.
+
+1. Ustama QQSsiz baza narxdan hisoblanadi deb qabul qilingan — huquqshunos bilan tasdiqlash kerak.
+2. Referent narx QQS bilan yoki QQSsiz e'lon qilinishi (`pricing.referentIncludesVat`, standart: QQS bilan).
+3. Oflayn chegara: texnik talabda 24 soat, ayrim manbalarda 48 soat (`offline.limitHours`).
+4. Ochilgan (qisman sotilgan) markirovkali qadoq kodini chekda qanday ko'rsatish — operator qoidasiga bog'liq.
+5. Retseptsiz Rx sotuvni kassa bloklashi rasmiy talabmi — hozir standart: bloklaydi.
+6. Markirovka jarimalari shkalasi (0,2–2% yoki 2/20%) — huquqshunos bilan.
+7. Bemor ma'lumotini saqlash (elektron retsept paydo bo'lgach): shaxsga doir ma'lumotlar O'zbekiston hududidagi serverda bo'lishi talabi.
+8. EHF 008 dagi `Count` — qadoqlar soni deb qabul qilingan; `Marks` tuzilmasi (`KIZ` massivi) haqiqiy hujjatda tekshirilishi kerak.

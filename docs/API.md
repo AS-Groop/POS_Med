@@ -1,0 +1,72 @@
+# API ma'lumotnomasi
+
+Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/src/modules/*.ts` da, kassa↔server formatlari
+`packages/domain/src/wire.ts` da. Yo'l qo'shilganda yoki o'zgarganda bu fayl ham yangilanadi; xatti-harakat
+`apps/server/test/server.test.ts` bilan tekshiriladi.
+
+## Umumiy
+
+- JSON. Summalar tiyinda (butun son), miqdor baza birlikda, sana `yyyy-MM-dd`, vaqt ISO 8601.
+- Foydalanuvchi: `Authorization: Bearer <token>`. Kassa: `Authorization: Register <token>`.
+- Xato: `{ "error": { "code", "message", "details"? } }`. 400 tekshiruv, 401 kirilmagan, 403 huquq yo'q, 404 topilmadi,
+  409 holat ziddiyati, 422 hujjatni o'tkazib bo'lmadi (`details.errors[]`), 423 kirish bloklangan.
+- Veb-panel ishlab chiqishda `/api/...` orqali murojaat qiladi (Vite proksi prefiksni olib tashlaydi).
+
+## Markaziy server
+
+| Yo'l | Huquq | Vazifa |
+|---|---|---|
+| `GET /health` | — | Holat |
+| `POST /setup` | birinchi marta ochiq; keyin `x-setup-token` | Tashkilot, filial, 3 ta joy va egasini yaratadi |
+| `POST /auth/login` | — | Token |
+| `GET /auth/me` | kirgan | Foydalanuvchi, tashkilot, sozlamalar |
+| `POST /auth/change-password` | kirgan | Parolni almashtirish |
+| `PATCH /org/settings` | `org.manage` | Qoidalar (narx, kassa, oflayn, kirim) |
+| `GET /branches` · `POST /branches` · `POST /locations` | kirgan · `org.manage` | Filiallar va joylar |
+| `GET/POST /users` · `PATCH /users/:id` | `org.manage` | Foydalanuvchilar |
+| `GET/POST /registers` · `PATCH /registers/:id` | `org.manage` | Kassalar |
+| `POST /registers/:id/activation-code` | `org.manage` | Bir martalik kod (30 daqiqa); eski token bekor bo'ladi |
+| `GET /products?q=&rx=&active=` · `GET /products/:id` | `catalog.read` | Tovarlar (nom, MNN, MXIK, shtrix-kod bo'yicha qidiruv) |
+| `POST /products` · `PUT /products/:id` | `catalog.write` | Tovar kartochkasi (shtrix-kodlar bilan) |
+| `GET/POST /partners` · `PUT /partners/:id` | `catalog.read` / `catalog.write` | Kontragentlar |
+| `GET /documents?kind=&status=&branchId=` · `GET /documents/:id` | `stock.read` | Ombor hujjatlari |
+| `POST /documents` · `PUT /documents/:id` | turiga qarab | Qoralama yaratish / tahrirlash |
+| `POST /documents/:id/post` | turiga qarab | O'tkazish (barcha xatolar ro'yxati bilan 422) |
+| `POST /documents/:id/cancel` | turiga qarab | Qoralamani bekor qilish; o'tkazilgan kirimni — tovarga tegilmagan bo'lsa |
+| `POST /inventory/start` | `stock.inventory` | Qoldiq "surati" bilan inventarizatsiya qoralamasi |
+| `GET /stock?branchId=&locationId=&productId=&q=&expiringInDays=` | `stock.read` | Partiya darajasidagi qoldiq |
+| `GET /batches/:id/movements` | `stock.read` | Partiya harakatlari |
+| `PATCH /batches/:id/price` | `price.write` | Sotuv narxi (chegara tekshiruvi, tarix) |
+| `POST /recalls` | `recall.manage` | Seriyani bloklash / blokni olish |
+| `GET /sales?from=&to=` · `GET /sales/:id` | `sales.read` | Cheklar |
+| `GET /reports/sales-summary` · `/profit` · `/low-stock` · `/controlled-journal` | `reports.read` | Hisobotlar |
+| `GET /dashboard` | `stock.read` | Bosh sahifa ko'rsatkichlari |
+| `GET /alerts?open=` · `POST /alerts/:id/resolve` | `stock.read` / `stock.move` | Ogohlantirishlar |
+| `GET /audit?entity=&entityId=` | `audit.read` | Harakatlar jurnali |
+| `GET/PUT /edo/connection` | `edo.use` / `org.manage` | EHF operatori ulanishi (tokenlar qaytarilmaydi) |
+| `POST /edo/fetch` | `edo.use` | Operatordan kiruvchi hujjatlarni tortish (qoralama) |
+| `POST /edo/import-json` | `edo.use` | Hujjat JSON ini qo'lda yuklash |
+| `GET /edo/documents` · `GET /edo/documents/:id` | `edo.use` | Hujjatlar; qatorlar va tovarga moslik |
+| `POST /edo/links` | `edo.use` | Qatorni tovar kartochkasiga bog'lash (eslab qolinadi) |
+| `POST /edo/documents/:id/create-receipt` | `stock.receive` | EHFdan kirim qoralamasi |
+
+Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_off`, `supplier_return` (`stock.move`), `inventory` (`stock.inventory`).
+
+### Kassa uchun
+
+| Yo'l | Vazifa |
+|---|---|
+| `POST /pos/activate` `{ code, appVersion? }` | Faollashtirish kodini doimiy tokenga almashtiradi (ochiq) |
+| `GET /pos/sync?cursor=&appVersion=` | `SyncPullResponse`: sozlamalar, tovarlar, shtrix-kodlar, partiyalar, qoldiq, kodlar, kassirlar, yangi kursor |
+| `POST /pos/push` `{ events: PosEvent[] }` | `PosPushResult`: har bir hodisa uchun `accepted` / `duplicate` / `retry` / `rejected` va ogohlantirishlar |
+
+Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING`, `MARKING_UNKNOWN`, `MARKING_UNREADABLE`, `TOTAL_MISMATCH`,
+`EXPIRED_SOLD`, `BLOCKED_SOLD`, `PRICE_OVER_LIMIT`, `RX_WITHOUT_PRESCRIPTION`, `REFUND_EXCEEDS_SALE`, `REFUND_LINE_UNKNOWN`,
+`CASH_DISCREPANCY`, `POS_EVENT_REJECTED`, `SHORT_EXPIRY_RECEIVED`.
+
+## Kassaning lokal API si (`127.0.0.1:4310`, faqat kassir ekrani uchun)
+
+`GET /api/bootstrap` (sessiya cookie sini beradi), `GET /api/status`, `POST /api/activate`, `POST /api/sync`, `POST /api/login`, `POST /api/logout`,
+`POST /api/shift/open`, `POST /api/shift/close`, `GET /api/shift/report`, `POST /api/cash`, `GET /api/search?q=`, `GET /api/analogs/:id`,
+`POST /api/scan`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
+`GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/http.ts`.

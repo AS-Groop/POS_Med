@@ -74,6 +74,8 @@ describe('gs1', () => {
     expect(code.expiry).toBe('2027-02-28');
     expect(code.batch).toBe('SER-77');
     expect(code.serial).toBe('XYZ');
+    expect(looksLikeMarkingCode(`01${GTIN}17270200` + '21XYZ')).toBe(true);
+    expect(looksLikeMarkingCode(`01${GTIN}`)).toBe(false);
   });
   it('buzilgan kodni rad etadi', () => {
     expect(() => parseMarkingCode('0104601234567890' + '21A')).toThrow(/nazorat/);

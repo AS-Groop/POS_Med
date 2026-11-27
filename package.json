@@ -5,15 +5,19 @@
   "description": "Dorixonalar uchun kassa (POS), markaziy server va boshqaruv paneli",
   "type": "module",
   "packageManager": "pnpm@11.21.0",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "build": "pnpm -r build",
+    "check": "pnpm -r typecheck && vitest run && pnpm -r build",
     "dev:server": "pnpm --filter @pos-med/server dev",
     "dev:web": "pnpm --filter @pos-med/web dev",
     "dev:pos": "pnpm --filter @pos-med/pos dev",
-    "demo": "pnpm --filter @pos-med/server demo"
+    "demo:server": "pnpm --filter @pos-med/server demo",
+    "demo:pos": "pnpm --filter @pos-med/pos demo"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

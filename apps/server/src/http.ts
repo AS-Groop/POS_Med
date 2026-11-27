@@ -11,7 +11,7 @@ export interface AppConfig {
   /** 64 hex belgi: tashqi tokenlarni shifrlash kaliti. */
   secretsKey: string;
   tokenTtlSeconds: number;
-  corsOrigins: string[] | true;
+  corsOrigins: (string | RegExp)[] | true;
   logger?: boolean;
 }
 
