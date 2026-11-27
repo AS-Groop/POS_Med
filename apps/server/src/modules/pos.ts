@@ -266,10 +266,11 @@ async function ingestEvent(q: Queryable, reg: RegisterCtx, event: PosEvent): Pro
   }
 }
 
-export function registerPosRoutes({ http, db }: App): void {
+export function registerPosRoutes({ http, db, license }: App): void {
   http.get('/pos/sync', async (req): Promise<SyncPullResponse> => {
     const reg = requireRegister(req);
     const query = parse(z.object({ cursor: z.string().max(100).optional(), appVersion: z.string().max(40).optional() }), req.query);
+    const ls = await license.status();
     return db.tenant(reg.orgId, async (q) => {
       const epoch = (await q.query<{ value: string }>("select value from app_meta where key = 'sync_epoch'")).rows[0]!.value;
       const [cursorEpoch, cursorXid] = (query.cursor ?? '').split(':');
@@ -286,6 +287,7 @@ export function registerPosRoutes({ http, db }: App): void {
         branchId: reg.branchId, branchName: branch.name, branchAddress: branch.address,
         saleLocationId: reg.saleLocationId, quarantineLocationId: reg.quarantineLocationId,
         pricing: settings.pricing, salePolicy: settings.salePolicy, offline: settings.offline,
+        license: ls ? { stage: ls.stage, warning: ls.warning, paidUntil: ls.paidUntil, salesBlockedAt: ls.salesBlockedAt, message: ls.message } : null,
       };
 
       const products = (

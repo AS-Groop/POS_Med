@@ -21,6 +21,27 @@ importers:
         specifier: ^3.2.0
         version: 3.2.7(@types/node@24.19.4)(supports-color@8.1.1)(tsx@4.23.15)
 
+  apps/hub:
+    dependencies:
+      '@fastify/cors':
+        specifier: ^11.0.0
+        version: 11.4.3
+      '@fastify/static':
+        specifier: ^8.2.0
+        version: 8.3.0
+      '@pos-med/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@pos-med/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      fastify:
+        specifier: ^5.4.0
+        version: 5.12.8
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+
   apps/pos:
     dependencies:
       '@fastify/static':
@@ -72,6 +93,12 @@ importers:
       '@fastify/cors':
         specifier: ^11.0.0
         version: 11.4.3
+      '@fastify/static':
+        specifier: ^8.2.0
+        version: 8.3.0
+      '@pos-med/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@pos-med/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -116,6 +143,19 @@ importers:
       vite:
         specifier: ^7.0.0
         version: 7.3.8(@types/node@24.19.4)(tsx@4.23.15)
+
+  packages/db:
+    dependencies:
+      '@electric-sql/pglite':
+        specifier: ^0.3.0
+        version: 0.3.16
+      pg:
+        specifier: ^8.16.0
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.15.0
+        version: 8.23.1
 
   packages/domain: {}
 

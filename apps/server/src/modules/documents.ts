@@ -455,7 +455,7 @@ async function cancelDocument(q: Queryable, ctx: UserCtx, id: string): Promise<v
 
 /* ------------------------------------------------------------------ yo'llar */
 
-export function registerDocumentRoutes({ http, db }: App): void {
+export function registerDocumentRoutes({ http, db, license }: App): void {
   http.get('/documents', async (req) => {
     const ctx = requireUser(req, 'stock.read');
     const query = parse(
@@ -527,6 +527,8 @@ export function registerDocumentRoutes({ http, db }: App): void {
     const body = parse(docSchema, req.body);
     const ctx = requireUser(req, KIND_PERMISSION[body.kind]);
     assertBranch(ctx, body.branchId);
+    // Yangi kirim obuna cheklangan bosqichda yopiladi; qolgan ombor hujjatlari sotuv to'xtaguncha ishlaydi.
+    if (body.kind === 'receipt') await license.assert('receive');
     return db.tenant(ctx.orgId, (q) => createDraft(q, ctx, body));
   });
 
@@ -554,6 +556,8 @@ export function registerDocumentRoutes({ http, db }: App): void {
   http.post('/documents/:id/post', async (req) => {
     const ctx = requireUser(req, 'stock.read');
     const { id } = parse(z.object({ id: zUuid }), req.params);
+    const kind = await db.tenant(ctx.orgId, async (q) => (await q.query<{ kind: string }>('select kind from documents where id = $1', [id])).rows[0]?.kind);
+    if (kind === 'receipt') await license.assert('receive');
     return db.tenant(ctx.orgId, (q) => postDocument(q, ctx, id));
   });
 

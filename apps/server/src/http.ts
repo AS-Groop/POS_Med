@@ -4,6 +4,8 @@ import { type Permission, type Role, can } from '@pos-med/domain';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Db, type Queryable, json } from './db.ts';
+import { LicenseDenied, type LicenseMode, type LicenseService } from './license.ts';
+import type { Uplink } from './uplink.ts';
 import { sha256, verifyToken } from './security.ts';
 
 export interface AppConfig {
@@ -13,6 +15,12 @@ export interface AppConfig {
   tokenTtlSeconds: number;
   corsOrigins: (string | RegExp)[] | true;
   logger?: boolean;
+  /** Obuna nazorati rejimi (license.ts ga qarang). Standart: off. */
+  licenseMode?: LicenseMode;
+  /** Testlarda vaqtni boshqarish uchun. */
+  now?: () => Date;
+  /** Testlarda markaziy serverga so'rovlarni yo'naltirish uchun. */
+  hubFetch?: typeof fetch;
 }
 
 export interface UserCtx {
@@ -38,6 +46,8 @@ export interface App {
   db: Db;
   config: AppConfig;
   http: FastifyInstance;
+  license: LicenseService;
+  uplink: Uplink;
 }
 
 /** Mijozga ko'rsatiladigan, kutilgan xato. */
@@ -127,8 +137,16 @@ export async function raiseAlert(
   );
 }
 
-export async function buildHttp(db: Db, config: AppConfig): Promise<FastifyInstance> {
-  const http = Fastify({ logger: config.logger ?? false, bodyLimit: 20 * 1024 * 1024 });
+/** Litsenziya nazoratidan tashqaridagi yo'llar: kirish, sozlash, tugun boshqaruvi, kassa almashinuvi, eksport. */
+const LICENSE_FREE = ['/auth/', '/setup', '/node/', '/pos/', '/export/', '/health'];
+
+export async function buildHttp(db: Db, config: AppConfig, license: LicenseService): Promise<FastifyInstance> {
+  const http = Fastify({
+    logger: config.logger ?? false,
+    bodyLimit: 20 * 1024 * 1024,
+    // Veb-panel va kassa API ga /api prefiksi bilan ham murojaat qila oladi (panel shu serverdan berilganda).
+    rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
+  });
   await http.register(cors, { origin: config.corsOrigins });
 
   http.addHook('onRequest', async (req) => {
@@ -168,7 +186,22 @@ export async function buildHttp(db: Db, config: AppConfig): Promise<FastifyInsta
     }
   });
 
+  // Obuna nazorati. Ko'rish (GET) hech qachon yopilmaydi; kassadan kelgan cheklar har doim qabul qilinadi
+  // (chek urilgan — dori berilgan); o'zgartirishlar obuna to'xtatilganda yopiladi.
+  http.addHook('preHandler', async (req) => {
+    if (license.mode === 'off') return;
+    const path = req.url.split('?')[0]!;
+    if (LICENSE_FREE.some((p) => path.startsWith(p))) return;
+    const read = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
+    if (path.startsWith('/reports')) return license.assert('reports');
+    if (read) return;
+    await license.assert(path.startsWith('/edo') ? 'edo' : 'write');
+  });
+
   http.setErrorHandler((err: Error & { statusCode?: number; code?: string }, _req: FastifyRequest, reply: FastifyReply) => {
+    if (err instanceof LicenseDenied) {
+      return reply.status(402).send({ error: { code: 'SUBSCRIPTION', message: err.message, details: { stage: err.status.stage, paidUntil: err.status.paidUntil } } });
+    }
     if (err instanceof ApiError) {
       return reply.status(err.status).send({ error: { code: err.code, message: err.message, details: err.details } });
     }

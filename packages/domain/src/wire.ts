@@ -7,6 +7,7 @@ import type { PricingRules } from './pricing.ts';
 import type { OfflinePolicy } from './offline.ts';
 import type { MarkingStatus, Payment, Prescription, ReceiptType, SalePolicy } from './sale.ts';
 import type { Role } from './roles.ts';
+import type { LicenseStage } from './license.ts';
 
 export type ControlledKind = 'none' | 'narcotic' | 'psychotropic' | 'potent';
 export type StorageCondition = 'room' | 'cool' | 'fridge' | 'freezer';
@@ -70,6 +71,11 @@ export interface RegisterConfig {
   pricing: PricingRules;
   salePolicy: SalePolicy;
   offline: OfflinePolicy;
+  /**
+   * Obuna holati. null — litsenziya nazorati o'chirilgan (ishlab chiqish). Kassa tugun bilan aloqasiz
+   * qolsa ham `salesBlockedAt` vaqti kelganda sotuvni o'zi to'xtatadi.
+   */
+  license: { stage: LicenseStage; warning: boolean; paidUntil: string | null; salesBlockedAt: string | null; message: string } | null;
 }
 
 export interface SyncPullResponse {

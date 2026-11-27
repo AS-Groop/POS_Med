@@ -1,6 +1,9 @@
 import type { Db } from './db.ts';
 import type { EdoProvider } from './edo/provider.ts';
 import { type App, type AppConfig, buildHttp } from './http.ts';
+import { LicenseService } from './license.ts';
+import { registerNodeRoutes } from './modules/node.ts';
+import { Uplink } from './uplink.ts';
 import { registerAdminRoutes } from './modules/admin.ts';
 import { registerCatalogRoutes } from './modules/catalog.ts';
 import { registerDocumentRoutes } from './modules/documents.ts';
@@ -14,8 +17,11 @@ export interface BuildOptions {
 }
 
 export async function buildApp(db: Db, config: AppConfig, options: BuildOptions = {}): Promise<App> {
-  const http = await buildHttp(db, config);
-  const app: App = { db, config, http };
+  const license = new LicenseService(db, config.licenseMode ?? 'off', config.now);
+  const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now });
+  const http = await buildHttp(db, config, license);
+  const app: App = { db, config, http, license, uplink };
+  registerNodeRoutes(app);
   registerAdminRoutes(app);
   registerCatalogRoutes(app);
   registerDocumentRoutes(app);
@@ -37,5 +43,6 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS ?? 12 * 3600),
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [],
     logger: env.LOG !== 'off',
+    licenseMode: env.LICENSE_MODE === 'off' || env.LICENSE_MODE === 'auto' ? env.LICENSE_MODE : 'enforce',
   };
 }

@@ -24,7 +24,7 @@ const ACTIVATION_TTL_MINUTES = 30;
 const zLogin = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, 'Login 3-40 ta lotin harfi, raqam yoki . _ -');
 const zTin = z.string().regex(/^(\d{9}|\d{14})$/, 'STIR 9 yoki JShShIR 14 raqam');
 
-export function registerAdminRoutes({ http, db, config }: App): void {
+export function registerAdminRoutes({ http, db, config, license }: App): void {
   /* ------------------------------------------------------------ birinchi sozlash */
 
   // Tizimda hali birorta tashkilot bo'lmaganda birinchi tashkilot va egasini yaratadi.
@@ -104,10 +104,12 @@ export function registerAdminRoutes({ http, db, config }: App): void {
 
   http.get('/auth/me', async (req) => {
     const ctx = requireUser(req);
+    // Litsenziya holati tranzaksiyadan OLDIN o'qiladi (PGlite bitta ulanishli).
+    const licenseStatus = await license.status();
     return db.tenant(ctx.orgId, async (q) => {
       const user = (await q.query('select id, login, full_name as "fullName", role, branch_id as "branchId" from users where id = $1', [ctx.userId])).rows[0];
       const org = (await q.query<{ id: string; name: string; tin: string; vatPayer: boolean; settings: unknown }>('select id, name, tin, vat_payer as "vatPayer", settings from organizations where id = $1', [ctx.orgId])).rows[0]!;
-      return { user, org: { ...org, settings: resolveSettings(org.settings) } };
+      return { user, org: { ...org, settings: resolveSettings(org.settings) }, license: licenseStatus };
     });
   });
 
@@ -156,6 +158,8 @@ export function registerAdminRoutes({ http, db, config }: App): void {
   http.post('/branches', async (req) => {
     const ctx = requireUser(req, 'org.manage');
     const body = parse(z.object({ name: zText, address: zText }), req.body);
+    const branchCount = await db.tenant(ctx.orgId, async (q) => (await q.query<{ n: number }>('select count(*)::int as n from branches where active')).rows[0]!.n);
+    await license.assertLimit('branches', branchCount);
     return db.tenant(ctx.orgId, async (q) => {
       const branch = (await q.query<{ id: string }>('insert into branches (org_id, name, address) values ($1, $2, $3) returning id', [ctx.orgId, body.name, body.address])).rows[0]!;
       for (const [name, kind] of [['Savdo zali', 'sale'], ['Zaxira ombor', 'storage'], ['Karantin', 'quarantine']] as const) {
@@ -254,6 +258,8 @@ export function registerAdminRoutes({ http, db, config }: App): void {
   http.post('/registers', async (req) => {
     const ctx = requireUser(req, 'org.manage');
     const body = parse(z.object({ branchId: zUuid, name: zText, saleLocationId: zUuid, quarantineLocationId: zUuid }), req.body);
+    const registerCount = await db.tenant(ctx.orgId, async (q) => (await q.query<{ n: number }>('select count(*)::int as n from registers where active')).rows[0]!.n);
+    await license.assertLimit('registers', registerCount);
     return db.tenant(ctx.orgId, async (q) => {
       const locations = (await q.query<{ id: string; branch_id: string; kind: string }>('select id, branch_id, kind from locations where id in ($1, $2)', [body.saleLocationId, body.quarantineLocationId])).rows;
       const sale = locations.find((l) => l.id === body.saleLocationId);
