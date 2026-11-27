@@ -1,0 +1,24 @@
+{
+  "name": "pos-med",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Dorixonalar uchun kassa (POS), markaziy server va boshqaruv paneli",
+  "type": "module",
+  "packageManager": "pnpm@11.21.0",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "build": "pnpm -r build",
+    "dev:server": "pnpm --filter @pos-med/server dev",
+    "dev:web": "pnpm --filter @pos-med/web dev",
+    "dev:pos": "pnpm --filter @pos-med/pos dev",
+    "demo": "pnpm --filter @pos-med/server demo"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

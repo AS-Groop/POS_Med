@@ -1,0 +1,247 @@
+import { describe, expect, it } from 'vitest';
+import {
+  allocate,
+  allocateFefo,
+  can,
+  checkSaleLine,
+  computePriceLimits,
+  computeReceipt,
+  DEFAULT_OFFLINE_POLICY,
+  evaluateOffline,
+  expiryStatus,
+  formatSom,
+  formatUnits,
+  isValidGtin,
+  isValidMxik,
+  lineGross,
+  looksLikeMarkingCode,
+  mulDivRound,
+  parseMarkingCode,
+  refundAmount,
+  settlePayments,
+  somToTiyin,
+  suggestRetailPrice,
+  validateRetailPrice,
+  vatIncluded,
+  type LineCheckInput,
+} from '../src/index.ts';
+
+const GS = '\u001d';
+// Haqiqiy nazorat raqamli GTIN: 0460123456789 + nazorat raqami.
+const GTIN = '04601234567893';
+
+describe('money', () => {
+  it('yarmidan yuqoriga yaxlitlaydi, manfiyda simmetrik', () => {
+    expect(mulDivRound(5, 1, 2)).toBe(3);
+    expect(mulDivRound(-5, 1, 2)).toBe(-3);
+    expect(mulDivRound(1, 1, 3)).toBe(0);
+    expect(mulDivRound(9_000_000_000_00, 1200, 11200)).toBe(96428571429);
+  });
+  it("so'm satrini tiyinga o'giradi va qaytaradi", () => {
+    expect(somToTiyin('12 500,50')).toBe(1250050);
+    expect(somToTiyin('0.5')).toBe(50);
+    expect(() => somToTiyin('12.345')).toThrow();
+    expect(formatSom(1250050)).toBe('12 500,50');
+    expect(formatSom(-100, { trimZeroTiyin: true })).toBe('-1');
+  });
+  it('taqsimlashda yig\'indi saqlanadi', () => {
+    const parts = allocate(1000, [1, 1, 1]);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(1000);
+    expect(parts).toEqual([334, 333, 333]);
+  });
+});
+
+describe('gs1', () => {
+  it('GTIN nazorat raqami', () => {
+    expect(isValidGtin(GTIN)).toBe(true);
+    expect(isValidGtin('04601234567890')).toBe(false);
+    expect(isValidMxik('10305008002000000')).toBe(true);
+    expect(isValidMxik('123')).toBe(false);
+  });
+  it('dori markirovka kodini tahlil qiladi', () => {
+    const raw = `]d201${GTIN}21ABC1234567890${GS}91EE06${GS}92dGVzdGNyeXB0b3RhaWw=`;
+    const code = parseMarkingCode(raw);
+    expect(code.gtin).toBe(GTIN);
+    expect(code.serial).toBe('ABC1234567890');
+    expect(code.identity).toBe(`${GTIN}ABC1234567890`);
+    expect(code.verificationKey).toBe('EE06');
+    expect(code.raw.startsWith('01')).toBe(true);
+    expect(looksLikeMarkingCode(raw)).toBe(true);
+    expect(looksLikeMarkingCode('4601234567893')).toBe(false);
+  });
+  it('muddat va seriyani o\'qiydi, kun 00 bo\'lsa oy oxiri', () => {
+    const code = parseMarkingCode(`01${GTIN}17270200` + `10SER-77${GS}21XYZ`);
+    expect(code.expiry).toBe('2027-02-28');
+    expect(code.batch).toBe('SER-77');
+    expect(code.serial).toBe('XYZ');
+  });
+  it('buzilgan kodni rad etadi', () => {
+    expect(() => parseMarkingCode('0104601234567890' + '21A')).toThrow(/nazorat/);
+    expect(() => parseMarkingCode(`01${GTIN}`)).toThrow(/seriya/);
+    expect(() => parseMarkingCode('hello')).toThrow();
+  });
+});
+
+describe('pricing', () => {
+  const rx = { rx: true, basePrice: 10_000_00, purchasePrice: 11_500_00, vatRateBp: 1200, referentPrice: null };
+  it('retsept dorisiga 20% ustama chegarasi (QQS bilan)', () => {
+    const limits = computePriceLimits(rx);
+    expect(limits.maxByMarkup).toBe(13_440_00); // 10 000 × 1.2 × 1.12
+    expect(validateRetailPrice(13_440_00, rx)).toEqual([]);
+    expect(validateRetailPrice(13_440_01, rx)[0]?.code).toBe('MARKUP_CAP');
+  });
+  it('referent narx kichikroq bo\'lsa u ustun', () => {
+    const ctx = { ...rx, referentPrice: 12_000_00 };
+    expect(computePriceLimits(ctx).max).toBe(12_000_00);
+    expect(validateRetailPrice(12_500_00, ctx).map((v) => v.code)).toContain('REFERENT_PRICE');
+  });
+  it('retseptsiz dori erkin narxda, lekin tannarxdan past emas', () => {
+    const otc = { ...rx, rx: false };
+    expect(computePriceLimits(otc).max).toBeNull();
+    expect(validateRetailPrice(50_000_00, otc)).toEqual([]);
+    expect(validateRetailPrice(11_000_00, otc)[0]).toMatchObject({ code: 'BELOW_COST', blocking: true });
+  });
+  it('taklif narxi chegaradan oshmaydi', () => {
+    expect(suggestRetailPrice(rx, 5000, 100_00)).toBe(13_400_00);
+    expect(suggestRetailPrice({ ...rx, rx: false }, 2500, 100_00)).toBe(14_400_00);
+  });
+  it('QQSni ichidan ajratadi', () => {
+    expect(vatIncluded(112_00, 1200)).toBe(12_00);
+    expect(vatIncluded(100_00, 0)).toBe(0);
+  });
+});
+
+describe('stock', () => {
+  const today = '2026-11-27';
+  const batches = [
+    { batchId: 'b-late', expiryDate: '2028-01-01', units: 50 },
+    { batchId: 'b-soon', expiryDate: '2027-01-15', units: 7 },
+    { batchId: 'b-expired', expiryDate: '2026-11-26', units: 100 },
+    { batchId: 'b-blocked', expiryDate: '2026-12-01', units: 100, blocked: true },
+  ];
+  it('FEFO: muddati yaqin partiya birinchi, o\'tgan va bloklangan chetda', () => {
+    const r = allocateFefo(batches, 10, today);
+    expect(r.allocations).toEqual([
+      { batchId: 'b-soon', units: 7, expiryDate: '2027-01-15' },
+      { batchId: 'b-late', units: 3, expiryDate: '2028-01-01' },
+    ]);
+    expect(r.shortage).toBe(0);
+  });
+  it('skanerlangan kod partiyasi ustun; yetishmovchilik qaytariladi', () => {
+    expect(allocateFefo(batches, 5, today, 'b-late').allocations[0]?.batchId).toBe('b-late');
+    expect(allocateFefo(batches, 100, today).shortage).toBe(43);
+  });
+  it('muddat holati va miqdor ko\'rinishi', () => {
+    expect(expiryStatus('2026-11-27', today)).toBe('critical');
+    expect(expiryStatus('2026-11-26', today)).toBe('expired');
+    expect(expiryStatus('2027-02-01', today)).toBe('warning');
+    expect(formatUnits(25, 10, 'tabletka')).toBe('2 qadoq 5 tabletka');
+    expect(formatUnits(3, 1)).toBe('3 qadoq');
+  });
+});
+
+describe('receipt', () => {
+  const line = { productId: 'p', batchId: 'b', packSize: 10, vatRateBp: 1200 };
+  it('qisman sotuvda narx bo\'linadi', () => {
+    expect(lineGross(25_000_00, 3, 10)).toBe(7_500_00);
+    expect(lineGross(10_00, 1, 3)).toBe(3_33);
+  });
+  it('chek chegirmasi qatorlarga taqsimlanadi, QQS chegirmadan keyin', () => {
+    const r = computeReceipt(
+      [
+        { ...line, units: 10, packPrice: 30_000_00 },
+        { ...line, units: 5, packPrice: 20_000_00, vatRateBp: 0 },
+      ],
+      4_000_00,
+    );
+    expect(r.subtotal).toBe(40_000_00);
+    expect(r.total).toBe(36_000_00);
+    expect(r.lines.map((l) => l.discount)).toEqual([3_000_00, 1_000_00]);
+    expect(r.lines[0]!.vat).toBe(vatIncluded(27_000_00, 1200));
+    expect(r.vatTotal).toBe(r.lines[0]!.vat);
+    expect(r.lines.reduce((a, l) => a + l.total, 0)).toBe(r.total);
+  });
+  it('to\'lov: qaytim faqat naqddan, karta turi majburiy', () => {
+    expect(settlePayments(36_000_00, [{ method: 'cash', amount: 50_000_00 }])).toMatchObject({ change: 14_000_00, cashKept: 36_000_00 });
+    expect(
+      settlePayments(36_000_00, [
+        { method: 'card', amount: 30_000_00, cardType: 'personal' },
+        { method: 'cash', amount: 10_000_00 },
+      ]).change,
+    ).toBe(4_000_00);
+    expect(() => settlePayments(100, [{ method: 'card', amount: 100 }])).toThrow(/Karta turi/);
+    expect(() => settlePayments(100, [{ method: 'qr', amount: 200 }])).toThrow(/oshib/);
+    expect(() => settlePayments(100, [{ method: 'cash', amount: 50 }])).toThrow(/yetarli emas/);
+  });
+  it('qisman qaytarishlar yig\'indisi asl summaga teng', () => {
+    const a = refundAmount(10_00, 3, 1, 0, 0);
+    const b = refundAmount(10_00, 3, 1, 1, a);
+    const c = refundAmount(10_00, 3, 1, 2, a + b);
+    expect(a + b + c).toBe(10_00);
+    expect(() => refundAmount(10_00, 3, 2, 2, 0)).toThrow();
+  });
+});
+
+describe('sale checks', () => {
+  const base: LineCheckInput = {
+    line: { productId: 'p', batchId: 'b', units: 10, packSize: 10, packPrice: 13_000_00, vatRateBp: 1200, markingCodes: ['c1'], prescription: { kind: 'paper', number: '12', verified: false } },
+    product: { rx: true, marked: true, divisible: true, packSize: 10 },
+    batch: {
+      expiryDate: '2027-06-01',
+      blocked: false,
+      unitsAvailable: 100,
+      price: { rx: true, basePrice: 10_000_00, purchasePrice: 11_500_00, vatRateBp: 1200, referentPrice: null },
+    },
+    codes: [{ code: 'c1', status: 'in_stock', unitsLeft: 10 }],
+    todayIso: '2026-11-27',
+  };
+  const codes = (input: LineCheckInput) => checkSaleLine(input).filter((i) => i.blocking).map((i) => i.code);
+
+  it('to\'g\'ri qator o\'tadi', () => expect(codes(base)).toEqual([]));
+  it('muddati o\'tgan va bloklangan seriya', () => {
+    expect(codes({ ...base, batch: { ...base.batch, expiryDate: '2026-11-01' } })).toContain('EXPIRED');
+    expect(codes({ ...base, batch: { ...base.batch, blocked: true } })).toContain('SERIES_BLOCKED');
+  });
+  it('markirovka: kodsiz, sotilgan kod, yetarli bo\'lmagan kodlar', () => {
+    expect(codes({ ...base, line: { ...base.line, markingCodes: [] }, codes: [] })).toContain('MARKING_REQUIRED');
+    expect(codes({ ...base, codes: [{ code: 'c1', status: 'sold', unitsLeft: 0 }] })).toContain('MARKING_NOT_SELLABLE');
+    expect(codes({ ...base, line: { ...base.line, units: 20 } })).toContain('MARKING_NOT_ENOUGH');
+  });
+  it('ochilgan qadoqdan qisman sotuv', () => {
+    const partial = { ...base, line: { ...base.line, units: 3 }, codes: [{ code: 'c1', status: 'opened' as const, unitsLeft: 4 }] };
+    expect(codes(partial)).toEqual([]);
+    expect(codes({ ...partial, product: { ...base.product, divisible: false } })).toContain('NOT_DIVISIBLE');
+  });
+  it('retsept, narx chegarasi, chegirma, qoldiq', () => {
+    expect(codes({ ...base, line: { ...base.line, prescription: null } })).toContain('RX_PRESCRIPTION_REQUIRED');
+    expect(codes({ ...base, line: { ...base.line, packPrice: 14_000_00 } })).toContain('PRICE_OVER_LIMIT');
+    expect(codes({ ...base, line: { ...base.line, discount: 2_000_00 } })).toContain('DISCOUNT_OVER_LIMIT');
+    expect(codes({ ...base, batch: { ...base.batch, unitsAvailable: 5 } })).toContain('INSUFFICIENT_STOCK');
+  });
+});
+
+describe('offline policy', () => {
+  const H = 3_600_000;
+  const t0 = Date.parse('2026-11-27T08:00:00+05:00');
+  it('24 soatdan keyin bloklanadi, oldin ogohlantiradi', () => {
+    expect(evaluateOffline({ now: t0, lastOnlineAt: t0, connected: true, highWaterMark: t0 }).status).toBe('online');
+    const mid = evaluateOffline({ now: t0 + 10 * H, lastOnlineAt: t0, connected: false, highWaterMark: t0 + 10 * H });
+    expect(mid).toMatchObject({ status: 'offline', warning: false, remainingMs: 14 * H });
+    expect(evaluateOffline({ now: t0 + 21 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toMatchObject({ warning: true });
+    expect(evaluateOffline({ now: t0 + 24 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toEqual({ status: 'locked', reason: 'OFFLINE_LIMIT' });
+    expect(DEFAULT_OFFLINE_POLICY.limitHours).toBe(24);
+  });
+  it('soat orqaga surilsa va hech sinxronlanmagan bo\'lsa bloklanadi', () => {
+    expect(evaluateOffline({ now: t0, lastOnlineAt: t0, connected: false, highWaterMark: t0 + 2 * H })).toEqual({ status: 'locked', reason: 'CLOCK_ROLLBACK' });
+    expect(evaluateOffline({ now: t0, lastOnlineAt: null, connected: false, highWaterMark: null })).toEqual({ status: 'locked', reason: 'NEVER_SYNCED' });
+  });
+});
+
+describe('roles', () => {
+  it('huquqlar jadvali', () => {
+    expect(can('pharmacist', 'pos.sell')).toBe(true);
+    expect(can('pharmacist', 'price.write')).toBe(false);
+    expect(can('manager', 'org.manage')).toBe(false);
+    expect(can('owner', 'org.manage')).toBe(true);
+  });
+});

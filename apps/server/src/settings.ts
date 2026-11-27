@@ -1,0 +1,90 @@
+/**
+ * Tashkilot sozlamalari. Qonunchilikka bog'liq raqamlar (ustama chegarasi, oflayn muddat,
+ * retsept siyosati) shu yerda saqlanadi va kodni o'zgartirmasdan yangilanadi.
+ */
+import {
+  DEFAULT_OFFLINE_POLICY,
+  DEFAULT_PRICING_RULES,
+  DEFAULT_SALE_POLICY,
+  type OfflinePolicy,
+  type PricingRules,
+  type SalePolicy,
+} from '@pos-med/domain';
+import { z } from 'zod';
+import type { Queryable } from './db.ts';
+
+export interface ReceiptPolicy {
+  /** Markirovkalangan tovar kirimida har bir qadoq kodi majburiymi. */
+  requireMarkingCodes: boolean;
+  /** Yaroqlilik muddati shuncha kundan kam qolgan tovarni kirim qilishda ogohlantirish. */
+  minDaysToExpiry: number;
+  /** Narx taklifi uchun standart ustama (bp). */
+  defaultMarkupBp: number;
+  /** Chakana narxni yaxlitlash qadami (tiyin). */
+  priceRoundTo: number;
+}
+
+export interface OrgSettings {
+  pricing: PricingRules;
+  salePolicy: SalePolicy;
+  offline: OfflinePolicy;
+  receipt: ReceiptPolicy;
+}
+
+export const DEFAULT_RECEIPT_POLICY: ReceiptPolicy = {
+  requireMarkingCodes: true,
+  minDaysToExpiry: 90,
+  defaultMarkupBp: 2000,
+  priceRoundTo: 100_00,
+};
+
+export const settingsPatchSchema = z
+  .object({
+    pricing: z
+      .object({
+        rxRetailMarkupCapBp: z.number().int().min(0).max(10000),
+        rxWholesaleMarkupCapBp: z.number().int().min(0).max(10000),
+        referentIncludesVat: z.boolean(),
+        allowBelowCost: z.boolean(),
+      })
+      .partial(),
+    salePolicy: z
+      .object({
+        rxPolicy: z.enum(['require', 'warn', 'off']),
+        requireMarkingCodes: z.boolean(),
+        maxDiscountBp: z.number().int().min(0).max(10000),
+        expiryWarnDays: z.number().int().min(0).max(365),
+      })
+      .partial(),
+    offline: z
+      .object({
+        limitHours: z.number().int().min(1).max(72),
+        warnBeforeHours: z.number().int().min(0).max(72),
+        clockSkewToleranceMinutes: z.number().int().min(0).max(120),
+      })
+      .partial(),
+    receipt: z
+      .object({
+        requireMarkingCodes: z.boolean(),
+        minDaysToExpiry: z.number().int().min(0).max(3650),
+        defaultMarkupBp: z.number().int().min(0).max(100000),
+        priceRoundTo: z.number().int().min(1).max(1_000_00),
+      })
+      .partial(),
+  })
+  .partial();
+
+export function resolveSettings(raw: unknown): OrgSettings {
+  const s = (raw ?? {}) as Partial<Record<keyof OrgSettings, object>>;
+  return {
+    pricing: { ...DEFAULT_PRICING_RULES, ...s.pricing },
+    salePolicy: { ...DEFAULT_SALE_POLICY, ...s.salePolicy },
+    offline: { ...DEFAULT_OFFLINE_POLICY, ...s.offline },
+    receipt: { ...DEFAULT_RECEIPT_POLICY, ...s.receipt },
+  };
+}
+
+export async function loadSettings(q: Queryable, orgId: string): Promise<OrgSettings> {
+  const row = (await q.query<{ settings: unknown }>('select settings from organizations where id = $1', [orgId])).rows[0];
+  return resolveSettings(row?.settings);
+}

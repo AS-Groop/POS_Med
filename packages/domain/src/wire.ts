@@ -1,0 +1,150 @@
+/**
+ * Kassa ↔ server almashinuv formatlari (yagona manba).
+ * Server kelgan ma'lumotni zod bilan tekshiradi; bu yerda faqat TypeScript turlari.
+ */
+import type { BasisPoints, Tiyin } from './money.ts';
+import type { PricingRules } from './pricing.ts';
+import type { OfflinePolicy } from './offline.ts';
+import type { MarkingStatus, Payment, Prescription, ReceiptType, SalePolicy } from './sale.ts';
+import type { Role } from './roles.ts';
+
+export type ControlledKind = 'none' | 'narcotic' | 'psychotropic' | 'potent';
+export type StorageCondition = 'room' | 'cool' | 'fridge' | 'freezer';
+
+export interface SyncProduct {
+  id: string;
+  tradeName: string;
+  inn: string | null;
+  form: string | null;
+  dosage: string | null;
+  manufacturer: string | null;
+  mxikCode: string | null;
+  packageCode: string | null;
+  unitName: string;
+  packSize: number;
+  divisible: boolean;
+  vatRateBp: BasisPoints;
+  rx: boolean;
+  marked: boolean;
+  controlled: ControlledKind;
+  storage: StorageCondition;
+  referentPrice: Tiyin | null;
+  active: boolean;
+}
+export interface SyncBarcode { id: string; productId: string; gtin: string; active: boolean }
+export interface SyncBatch {
+  id: string;
+  productId: string;
+  series: string;
+  expiryDate: string;
+  basePrice: Tiyin | null;
+  purchasePrice: Tiyin;
+  retailPrice: Tiyin;
+  blocked: boolean;
+  receivedAt: string;
+}
+export interface SyncBalance { batchId: string; locationId: string; units: number }
+export interface SyncMarkingCode {
+  identity: string;
+  code: string;
+  batchId: string;
+  status: MarkingStatus;
+  unitsLeft: number;
+}
+export interface SyncCashier { id: string; login: string; fullName: string; role: Role; passwordHash: string; active: boolean }
+
+export interface RegisterConfig {
+  registerId: string;
+  registerName: string;
+  orgId: string;
+  orgName: string;
+  orgTin: string;
+  vatPayer: boolean;
+  branchId: string;
+  branchName: string;
+  branchAddress: string;
+  /** Kassa sotadigan joy (vitrina). */
+  saleLocationId: string;
+  /** Qaytarilgan tovar tushadigan karantin joyi. */
+  quarantineLocationId: string;
+  pricing: PricingRules;
+  salePolicy: SalePolicy;
+  offline: OfflinePolicy;
+}
+
+export interface SyncPullResponse {
+  cursor: string;
+  serverTime: string;
+  config: RegisterConfig;
+  products: SyncProduct[];
+  barcodes: SyncBarcode[];
+  batches: SyncBatch[];
+  balances: SyncBalance[];
+  markingCodes: SyncMarkingCode[];
+  cashiers: SyncCashier[];
+}
+
+/* ---------------- Kassadan serverga yuboriladigan hodisalar ---------------- */
+
+export interface PosSaleLine {
+  id: string;
+  productId: string;
+  batchId: string;
+  units: number;
+  packSize: number;
+  packPrice: Tiyin;
+  vatRateBp: BasisPoints;
+  gross: Tiyin;
+  discount: Tiyin;
+  total: Tiyin;
+  vat: Tiyin;
+  markingCodes: string[];
+  prescription: Prescription | null;
+  /** Qaytarishda: asl chek qatori. */
+  originalLineId: string | null;
+}
+
+/**
+ * Fiskal natija. `mode: 'test'` — fiskal modul ulanmagan sinov rejimi:
+ * bunday chek FISKAL CHEK EMAS va hech qayerda fiskal sifatida ko'rsatilmaydi.
+ */
+export type FiscalOutcome =
+  | { mode: 'fiscal'; status: 'registered' | 'queued'; fiscalSign: string; receiptSeq: string; moduleSerial: string; qrUrl: string; registeredAt: string }
+  | { mode: 'test'; status: 'not_fiscal'; notice: string };
+
+export interface PosSale {
+  id: string;
+  type: ReceiptType;
+  shiftId: string;
+  cashierId: string;
+  /** Kassadagi tartib raqami (smena ichida emas, kassa bo'yicha uzluksiz). */
+  number: number;
+  createdAt: string;
+  lines: PosSaleLine[];
+  payments: Payment[];
+  subtotal: Tiyin;
+  discountTotal: Tiyin;
+  total: Tiyin;
+  vatTotal: Tiyin;
+  change: Tiyin;
+  originalSaleId: string | null;
+  fiscal: FiscalOutcome;
+  /** Oflayn holatda urilganmi (server keyin qayta tekshiradi). */
+  offline: boolean;
+}
+
+export type PosEvent =
+  | { kind: 'shift_opened'; id: string; shiftId: string; cashierId: string; at: string; openingCash: Tiyin }
+  | { kind: 'shift_closed'; id: string; shiftId: string; cashierId: string; at: string; countedCash: Tiyin; expectedCash: Tiyin }
+  | { kind: 'cash_operation'; id: string; shiftId: string; cashierId: string; at: string; direction: 'in' | 'out'; amount: Tiyin; reason: string }
+  | { kind: 'sale'; id: string; sale: PosSale };
+
+export interface PosPushRequest { events: PosEvent[] }
+export interface PosPushResult {
+  /**
+   * accepted/duplicate — navbatdan olib tashlanadi; retry — keyinroq qayta yuboriladi;
+   * rejected — server hodisani to'liq holda ogohlantirishga yozib qo'ygan, kassa qayta yubormaydi.
+   */
+  results: { id: string; status: 'accepted' | 'duplicate' | 'rejected' | 'retry'; alerts?: string[]; error?: string }[];
+  serverTime: string;
+}

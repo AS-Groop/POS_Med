@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.log
+# Kassa va serverning lokal ma'lumotlari hech qachon repozitoriyga tushmaydi
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.pglite/
+coverage/
+.vite/
