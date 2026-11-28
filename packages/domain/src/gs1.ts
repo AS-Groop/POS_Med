@@ -102,6 +102,22 @@ export function cleanScan(input: string): string {
   // Ba'zi skanerlar GS ni ko'rinadigan belgi bilan almashtiradi.
   text = text.replace(/\\x1d|\\u001d|<GS>|␝/gi, GS);
   while (text.startsWith(GS)) text = text.slice(1);
+  return restoreSeparators(text);
+}
+
+/**
+ * Klaviatura rejimidagi ko'p skanerlar GS ajratuvchisini umuman yubormaydi (yoki brauzer uni belgi sifatida
+ * qabul qilmaydi) — kod bitta uzluksiz satr bo'lib keladi va o'zgaruvchan uzunlikdagi maydonlar chegarasi yo'qoladi.
+ * Dori markirovkasining tuzilmasi esa qat'iy: 01 + GTIN(14), 21 + seriya(13), keyin 91 + kalit(4) va 92 + kripto-dum(44)
+ * (qisqa ko'rinishi: 93 + kalit(4)). Satr aynan shu uzunliklarga tushsa, ajratuvchilar o'z joyiga qaytariladi.
+ * Haqiqiy skanerdan olingan namuna (2026-11-28): 01046032760131092 1UW536O1UKO44D 91UZF0 92… — GS siz kelgan.
+ */
+function restoreSeparators(text: string): string {
+  if (text.includes(GS) || text.startsWith('(')) return text;
+  const full = /^(01\d{14}21[\x21-\x7e]{13})(91[\x21-\x7e]{4})(92[\x21-\x7e]{44})$/.exec(text);
+  if (full) return `${full[1]}${GS}${full[2]}${GS}${full[3]}`;
+  const short = /^(01\d{14}21[\x21-\x7e]{13})(93[\x21-\x7e]{4})$/.exec(text);
+  if (short) return `${short[1]}${GS}${short[2]}`;
   return text;
 }
 

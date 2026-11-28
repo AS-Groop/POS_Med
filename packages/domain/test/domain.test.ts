@@ -18,6 +18,7 @@ import {
   looksLikeMarkingCode,
   mulDivRound,
   parseMarkingCode,
+  tryParseMarkingCode,
   refundAmount,
   settlePayments,
   somToTiyin,
@@ -58,6 +59,19 @@ describe('gs1', () => {
     expect(isValidGtin('04601234567890')).toBe(false);
     expect(isValidMxik('10305008002000000')).toBe(true);
     expect(isValidMxik('123')).toBe(false);
+  });
+  it('GS ajratuvchisiz kelgan kod (klaviatura rejimidagi skaner) ham tahlil qilinadi', () => {
+    // Haqiqiy qadoqdan, haqiqiy skaner bilan o'qilgan (2026-11-28): ajratuvchilar yo'q.
+    const scanned = '010460327601310921UW536O1UKO44D91UZF092MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg=';
+    const code = parseMarkingCode(scanned);
+    expect(code).toMatchObject({ gtin: '04603276013109', serial: 'UW536O1UKO44D', verificationKey: 'UZF0', cryptoTail: 'MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg=' });
+    // GS bilan va GS siz o'qilgan bir xil kod bitta "shaxs"ga va bir xil asl satrga keladi.
+    const withGs = `010460327601310921UW536O1UKO44D${GS}91UZF0${GS}92MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg=`;
+    expect(parseMarkingCode(withGs).identity).toBe(code.identity);
+    expect(code.raw).toBe(withGs);
+    expect(parseMarkingCode('010460327601310921UW536O1UKO44D93AbC1')).toMatchObject({ serial: 'UW536O1UKO44D' });
+    // Tuzilmaga tushmaydigan uzluksiz satr taxmin qilinmaydi.
+    expect(tryParseMarkingCode('010460327601310921UW536O1UKO44D91UZF092qisqa')).toBeNull();
   });
   it('dori markirovka kodini tahlil qiladi', () => {
     const raw = `]d201${GTIN}21ABC1234567890${GS}91EE06${GS}92dGVzdGNyeXB0b3RhaWw=`;

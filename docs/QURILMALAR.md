@@ -136,10 +136,25 @@ Windowsda u `HID Keyboard Device` bo'lib ko'rinadi (masalan, `USB\VID_AC90&PID_3
 | Kod yozilmaydi ham | Skaner COM (virtual serial) rejimida. Skaner qo'llanmasidagi "USB HID Keyboard" shtrix-kodini o'qiting |
 | Kod chiqadi, lekin yangi qatorga o'tmaydi | Suffiks o'chiq. Qo'llanmadagi "Add CR suffix / Enter" shtrix-kodini o'qiting |
 | "Shtrix-kod ... bo'yicha tovar topilmadi" | Kod bazada yo'q. Boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shing, kassada "Sinxronlash" |
-| DataMatrix: "Markirovka kodi o'qilmadi" | Skaner GS ajratuvchisini yubormayapti yoki 1D skaner. Skanerda "GS1 / FNC1 → GS (0x1D)" sozlamasini yoqing |
+| DataMatrix: "Markirovka kodi o'qilmadi" | Kod shikastlangan yoki tuzilmasi odatdagidan boshqacha (pastga qarang). 1D skaner DataMatrix ni umuman o'qimaydi |
 | Kod boshida ortiqcha belgi (masalan `{` yoki `]d2`) | Skanerda prefiks yoqilgan. `]d2`, `]C1`, `]Q3` kassa o'zi olib tashlaydi; boshqasini skaner sozlamasida o'chiring |
+
+### Markirovka kodi va GS ajratuvchisi
+
+DataMatrix ichida maydonlar ko'rinmas GS belgisi (ASCII 29) bilan ajratilgan: `01`GTIN `21`seriya **GS** `91`kalit **GS** `92`kripto-dum.
+Klaviatura rejimidagi skanerlar bu belgini ko'pincha **yubormaydi**: Azizning skaneri (VID_AC90 PID_3002) haqiqiy qadoqni
+`010460327601310921UW536O1UKO44D91UZF092MmVn…Ig=` ko'rinishida, ajratuvchisiz o'qidi (2026-11-28).
+
+Kassa buni o'zi tuzatadi (`packages/domain/src/gs1.ts`, `restoreSeparators`): dori markirovkasining uzunliklari qat'iy —
+GTIN 14, seriya 13, kalit 4, kripto-dum 44 (qisqa ko'rinishi: `93` + 4) — satr aynan shunga tushsa, ajratuvchilar o'z joyiga qo'yiladi.
+Natijada GS bilan va GS siz o'qilgan bir xil kod bazada bitta kod bo'lib taniladi. Skanerni qayta sozlash shart emas.
+
+Tuzilmasi boshqacha kod (masalan, seriyasi 13 belgidan farqli) GS siz kelsa, kassa taxmin qilmaydi va "Markirovka kodi o'qilmadi"
+deydi. Shunda skaner qo'llanmasidan "GS1 / FNC1 → GS (0x1D)" yoki "Function key mapping: Ctrl+]" sozlamasini yoqing —
+kassa `Ctrl+]` ni GS deb qabul qiladi.
 
 ### Hali yo'q
 
+- Kodni davlat markirovka tizimida (Asl Belgisi) tekshirish va notanish kod qaysi tovar ekanini u yerdan aniqlash.
 - COM port (virtual serial) rejimidagi skanerdan to'g'ridan-to'g'ri o'qish.
 - Skaner sozlamalari interfeysi (oraliq vaqtini o'zgartirish va hokazo).

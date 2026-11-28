@@ -81,7 +81,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Narsa | Holat |
 |---|---|
 | Lokal baza (SQLite), faollashtirish, sinxron, oflayn kassir kirishi | Tayyor |
-| Qidiruv (lotin/kirill), analoglar, skaner (DataMatrix / shtrix-kod) | Tayyor. Skaner (klaviatura rejimi) kursor qayerda bo'lmasin va klaviatura kirillda bo'lsa ham ushlanadi (`ui/scanner.ts`); skaner Windowsda HID klaviatura sifatida ishlashi tasdiqlangan, kassa ekranida haqiqiy skaner bilan hali sinalmagan. COM rejimidagi skaner yo'q |
+| Qidiruv (lotin/kirill), analoglar, skaner (DataMatrix / shtrix-kod) | Tayyor. Skaner (klaviatura rejimi) kursor qayerda bo'lmasin va klaviatura kirillda bo'lsa ham ushlanadi (`ui/scanner.ts`); skaner Windowsda HID klaviatura sifatida ishlashi tasdiqlangan; haqiqiy qadoqdan o'qilgan DataMatrix GS ajratuvchisiz keladi — tahlilchi buni tiklaydi (testda shu haqiqiy kod bor); kassa ekranida haqiqiy skaner bilan to'liq sotuv hali sinalmagan. COM rejimidagi skaner yo'q |
 | Savat hisobi, FEFO, barcha sotuv tekshiruvlari, qisman (bo'lib) sotuv | Tayyor |
 | Chek: fiskal modul orqali ikki bosqichli yakunlash, uzilishdan keyin tiklash | Tayyor (sinov moduli bilan) |
 | Qaytarish (shu kassa cheki bo'yicha, qisman, karantinga) | Tayyor. Boshqa kassa cheki bo'yicha qaytarish yo'q |
