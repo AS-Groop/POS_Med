@@ -570,7 +570,7 @@ export class PosEngine {
     if (/^\d{8,14}$/.test(text)) {
       const row = this.store.get<{ product_id: string }>('select product_id from barcodes where gtin = ? and active = 1', normalizeGtin(text));
       const product = row ? this.store.get<ProductRow>('select * from products where id = ?', row.product_id) : undefined;
-      if (!product) throw new PosError('UNKNOWN_PRODUCT', 'Shtrix-kod bo\'yicha tovar topilmadi');
+      if (!product) throw new PosError('UNKNOWN_PRODUCT', `Shtrix-kod ${text} bo'yicha tovar topilmadi. Boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shing va kassani sinxronlang`);
       return { kind: 'barcode' as const, product: this.productView(product), code: null };
     }
     throw new PosError('BAD_CODE', 'Kod tanilmadi');

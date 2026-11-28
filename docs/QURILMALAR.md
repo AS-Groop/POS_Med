@@ -1,0 +1,123 @@
+# Kassa qurilmalari: chek printeri va shtrix-kod skaneri
+
+Bu hujjat kassa kompyuteriga chek printeri va skanerni ulash, sozlash va nosozlikni topish tartibi.
+Kod: `apps/pos/src/core/printer.ts`, `apps/pos/src/core/print-raw.ps1`, `apps/pos/src/ui/scanner.ts`.
+
+## Qisqacha
+
+| Qurilma | Qanday ishlaydi | Sozlash kerakmi |
+|---|---|---|
+| USB chek printeri (58/80 mm, ESC/POS) | Kassa yadrosi printerni o'zi topadi va chekni to'g'ridan-to'g'ri USB orqali yuboradi. Chek to'lovdan keyin **avtomatik** chiqadi | Yo'q. Drayver ham, administrator huquqi ham shart emas |
+| Shtrix-kod / DataMatrix skaneri (USB, klaviatura rejimi) | Skaner kodni klaviatura kabi "yozadi" va Enter bosadi. Kassa buni tezligidan taniydi | Yo'q. Skaner "USB HID Keyboard" rejimida va kod oxirida Enter (CR) bilan bo'lishi kerak (odatda zavod sozlamasi shu) |
+
+## Chek printeri
+
+### Nega `window.print()` emas
+
+Avval "Chop etish" tugmasi brauzerning `window.print()` oynasini ochardi. U Windowsdagi **standart** printerga yuboradi
+(ko'pincha ofis A4 printeri), har safar tasdiq so'raydi va chek printeri uchun Windows navbati (drayver) bo'lishini talab qiladi.
+Arzon termoprinterlar (masalan POS58) uchun Windows o'zi drayver o'rnatmaydi: qurilma faqat "USB Printing Support" sifatida
+ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
+
+### Hozir qanday ishlaydi
+
+1. Chek matni (`receipt.ts`, 42 belgi) `encodeEscPos()` bilan ESC/POS baytlariga aylanadi: printerni boshlash, B shrift
+   (58 mm qog'ozda 42 belgi sig'adi), matn, qog'oz surish, kesish (kesgichi yo'q printer bu buyruqni e'tiborsiz qoldiradi).
+2. Matn ASCII ga o'giriladi (`toPrinterAscii`): kirill lotinga, `‘ ’ ʻ` → `'`, `№` → `No`. Sababi — arzon printerlarning kod
+   sahifalari har xil, ASCII esa hammasida bir xil chiqadi.
+3. Baytlarni Windowsga `print-raw.ps1` yuboradi. U bitta doimiy PowerShell jarayoni sifatida ishga tushadi (C# qismi bir marta
+   kompilyatsiya qilinadi), keyingi har bir chek ~20 ms da ketadi. Ikki yo'li bor:
+   - **USB** — usbprint.sys qurilmasiga (`\\?\USB#VID_...#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}`) to'g'ridan-to'g'ri yozish;
+   - **QUEUE** — o'rnatilgan Windows printeriga RAW turida (agar printerga drayver o'rnatilgan bo'lsa).
+4. Kassa ishga tushganda printerni oldindan qidiradi (konsolda `Chek printeri: POS58 USB Printer (USB)` yozuvi).
+   USB kabel qayta ulanib, qurilma yo'li o'zgarsa — bir marta qayta qidiradi.
+5. Chek urilganda (`/api/checkout`, `/api/refund`) chek darhol chop etiladi. **Chop etish xatosi sotuvni bekor qilmaydi**
+   (CLAUDE.md, 7-qoida ruhida): chek oynasida qizil ogohlantirish chiqadi, kassir printerni tekshirib "Chop etish" ni bosadi.
+
+### Sozlamalar (muhit o'zgaruvchilari)
+
+| O'zgaruvchi | Qiymat | Ma'nosi |
+|---|---|---|
+| `POS_PRINTER` | `auto` (standart) | Windowsda birinchi topilgan USB chek printeri |
+| | `none` | Chop etilmaydi, chek faqat ekranda ("Brauzer orqali" tugmasi chiqadi) |
+| | `usb:<yo'l>` | Aniq USB qurilma (bir nechta printer ulangan bo'lsa) |
+| | `queue:<nom>` | Windows printeri nomi bo'yicha, RAW (masalan, `queue:POS-80`) |
+| | `file:<fayl>` | Baytlarni faylga yozadi (sinov, nosozlikni tekshirish) |
+| `POS_PRINTER_FONT` | `B` (standart) / `A` | 58 mm uchun `B`; 80 mm printerda `A` ham bo'ladi |
+| `POS_AUTO_PRINT` | `1` (standart) / `0` | `0` — chek faqat "Chop etish" tugmasi bilan chiqadi |
+
+Masalan, PowerShellda: `$env:POS_PRINTER='queue:POS-80'; pnpm demo:pos`.
+
+### Lokal API
+
+| Yo'l | Vazifasi |
+|---|---|
+| `GET /api/printer` | Holat: `{ configured, autoPrint, description, lastError }` |
+| `POST /api/printer/test` | Sinov cheki ("PRINTER SINOV CHEKI / FISKAL CHEK EMAS"). Kassir ekranida "Printer sinovi" tugmasi |
+| `POST /api/print` `{ saleId }` | Chekni qayta chop etish (chek oynasidagi "Chop etish") |
+| `POST /api/checkout`, `/api/refund` | Javobda `print: { ok, error? } \| null` (`null` — avtomatik chop etish o'chiq) |
+
+### Ulangan printerni tekshirish (Windows)
+
+```powershell
+Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match 'print|POS'
+```
+
+`POS58 Printer` (sinf `USB`, xizmat `usbprint`) ko'rinsa — kassa uni topadi. Printerlar ro'yxatida (`Get-Printer`) bo'lishi shart emas.
+
+Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
+
+```powershell
+"LIST" | powershell -NoProfile -ExecutionPolicy Bypass -File apps\pos\src\core\print-raw.ps1
+```
+
+### Nosozliklar
+
+| Belgi | Sabab va yechim |
+|---|---|
+| "Chek printeri topilmadi" | USB kabel, printer quvvati. Boshqa USB portga ulab, kassani qayta ishga tushiring |
+| Qog'oz chiqadi, lekin bo'sh | Termoqog'oz teskari solingan (yaltiroq tomoni bosh tomonga qarashi kerak) |
+| Qatorlar ikkiga bo'linib chiqadi | 58 mm printer A shriftda: `POS_PRINTER_FONT=B` (standart) ekanini tekshiring |
+| Kirill yoki g'alati belgilar o'rniga `?` | Kutilgan: faqat ASCII chop etiladi, kirill lotinga o'giriladi. Boshqa yozuvlar `?` |
+| Bir nechta printer bor, chek boshqasiga ketdi | `POS_PRINTER=usb:<yo'l>` bilan aniq ko'rsating (yo'lni `LIST` beradi) |
+
+### Hali yo'q
+
+- Pul qutisini ochish (ESC p), chekda QR-kod va logotip rasmi.
+- Kirill yozuvini printerning kod sahifasida chop etish (hozir lotinga o'giriladi).
+- Tarmoq (Ethernet, 9100 port) va Bluetooth printerlar; Linux/macOS da USB printer.
+- Chek printeri sozlamasini interfeysdan tanlash (hozir muhit o'zgaruvchisi orqali).
+
+## Shtrix-kod skaneri
+
+### Qanday ishlaydi
+
+Skaner klaviatura rejimida (USB HID Keyboard) kodni juda tez "yozadi" va Enter bosadi. `useScannerWedge` (scanner.ts):
+
+- barcha tugma bosishlarini kuzatadi; belgilar orasi `MAX_GAP_MS` (50 ms) dan qisqa, uzunligi `MIN_LENGTH` (6) dan ko'p va
+  Enter bilan tugasa — bu skaner;
+- kursor qidiruv maydonida bo'lmasa ham (kassir sichqoncha bilan boshqa joyni bosgan) kodni savatga qo'shadi;
+- belgini **fizik tugmadan** (`KeyboardEvent.code`) AQSh tartibida tiklaydi, shuning uchun Windows klaviaturasi rus yoki
+  o'zbek (kirill) tartibida bo'lsa ham DataMatrix harflari buzilmaydi;
+- `Ctrl+]` ni GS1 ajratuvchisi (GS, ASCII 29) sifatida qabul qiladi;
+- boshqa kiritish maydonida (retsept raqami, summa) skaner oddiy klaviatura kabi ishlaydi; oyna ochiq paytda kuzatilmaydi.
+
+Odam qo'lda yozganda (sekin) hech narsa o'zgarmaydi: qidiruv odatdagidek ishlaydi.
+
+### Skanerni tekshirish
+
+Bloknotni (Notepad) ochib kodni skanerlang. Raqamlar chiqib, kursor yangi qatorga o'tsa — skaner to'g'ri sozlangan.
+Windowsda u `HID Keyboard Device` bo'lib ko'rinadi (masalan, `USB\VID_AC90&PID_3002`).
+
+| Belgi | Sabab va yechim |
+|---|---|
+| Kod yozilmaydi ham | Skaner COM (virtual serial) rejimida. Skaner qo'llanmasidagi "USB HID Keyboard" shtrix-kodini o'qiting |
+| Kod chiqadi, lekin yangi qatorga o'tmaydi | Suffiks o'chiq. Qo'llanmadagi "Add CR suffix / Enter" shtrix-kodini o'qiting |
+| "Shtrix-kod ... bo'yicha tovar topilmadi" | Kod bazada yo'q. Boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shing, kassada "Sinxronlash" |
+| DataMatrix: "Markirovka kodi o'qilmadi" | Skaner GS ajratuvchisini yubormayapti yoki 1D skaner. Skanerda "GS1 / FNC1 → GS (0x1D)" sozlamasini yoqing |
+| Kod boshida ortiqcha belgi (masalan `{` yoki `]d2`) | Skanerda prefiks yoqilgan. `]d2`, `]C1`, `]Q3` kassa o'zi olib tashlaydi; boshqasini skaner sozlamasida o'chiring |
+
+### Hali yo'q
+
+- COM port (virtual serial) rejimidagi skanerdan to'g'ridan-to'g'ri o'qish.
+- Skaner sozlamalari interfeysi (oraliq vaqtini o'zgartirish va hokazo).

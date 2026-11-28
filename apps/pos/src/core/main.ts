@@ -7,6 +7,10 @@
  *   POS_FISCAL_MODE  — `unconfigured` (standart: chek urib bo'lmaydi) yoki `test`
  *                      (sinov: cheklar "FISKAL CHEK EMAS" deb belgilanadi);
  *                      buyruq satrida `--fiscal=test` ham shu vazifani bajaradi
+ *   POS_PRINTER      — chek printeri: `auto` (standart, USB printerni o'zi topadi), `none`,
+ *                      `usb:<yo'l>`, `queue:<Windows printer nomi>`, `file:<fayl>` (batafsil: printer.ts)
+ *   POS_PRINTER_FONT — `B` (standart, 58 mm) yoki `A` (80 mm)
+ *   POS_AUTO_PRINT   — `1` (standart: chek urilganda o'zi chiqadi) yoki `0`
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { type FiscalMode, createFiscalModule } from '@pos-med/fiscal';
 import { PosEngine } from './engine.ts';
 import { buildLocalApi } from './http.ts';
+import { ReceiptPrinter } from './printer.ts';
 import { Store } from './store.ts';
 
 const dataDir = resolve(process.env.POS_DATA_DIR ?? 'data');
@@ -33,9 +38,13 @@ const store = new Store({ path: join(dataDir, 'pos.sqlite'), integrityKey, headF
 const engine = new PosEngine({ store, fiscal: createFiscalModule(fiscalMode) });
 
 const uiDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
-const api = await buildLocalApi({ engine, store, uiDir, port });
+const printer = ReceiptPrinter.fromEnv();
+const api = await buildLocalApi({ engine, store, uiDir, port, printer });
 await api.listen({ port, host: '127.0.0.1' });
 console.log(`Kassa yadrosi: http://127.0.0.1:${port}  (fiskal rejim: ${fiscalMode})`);
+
+// Printerni oldindan topib qo'yamiz: birinchi chek kutib qolmasin.
+void printer.status().then((s) => console.log(`Chek printeri: ${s.description}${s.lastError ? ` — ${s.lastError}` : ''}${s.configured && !s.autoPrint ? " (avtomatik chop etish o'chiq)" : ''}`));
 
 await engine.recoverPending();
 void engine.sync();
@@ -45,6 +54,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     clearInterval(timer);
     await api.close();
+    printer.close();
     store.close();
     process.exit(0);
   });

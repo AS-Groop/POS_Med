@@ -14,6 +14,7 @@ pnpm install
 pnpm demo:hub        # http://127.0.0.1:3100 — markaziy server + operator paneli (siz uchun)
 pnpm demo:server     # http://127.0.0.1:3000 — dorixona tuguni + boshqaruv paneli
 pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
+                     # chek printeri: USB printer o'zi topiladi (POS_PRINTER), skaner — sozlashsiz. Batafsil: docs/QURILMALAR.md
 ```
 
 - **Operator paneli** (3100): kirish ma'lumotlari `apps/hub/src/seed.ts` dagi `HUB_DEMO` da (administrator, hisob-kitob, qo'llab-quvvatlash).

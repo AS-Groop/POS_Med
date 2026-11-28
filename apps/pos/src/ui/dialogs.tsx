@@ -75,10 +75,33 @@ export function PaymentDialog(props: { total: number; onClose: () => void; onPai
   );
 }
 
-export function ReceiptDialog(props: { text: string; onClose: () => void }) {
+export interface PrintResult { ok: boolean; error?: string }
+export interface ReceiptView { saleId: string; text: string; print: PrintResult | null }
+
+/**
+ * Urilgan chek. Chek printeri ulangan bo'lsa chek allaqachon avtomatik chiqqan (natijasi `print` da);
+ * "Chop etish" tugmasi chekni printerga qayta yuboradi. Printer yo'q bo'lsa — brauzer oynasi orqali.
+ */
+export function ReceiptDialog(props: { receipt: ReceiptView; onClose: () => void }) {
+  const [print, setPrint] = useState<PrintResult | null>(props.receipt.print);
+  const [busy, run] = useAction();
+  const reprint = () => run(async () => {
+    const r = await api<PrintResult>('POST', '/print', { saleId: props.receipt.saleId });
+    setPrint(r);
+    if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi');
+  }, 'Chek printerga yuborildi');
+  const noPrinter = print !== null && !print.ok && /sozlanmagan|o'chirilgan/.test(print.error ?? '');
   return (
-    <Modal title="Chek" onClose={props.onClose} footer={<><button className="btn" onClick={() => window.print()}>Chop etish</button><button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button></>}>
-      <pre className="receipt printable">{props.text}</pre>
+    <Modal title="Chek" onClose={props.onClose} footer={<>
+      <button className="btn" disabled={busy} onClick={reprint}>Chop etish</button>
+      {noPrinter && <button className="btn" onClick={() => window.print()}>Brauzer orqali</button>}
+      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>
+    </>}>
+      <div className="stack">
+        {print?.ok && <div className="alert ok">Chek printerdan chiqdi.</div>}
+        {print && !print.ok && <div className="alert danger">Chek chop etilmadi: {print.error}. Sotuv saqlangan — printerni tekshirib, "Chop etish" ni bosing.</div>}
+        <pre className="receipt printable">{props.receipt.text}</pre>
+      </div>
     </Modal>
   );
 }
@@ -126,7 +149,7 @@ export function HeldDialog(props: { onClose: () => void; onResume: (lines: CartL
 }
 
 /** Qaytarish: shu kassada urilgan chek raqami bo'yicha. Qaytgan dori karantinga tushadi. */
-export function RefundDialog(props: { onClose: () => void; onDone: (receiptText: string) => void }) {
+export function RefundDialog(props: { onClose: () => void; onDone: (receipt: ReceiptView) => void }) {
   const [number, setNumber] = useState('');
   const [found, setFound] = useState<{ sale: PosSale; refundable: RefundableLine[] } | null>(null);
   const [units, setUnits] = useState<Record<string, number>>({});
@@ -142,8 +165,8 @@ export function RefundDialog(props: { onClose: () => void; onDone: (receiptText:
   });
   const items = Object.entries(units).filter(([, u]) => u > 0).map(([lineId, u]) => ({ lineId, units: u }));
   const submit = () => run(async () => {
-    const result = await api<{ receiptText: string }>('POST', '/refund', { saleId: found!.sale.id, items, method, ...(method === 'card' ? { cardType } : {}) });
-    props.onDone(result.receiptText);
+    const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, ...(method === 'card' ? { cardType } : {}) });
+    props.onDone({ saleId: result.sale.id, text: result.receiptText, print: result.print });
   }, 'Qaytarish cheki urildi');
 
   return (

@@ -13,6 +13,7 @@ import { type ReceiptType, SaleError } from '@pos-med/domain';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Cart, type PosEngine, PosError } from './engine.ts';
+import type { PrintResult, ReceiptPrinter } from './printer.ts';
 import { type ReceiptProductInfo, renderReceipt } from './receipt.ts';
 import type { Store } from './store.ts';
 
@@ -32,6 +33,8 @@ export interface LocalApiOptions {
   /** Yig'ilgan interfeys papkasi (bo'lsa shu serverdan beriladi). */
   uiDir?: string;
   port: number;
+  /** Chek printeri; berilmasa chek faqat ekranda ko'rsatiladi. */
+  printer?: ReceiptPrinter;
 }
 
 export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyInstance> {
@@ -105,7 +108,8 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     const body = z.object({ cart: zCart, payments: z.array(zPayment).min(1).max(5) }).parse(req.body);
     const sale = await engine.checkout(body.cart as Cart, body.payments);
     void engine.sync();
-    return { sale, receiptText: receiptText(sale.id) };
+    const text = receiptText(sale.id);
+    return { sale, receiptText: text, print: await autoPrint(text) };
   });
 
   app.get('/api/sales', async () => ({ items: engine.recentSales().map((s) => ({ id: s.id, number: s.number, type: s.type as ReceiptType, createdAt: s.createdAt, total: s.total, synced: s.synced, fiscalMode: s.fiscal.mode })) }));
@@ -119,7 +123,17 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
       .parse(req.body);
     const sale = await engine.refund(body.saleId, body.items, body.method, body.cardType);
     void engine.sync();
-    return { sale, receiptText: receiptText(sale.id) };
+    const text = receiptText(sale.id);
+    return { sale, receiptText: text, print: await autoPrint(text) };
+  });
+
+  // Chek printeri: holati, sinov cheki va chekni qayta chop etish.
+  app.get('/api/printer', async () => (options.printer ? options.printer.status() : { configured: false, autoPrint: false, description: 'Chek printeri sozlanmagan', lastError: null }));
+  app.post('/api/printer/test', async () => printText(testReceiptText()));
+  app.post('/api/print', async (req) => {
+    const body = z.object({ saleId: z.string().uuid() }).parse(req.body);
+    engine.getSale(body.saleId); // yo'q bo'lsa xato beradi
+    return printText(receiptText(body.saleId));
   });
 
   app.get('/api/held', async () => ({ items: engine.listHeld() }));
@@ -128,6 +142,34 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return engine.hold(body.cart as Cart, body.label);
   });
   app.post('/api/held/:id/resume', async (req) => engine.resumeHeld(z.object({ id: z.string().uuid() }).parse(req.params).id));
+
+  async function printText(text: string): Promise<PrintResult> {
+    if (!options.printer) return { ok: false, error: 'Chek printeri sozlanmagan' };
+    return options.printer.print(text);
+  }
+
+  /** Chek urilgandan keyin avtomatik chop etish. Xato sotuvni bekor qilmaydi — natija interfeysga qaytadi. */
+  async function autoPrint(text: string): Promise<PrintResult | null> {
+    if (!options.printer?.autoPrint) return null;
+    return options.printer.print(text);
+  }
+
+  function testReceiptText(): string {
+    const c = engine.config;
+    return [
+      '*'.repeat(42),
+      '          PRINTER SINOV CHEKI',
+      '            FISKAL CHEK EMAS',
+      '*'.repeat(42),
+      ...(c ? [c.orgName, `${c.branchName} - ${c.registerName}`] : ['Kassa hali faollashtirilmagan']),
+      `Vaqt: ${new Date().toLocaleString('sv-SE')}`,
+      '123456789012345678901234567890123456789012',
+      "O'zbekcha: o'g'il, ko'z, sho'rva; 0123456789",
+      '-'.repeat(42),
+      "Yuqoridagi raqamlar bitta qatorga sig'sa,",
+      'printer tayyor.',
+    ].join('\n');
+  }
 
   function receiptText(saleId: string): string {
     const sale = engine.getSale(saleId);

@@ -2,7 +2,8 @@ import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type CartLine, type ProductView, type Quote, type ScanResult, type Status, api } from './api.ts';
-import { HeldDialog, PaymentDialog, PrescriptionDialog, ReceiptDialog, RefundDialog, ShiftDialog } from './dialogs.tsx';
+import { useScannerWedge } from './scanner.ts';
+import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog, ShiftDialog } from './dialogs.tsx';
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -87,7 +88,7 @@ function offlineLabel(status: Status): { cls: string; text: string } {
   return { cls: 'off', text: `Oflayn · bloklashgacha ${hours} soat ${minutes} daqiqa` };
 }
 
-type Dialog = null | 'pay' | 'refund' | 'shift' | 'held' | { rx: number } | { receipt: string };
+type Dialog = null | 'pay' | 'refund' | 'shift' | 'held' | { rx: number } | { receipt: ReceiptView };
 
 function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const { status, refresh } = props;
@@ -153,8 +154,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     void applyCart(next);
   };
 
-  const submitQuery = async () => {
-    const text = query.trim();
+  const submitQuery = async (scanned?: string) => {
+    const text = (scanned ?? query).trim();
     if (!text) return;
     if (looksLikeMarkingCode(text) || /^\d{8,14}$/.test(text)) {
       const result = await run(() => api<ScanResult>('POST', '/scan', { input: text }));
@@ -166,6 +167,12 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       }
       setQuery('');
       setResults([]);
+      return;
+    }
+    if (scanned !== undefined) {
+      // Skaner kodi bo'lmagan narsa o'qidi (masalan, QR dagi havola): qidiruvga qo'yamiz.
+      setQuery(text);
+      focusScan();
       return;
     }
     const chosen = results[active];
@@ -194,6 +201,16 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     }, 120);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // Skaner: kursor qayerda bo'lmasin va klaviatura qaysi tilda bo'lmasin, kod savatga tushadi.
+  useScannerWedge({
+    scanInput: inputRef,
+    enabled: !dialog && Boolean(status.shift),
+    onScan: (code) => {
+      void submitQuery(code);
+      focusScan();
+    },
+  });
 
   const canPay = Boolean(quote) && !quote!.blocking && !status.lock && status.fiscal.ready;
 
@@ -231,6 +248,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       {status.pendingEvents > 0 && <span className="badge warn">Navbatda: {status.pendingEvents}</span>}
       {status.rejectedEvents > 0 && <span className="badge danger">Rad etilgan: {status.rejectedEvents}</span>}
       <button className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await refresh(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi')}>Sinxronlash</button>
+      <button className="btn sm" disabled={busy} title="Chek printeriga sinov cheki yuborish" onClick={() => run(async () => { const r = await api<PrintResult>('POST', '/printer/test'); if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi'); }, 'Sinov cheki printerga yuborildi')}>Printer sinovi</button>
       <span className="sep" />
       <span>{status.cashier?.fullName}</span>
       <button className="btn sm" onClick={() => run(async () => { await api('POST', '/logout'); await refresh(); })}>Chiqish</button>
@@ -374,17 +392,17 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
 
       {dialog === 'pay' && quote && (
         <PaymentDialog total={quote.total} onClose={closeDialog} onPaid={async (payments) => {
-          const result = await api<{ receiptText: string }>('POST', '/checkout', { cart: { lines: cart }, payments });
+          const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments });
           clearCart();
-          setDialog({ receipt: result.receiptText });
+          setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print } });
           void refresh();
         }} />
       )}
-      {dialog && typeof dialog === 'object' && 'receipt' in dialog && <ReceiptDialog text={dialog.receipt} onClose={closeDialog} />}
+      {dialog && typeof dialog === 'object' && 'receipt' in dialog && <ReceiptDialog receipt={dialog.receipt} onClose={closeDialog} />}
       {dialog && typeof dialog === 'object' && 'rx' in dialog && (
         <PrescriptionDialog value={cart[dialog.rx]?.prescription ?? null} onClose={closeDialog} onSave={(p) => { updateLine(dialog.rx, { prescription: p }); closeDialog(); }} />
       )}
-      {dialog === 'refund' && <RefundDialog onClose={closeDialog} onDone={(text) => { setDialog({ receipt: text }); void refresh(); }} />}
+      {dialog === 'refund' && <RefundDialog onClose={closeDialog} onDone={(receipt) => { setDialog({ receipt }); void refresh(); }} />}
       {dialog === 'shift' && <ShiftDialog onClose={closeDialog} onChanged={refresh} />}
       {dialog === 'held' && <HeldDialog onClose={closeDialog} onResume={(lines) => { void applyCart(lines); closeDialog(); }} hasCart={cart.length > 0} />}
     </div>

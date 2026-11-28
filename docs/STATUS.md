@@ -81,7 +81,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Narsa | Holat |
 |---|---|
 | Lokal baza (SQLite), faollashtirish, sinxron, oflayn kassir kirishi | Tayyor |
-| Qidiruv (lotin/kirill), analoglar, skaner (DataMatrix / shtrix-kod) | Tayyor |
+| Qidiruv (lotin/kirill), analoglar, skaner (DataMatrix / shtrix-kod) | Tayyor. Skaner (klaviatura rejimi) kursor qayerda bo'lmasin va klaviatura kirillda bo'lsa ham ushlanadi (`ui/scanner.ts`); skaner Windowsda HID klaviatura sifatida ishlashi tasdiqlangan, kassa ekranida haqiqiy skaner bilan hali sinalmagan. COM rejimidagi skaner yo'q |
 | Savat hisobi, FEFO, barcha sotuv tekshiruvlari, qisman (bo'lib) sotuv | Tayyor |
 | Chek: fiskal modul orqali ikki bosqichli yakunlash, uzilishdan keyin tiklash | Tayyor (sinov moduli bilan) |
 | Qaytarish (shu kassa cheki bo'yicha, qisman, karantinga) | Tayyor. Boshqa kassa cheki bo'yicha qaytarish yo'q |
@@ -89,8 +89,9 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Navbat, takroriy yuborish, 24 soat bloklash, soat orqaga surilishi | Tayyor |
 | Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor, lekin **qisman himoya**: baza shifrlanmagan, qurilma kaliti oddiy faylda |
 | Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek |
-| Chek matni (rekvizitlar, sinov belgisi) | Tayyor. Printer drayveri yo'q — brauzer orqali chop etiladi |
-| Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), chek printeri, pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |
+| Chek matni (rekvizitlar, sinov belgisi) | Tayyor |
+| Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). POS58 printerga baytlar yuborilgan (Windows "yozildi" deb javob bergan); qog'oz chiqqani Aziz tomonidan tasdiqlanishi kerak. Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
+| Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |
 | Bank terminali / QR-to'lov integratsiyasi | **Yo'q** — summa va RRN qo'lda kiritiladi |
 | Chegirma kiritish ekrani, bonus/ijtimoiy karta | Yadroda chegirma bor, ekranda kiritish yo'q; bonus/ijtimoiy karta yo'q |
 | Analoglar | Yadroda bor (`/api/analogs/:id`), ekranda alohida tugma yo'q — MNN bo'yicha qidiruvda ko'rinadi |
@@ -141,7 +142,7 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 ## Keyingi qadamlar (tavsiya etilgan tartib)
 
 1. Operatorga integratsiya xati, parallel ravishda reyestrdagi kassa egasi bilan muzokara → `FiscalModule` ning haqiqiy amalga oshirilishi.
-2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), chek printeri, kalitlarni OS himoyasida saqlash, HTTPS.
+2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), kalitlarni OS himoyasida saqlash, HTTPS.
 3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
 4. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.

@@ -108,3 +108,14 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | `POST /node/enroll` `{ code, tin, appVersion }` | ochiq | Kod → tugun tokeni, litsenziya, ochiq kalit. STIR shartnomadagi bilan mos bo'lishi shart |
 | `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
 | `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |
+
+## Kassa lokal API: chek printeri
+
+| Yo'l | Vazifasi |
+|---|---|
+| `GET /api/printer` | Printer holati: `{ configured, autoPrint, description, lastError }` |
+| `POST /api/printer/test` | Sinov cheki (FISKAL CHEK EMAS) |
+| `POST /api/print` `{ saleId }` | Chekni qayta chop etish |
+| `POST /api/checkout`, `POST /api/refund` | Javobga `print: { ok, error? } \| null` qo'shildi (null — avtomatik chop etish o'chiq) |
+
+Batafsil: `docs/QURILMALAR.md`.

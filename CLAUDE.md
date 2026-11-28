@@ -30,6 +30,9 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    ICHIDA so'ramang (PGlite bitta ulanishli — qotib qoladi).
 9. Tadqiqot xulosalari (talablar manbasi): https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF — qayta tadqiq qilmang, shunga tayaning.
    "Tekshirish kerak" deb belgilangan savollar `docs/DOMAIN.md` oxirida.
+10. **Chek printeri xatosi sotuvni to'xtatmaydi.** Chop etish faqat `ReceiptPrinter` (apps/pos/src/core/printer.ts) orqali, xom ESC/POS;
+   `window.print()` asosiy yo'l emas. Printerga faqat ASCII ketadi (`toPrinterAscii`). Skaner kiritmasi `ui/scanner.ts` dagi
+   `useScannerWedge` orqali (fizik tugma `e.code` bo'yicha — klaviatura tartibiga bog'liq emas). Batafsil: `docs/QURILMALAR.md`.
 
 ## Tuzilma
 
@@ -42,11 +45,11 @@ packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamch
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
                   src/edo/* (Didox), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
-apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API) + src/ui (kassir ekrani, React)
+apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
-docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS
+docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 scripts/          screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
@@ -88,6 +91,6 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 
 To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi va markaziy server testlar bilan ishlaydi;
 tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
-uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
-(tugun xizmati, desktop kassa, chek printeri), HTTPS va joylashtirish, Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
+uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
+(tugun xizmati, desktop kassa), HTTPS va joylashtirish, Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.

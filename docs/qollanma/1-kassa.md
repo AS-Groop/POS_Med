@@ -205,7 +205,11 @@ Qoidalar:
 > Bank terminali va QR-to'lov tizimi kassaga hali ulanmagan. Summani terminalda alohida o'tkazasiz, kassada esa to'lov turini va
 > RRN ni qo'lda belgilaysiz.
 
-**Chek.** To'lovdan keyin chek ekranda ko'rsatiladi. **«Chop etish»** uni printerga yuboradi, **Esc** yopadi.
+**Chek.** Chek printeri ulangan bo'lsa, chek to'lovdan keyin **o'zi chiqadi** va ekranda «Chek printerdan chiqdi.» yozuvi bilan
+ko'rsatiladi. **«Chop etish»** chekni printerga yana bir marta yuboradi, **Esc** yopadi. Printer chop eta olmasa (qog'oz tugagan,
+kabel uzilgan), qizil ogohlantirish chiqadi: sotuv baribir saqlangan, printerni tuzatib «Chop etish» ni bosing.
+Printer umuman sozlanmagan bo'lsa, **«Brauzer orqali»** tugmasi chiqadi. Printerni tekshirish uchun yuqori qatordagi
+**«Printer sinovi»** tugmasi sinov chekini chiqaradi. Printerni ulash tartibi: `docs/QURILMALAR.md`.
 
 ![Oddiy chek](img/kassa/12-chek-oddiy.jpg)
 
@@ -339,6 +343,10 @@ Fiskal modul ulanmagan (ishchi rejim, sinov emas). Savat to'ldirilsa ham **«To'
 
 ## 16. Savollar
 
+**Skanerlaganda «Shtrix-kod … bo'yicha tovar topilmadi» chiqdi.** Skaner ishlayapti, lekin bu shtrix-kod bazadagi hech bir tovarga
+biriktirilmagan. Mudir boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shadi, keyin kassada «Sinxronlash» ni bosing.
+Skaner kursor qidiruv maydonida bo'lmasa ham va klaviatura rus tilida bo'lsa ham kodni to'g'ri qabul qiladi.
+
 **Skaner kodni o'qidi, lekin «Kod tanilmadi» chiqdi.** Kod shikastlangan yoki skaner DataMatrix (2D) kodlarni o'qimaydi. Qayta skanerlang; o'qilmasa
 shu tovarning boshqa qadog'ini oling va shikastlangan qadoqni mudirga bering.
 
@@ -360,7 +368,8 @@ o'zi tugatadi yoki bekor qiladi. **«Qaytarish»** oynasida chek raqami bo'yicha
 Quyidagilar hali amalga oshirilmagan; ular ishlayotgandek ko'rinmasligi uchun shu yerda sanab o'tilgan:
 
 - Fiskal modul bilan haqiqiy ishlash (chek fiskal emas).
-- Chek printeri va pul qutisini bevosita boshqarish (chop etish brauzer orqali).
+- Pul qutisini ochish, chekda QR-kod va logotip; tarmoq va Bluetooth chek printerlari (hozir faqat USB printer, Windowsda).
+- Chek printerini kassa ekranidan tanlash (hozir kassa uni o'zi topadi yoki sozlama orqali).
 - Bank terminali va QR-to'lov bilan avtomatik bog'lanish.
 - Ekranda chegirma kiritish, bonus va ijtimoiy karta.
 - Boshqa kassada urilgan chek bo'yicha qaytarish.
