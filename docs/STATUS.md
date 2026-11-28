@@ -90,7 +90,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor, lekin **qisman himoya**: baza shifrlanmagan, qurilma kaliti oddiy faylda |
 | Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek |
 | Chek matni (rekvizitlar, sinov belgisi) | Tayyor |
-| Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). POS58 printerga baytlar yuborilgan (Windows "yozildi" deb javob bergan); qog'oz chiqqani Aziz tomonidan tasdiqlanishi kerak. Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
+| Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). Haqiqiy POS58 (58 mm) printerda sinalgan: chek chiqadi, 42 belgili qator bitta qatorga sig'adi (2026-11-28, Aziz tasdiqlagan). Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
 | Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |
 | Bank terminali / QR-to'lov integratsiyasi | **Yo'q** — summa va RRN qo'lda kiritiladi |
 | Chegirma kiritish ekrani, bonus/ijtimoiy karta | Yadroda chegirma bor, ekranda kiritish yo'q; bonus/ijtimoiy karta yo'q |
