@@ -11,10 +11,6 @@ retsept, narx chegarasi), to'lovni qabul qiladi va chek uradi. Dorixona serveri 
 
 Suratlar namoyish ma'lumotlarida olingan; tovar nomlari, narxlar va kodlar o'ylab topilgan.
 
-> **Suratlar haqida (2026-11-28).** Ish joyi yangilandi: bo'sh savat o'rnida dorilar ro'yxati, yuqorida «Cheklar», «Kassa», «Smena»
-> menyulari paydo bo'ldi. Matn yangi holatga mos; 4, 5, 12-bo'limlardagi suratlar esa hali eski ko'rinishda va yangi oynalar
-> (cheklar jurnali, kassa amallari, smenalar tarixi) surati yo'q. Suratlar `node scripts/screenshots.mjs` bilan qayta olinadi.
-
 ## Mundarija
 
 1. [Birinchi marta ishga tushirish: kassani faollashtirish](#1-kassani-faollashtirish)
@@ -94,6 +90,8 @@ smenani yopishni unutmang (12-bo'lim).
 | **Cheklar** | Cheklar jurnali (F6) · Chek raqami bo'yicha qaytarish · Joriy chekni kechiktirish · Kechiktirilgan cheklar |
 | **Kassa** | Naqd pul kiritish · Naqd pul chiqarish (inkassatsiya) · Kassa amallari tarixi · Server bilan sinxronlash · Printer sinovi |
 | **Smena** | Smena hisoboti, X-hisobot (F8) · Smenalar tarixi · Smenani yopish |
+
+![Cheklar menyusi](img/kassa/28-menyu-cheklar.jpg)
 
 Smena ochilmagan paytda smenaga bog'liq bandlar xira turadi; «Cheklar jurnali» va «Smenalar tarixi» ni smenasiz ham ko'rish mumkin.
 
@@ -293,7 +291,11 @@ Bu amallar yuqori yo'lakdagi uchta menyuda.
 - «Holati» ustuni: **«Serverda»** — chek dorixona serveriga yetib borgan, **«Navbatda»** — hali yuborilmagan (oflayn).
 - Sotuv chekining bir qismi yoki hammasi qaytarilgan bo'lsa, summa ostida «qaytarilgan …» yozuvi turadi.
 
+![Cheklar jurnali](img/kassa/29-cheklar-jurnali.jpg)
+
 Qatorni bossangiz chek ochiladi: sana, kassir, to'lov turi, tovarlar, shu chek bo'yicha qilingan qaytarishlar va chekning o'zi.
+
+![Chek tafsiloti](img/kassa/30-chek-tafsiloti.jpg)
 
 | Tugma | Amal |
 |---|---|
@@ -304,6 +306,8 @@ Qatorni bossangiz chek ochiladi: sana, kassir, to'lov turi, tovarlar, shu chek b
 ### Kassa: naqd pul kiritish va chiqarish
 
 **Kassa → Naqd pul kiritish** yoki **Naqd pul chiqarish (inkassatsiya)**.
+
+![Kassa menyusi](img/kassa/32-menyu-kassa.jpg)
 
 1. Oyna tepasida hozir kassada bo'lishi kerak bo'lgan summa ko'rinadi.
 2. **Summa**ni kiriting.
@@ -317,12 +321,16 @@ Kassada bor puldan ko'p chiqarib bo'lmaydi. Har bir amal serverga yuboriladi va 
 **Kassa → Kassa amallari tarixi** — joriy smenadagi barcha kiritish va chiqarishlar (vaqti, sababi, kim qilgani, summasi) va kassa
 holati: boshlang'ich pul, naqd tushum, kiritilgan, chiqarilgan, kassada bo'lishi kerak. Shu oynadan yangi amal ham boshlash mumkin.
 
+![Kassa amallari tarixi](img/kassa/33-kassa-amallari.jpg)
+
 Shu menyuda yana ikki xizmat bandi bor: **«Server bilan sinxronlash»** (navbatdagi cheklarni kutmasdan yuborish va yangi
 qoldiqlarni olish) va **«Printer sinovi»** (sinov chekini chiqarish).
 
 ### Smena hisoboti (X-hisobot)
 
 **Smena → Smena hisoboti** (yoki **F8**). Kun davomida istalgan payt ko'rish mumkin, smena yopilmaydi.
+
+![Smena menyusi](img/kassa/31-menyu-smena.jpg)
 
 ![Smena hisoboti](img/kassa/20-smena-hisoboti.jpg)
 
@@ -364,6 +372,8 @@ bo'lmaydi; keyingi sotuv uchun yangi smena ochiladi.
 **Smena → Smenalar tarixi** — shu kassadagi oxirgi 30 ta smena: ochilgan va yopilgan vaqti, kassir, cheklar soni, sof savdo, kassada
 bo'lishi kerak bo'lgan va sanalgan summa, farq (nol bo'lsa yashil, bo'lmasa qizil). Qatorni bossangiz o'sha smenaning to'liq hisoboti
 ochiladi; uni **«Chop etish»** bilan qayta chiqarish mumkin.
+
+![Smenalar tarixi](img/kassa/34-smenalar-tarixi.jpg)
 
 ## 13. Oflayn rejim
 

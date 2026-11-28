@@ -4,7 +4,7 @@ Uchta qo'llanma — foydalanuvchi ko'radigan uchta dastur uchun. Har birida barc
 
 | № | Qo'llanma | Kim uchun | Suratlar |
 |---|---|---|---|
-| 1 | [Kassa (POS)](1-kassa.md) | Provizor-kassir | 27 |
+| 1 | [Kassa (POS)](1-kassa.md) | Provizor-kassir | 34 |
 | 2 | [Boshqaruv paneli](2-boshqaruv-paneli.md) | Dorixona egasi, mudir, omborchi, buxgalter | 58 |
 | 3 | [Operator paneli](3-operator-paneli.md) | Xizmat ko'rsatuvchi: administrator, hisob-kitob, qo'llab-quvvatlash | 23 |
 
@@ -47,7 +47,7 @@ pnpm demo:hub
 pnpm demo:server
 pnpm demo:pos
 
-# 2) Asosiy suratlar (106 ta):
+# 2) Asosiy suratlar (113 ta):
 node scripts/screenshots.mjs
 
 # 3) Fiskal modul ulanmagan holat: kassa ma'lumotidan nusxa olib, ikkinchi kassani 4311-portda sinov rejimisiz ishga tushiring:
