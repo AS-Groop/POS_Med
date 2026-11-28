@@ -25,11 +25,17 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
    (58 mm qog'ozda 42 belgi sig'adi), matn, qog'oz surish, kesish (kesgichi yo'q printer bu buyruqni e'tiborsiz qoldiradi).
 2. **Lotin chek — matn rejimida.** Chekda faqat lotin harflari bo'lsa, u printerning o'z shrifti bilan chiqadi (eng tez yo'l).
    Tinish belgilari ASCII ga keltiriladi: `‘ ’ ʻ` → `'`, `—` → `-`.
-   **Kirill bor chek — rasm rejimida.** Chekda kirill (yoki ASCII da yo'q boshqa belgi, masalan `№`) bo'lsa, butun chek Windows
+   `№` → `No` (bu belgilar uchun rasm rejimi yoqilmaydi — aks holda har bir chek rasm bo'lib ketadi).
+   **Kirill bor chek — rasm rejimida.** Chekda kirill (yoki ASCII muqobili yo'q boshqa harf) bo'lsa, butun chek Windows
    shrifti (Consolas) bilan bir bitli rasmga chiziladi va printerga rastr buyrug'i (`GS v 0`) bilan yuboriladi. Sababi — arzon
    printerlarning kod sahifalari har xil (CP437, CP866, xitoycha GB18030...) va o'zbek kirill harflari (қ, ғ, ҳ) ularning
    hech birida yo'q; rasm esa har qanday ESC/POS printerda bir xil chiqadi. Rasmni `print-raw.ps1` dagi `RENDER` buyrug'i chizadi
    (har bir belgi o'z katagida, shuning uchun ustunlar siljimaydi), baytlarga `encodeEscPosRaster()` aylantiradi.
+   **Rasm bo'laklab yuboriladi.** Rasm 24 nuqta qatorli bo'laklarga bo'linadi, har bir bo'lak USB ga alohida yoziladi va
+   orasida 40 ms tanaffus qilinadi (`BAND_PAUSE_MS`). Sababi: arzon printerning qabul buferi kichik; butun rasm bir yo'la
+   yuborilsa baytlar yo'qoladi va rasmning qolgani matn sifatida — xitoycha belgilar bo'lib — bosiladi (POS58 da aynan shunday
+   bo'lgan, 2026-11-28). Bu qoidani olib tashlamang. Windows navbatiga (`queue:`) esa bitta hujjat bo'lib ketadi — oqimni
+   spooler boshqaradi.
    Rasm chizib bo'lmasa (Windows emas yoki yordamchi xatosi), chek lotinga o'girilgan matn bilan chiqadi (`toPrinterAscii`) —
    chek baribir chiqishi kerak.
 3. Baytlarni Windowsga `print-raw.ps1` yuboradi. U bitta doimiy PowerShell jarayoni sifatida ishga tushadi (C# qismi bir marta
@@ -54,6 +60,7 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 | `POS_PRINTER_MODE` | `auto` (standart) | Kirill bo'lsa rasm, bo'lmasa matn |
 | | `text` | Doim matn; kirill lotinga o'girib chop etiladi |
 | | `image` | Doim rasm (hamma cheklar bir xil ko'rinishda; biroz sekinroq) |
+| `POS_PRINTER_RASTER` | `gsv0` (standart) / `escstar` | Rasm buyrug'i: `GS v 0` yoki eski `ESC * 33`. Printer `GS v 0` ni tushunmasa `escstar` |
 | `POS_PRINTER_PAPER` | `58` (standart) / `80` | Rasm rejimidagi qog'oz kengligi: 384 yoki 576 nuqta |
 | `POS_PRINTER_IMAGE_FONT` | `Consolas` (standart) | Rasm rejimidagi Windows shrifti (teng enli bo'lishi kerak, masalan `Courier New`) |
 | `POS_PRINTER_DEBUG_PNG` | fayl yo'li | Chizilgan chek rasmini PNG qilib saqlaydi (nosozlikni tekshirish uchun) |
@@ -91,7 +98,7 @@ Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
 | "Chek printeri topilmadi" | USB kabel, printer quvvati. Boshqa USB portga ulab, kassani qayta ishga tushiring |
 | Qog'oz chiqadi, lekin bo'sh | Termoqog'oz teskari solingan (yaltiroq tomoni bosh tomonga qarashi kerak) |
 | Qatorlar ikkiga bo'linib chiqadi | 58 mm printer A shriftda: `POS_PRINTER_FONT=B` (standart) ekanini tekshiring |
-| Kirill chek o'rniga tushunarsiz belgilar yoki bo'sh qog'oz | Printer rastr buyrug'ini (`GS v 0`) tushunmaydi: `POS_PRINTER_MODE=text` qo'ying (kirill lotinga o'giriladi) |
+| Kirill chek o'rniga tushunarsiz yoki xitoycha belgilar, bo'sh qog'oz | Printer `GS v 0` ni tushunmaydi: avval `POS_PRINTER_RASTER=escstar`; bo'lmasa `POS_PRINTER_MODE=text` (kirill lotinga o'giriladi) |
 | Kirill chek o'ng tomondan kesilgan yoki chapga siqilgan | Qog'oz kengligi noto'g'ri: 80 mm printerda `POS_PRINTER_PAPER=80` |
 | Kirill chek lotin harflarida chiqdi | Rasm chizilmadi (kassa konsolida "Chekni rasm qilib bo'lmadi" yozuvi) yoki `POS_PRINTER_MODE=text` |
 | Bir nechta printer bor, chek boshqasiga ketdi | `POS_PRINTER=usb:<yo'l>` bilan aniq ko'rsating (yo'lni `LIST` beradi) |
