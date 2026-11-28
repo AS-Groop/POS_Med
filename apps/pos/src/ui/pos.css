@@ -1,4 +1,4 @@
-.pos { display: grid; grid-template-rows: auto auto 1fr; height: 100%; }
+.pos { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
 .topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: #14323a; color: #e8f1f2; }
 .topbar .brand { font-weight: 700; letter-spacing: 0.02em; }
 .topbar .sep { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.2); }
@@ -14,7 +14,7 @@
 .strip.lock { background: #b3261e; color: #fff; }
 .strip.warn { background: var(--warn-soft); color: var(--warn); }
 
-.sale { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; padding: 14px 16px; min-height: 0; }
+.sale { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px 16px; min-height: 0; overflow: hidden; }
 .sale-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .scanbox { position: relative; }
 .scanbox .input { height: 48px; font-size: 18px; padding: 0 14px; }
@@ -31,13 +31,13 @@
 .issue.block { color: var(--danger); font-weight: 500; }
 .issue.warn { color: var(--warn); }
 
-.side { display: flex; flex-direction: column; gap: 12px; }
+.side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
 .total { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .totals-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .kbd { font-size: 11px; opacity: 0.75; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
 
-.center-screen { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.center-screen { min-height: 100%; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .center-screen .card { width: 100%; max-width: 420px; padding: 24px; }
 .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pay-methods .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
@@ -59,7 +59,7 @@
 .menu-sep { height: 1px; margin: 5px 6px; background: var(--border); }
 
 /* Savat (tepada) va dorilar ro'yxati (pastda) */
-.cart { flex: 0 1 auto; max-height: 52%; }
+.cart { flex: 0 1 auto; max-height: 52%; min-height: 96px; }
 .catalog { flex: 1 1 0; min-height: 140px; overflow-y: auto; }
 .list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px; background: #f3f7f8; border-bottom: 1px solid var(--border); }
 .cart .list-head { position: static; }
@@ -87,3 +87,6 @@
 .cash-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .cash-cards > div { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-variant-numeric: tabular-nums; }
 .cash-cards > div.accent { background: var(--accent-soft); border-color: var(--accent); }
+
+/* .card.flush `overflow: hidden` qo'yadi (burchaklarni kesish uchun) — ro'yxat va savat esa aylanishi kerak. */
+.card.flush.cart, .card.flush.catalog { overflow-x: hidden; overflow-y: auto; }
