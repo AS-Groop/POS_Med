@@ -23,8 +23,15 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 
 1. Chek matni (`receipt.ts`, 42 belgi) `encodeEscPos()` bilan ESC/POS baytlariga aylanadi: printerni boshlash, B shrift
    (58 mm qog'ozda 42 belgi sig'adi), matn, qog'oz surish, kesish (kesgichi yo'q printer bu buyruqni e'tiborsiz qoldiradi).
-2. Matn ASCII ga o'giriladi (`toPrinterAscii`): kirill lotinga, `‘ ’ ʻ` → `'`, `№` → `No`. Sababi — arzon printerlarning kod
-   sahifalari har xil, ASCII esa hammasida bir xil chiqadi.
+2. **Lotin chek — matn rejimida.** Chekda faqat lotin harflari bo'lsa, u printerning o'z shrifti bilan chiqadi (eng tez yo'l).
+   Tinish belgilari ASCII ga keltiriladi: `‘ ’ ʻ` → `'`, `—` → `-`.
+   **Kirill bor chek — rasm rejimida.** Chekda kirill (yoki ASCII da yo'q boshqa belgi, masalan `№`) bo'lsa, butun chek Windows
+   shrifti (Consolas) bilan bir bitli rasmga chiziladi va printerga rastr buyrug'i (`GS v 0`) bilan yuboriladi. Sababi — arzon
+   printerlarning kod sahifalari har xil (CP437, CP866, xitoycha GB18030...) va o'zbek kirill harflari (қ, ғ, ҳ) ularning
+   hech birida yo'q; rasm esa har qanday ESC/POS printerda bir xil chiqadi. Rasmni `print-raw.ps1` dagi `RENDER` buyrug'i chizadi
+   (har bir belgi o'z katagida, shuning uchun ustunlar siljimaydi), baytlarga `encodeEscPosRaster()` aylantiradi.
+   Rasm chizib bo'lmasa (Windows emas yoki yordamchi xatosi), chek lotinga o'girilgan matn bilan chiqadi (`toPrinterAscii`) —
+   chek baribir chiqishi kerak.
 3. Baytlarni Windowsga `print-raw.ps1` yuboradi. U bitta doimiy PowerShell jarayoni sifatida ishga tushadi (C# qismi bir marta
    kompilyatsiya qilinadi), keyingi har bir chek ~20 ms da ketadi. Ikki yo'li bor:
    - **USB** — usbprint.sys qurilmasiga (`\\?\USB#VID_...#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}`) to'g'ridan-to'g'ri yozish;
@@ -43,7 +50,13 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 | | `usb:<yo'l>` | Aniq USB qurilma (bir nechta printer ulangan bo'lsa) |
 | | `queue:<nom>` | Windows printeri nomi bo'yicha, RAW (masalan, `queue:POS-80`) |
 | | `file:<fayl>` | Baytlarni faylga yozadi (sinov, nosozlikni tekshirish) |
-| `POS_PRINTER_FONT` | `B` (standart) / `A` | 58 mm uchun `B`; 80 mm printerda `A` ham bo'ladi |
+| `POS_PRINTER_FONT` | `B` (standart) / `A` | Matn rejimi shrifti: 58 mm uchun `B`; 80 mm printerda `A` ham bo'ladi |
+| `POS_PRINTER_MODE` | `auto` (standart) | Kirill bo'lsa rasm, bo'lmasa matn |
+| | `text` | Doim matn; kirill lotinga o'girib chop etiladi |
+| | `image` | Doim rasm (hamma cheklar bir xil ko'rinishda; biroz sekinroq) |
+| `POS_PRINTER_PAPER` | `58` (standart) / `80` | Rasm rejimidagi qog'oz kengligi: 384 yoki 576 nuqta |
+| `POS_PRINTER_IMAGE_FONT` | `Consolas` (standart) | Rasm rejimidagi Windows shrifti (teng enli bo'lishi kerak, masalan `Courier New`) |
+| `POS_PRINTER_DEBUG_PNG` | fayl yo'li | Chizilgan chek rasmini PNG qilib saqlaydi (nosozlikni tekshirish uchun) |
 | `POS_AUTO_PRINT` | `1` (standart) / `0` | `0` — chek faqat "Chop etish" tugmasi bilan chiqadi |
 
 Masalan, PowerShellda: `$env:POS_PRINTER='queue:POS-80'; pnpm demo:pos`.
@@ -78,13 +91,15 @@ Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
 | "Chek printeri topilmadi" | USB kabel, printer quvvati. Boshqa USB portga ulab, kassani qayta ishga tushiring |
 | Qog'oz chiqadi, lekin bo'sh | Termoqog'oz teskari solingan (yaltiroq tomoni bosh tomonga qarashi kerak) |
 | Qatorlar ikkiga bo'linib chiqadi | 58 mm printer A shriftda: `POS_PRINTER_FONT=B` (standart) ekanini tekshiring |
-| Kirill yoki g'alati belgilar o'rniga `?` | Kutilgan: faqat ASCII chop etiladi, kirill lotinga o'giriladi. Boshqa yozuvlar `?` |
+| Kirill chek o'rniga tushunarsiz belgilar yoki bo'sh qog'oz | Printer rastr buyrug'ini (`GS v 0`) tushunmaydi: `POS_PRINTER_MODE=text` qo'ying (kirill lotinga o'giriladi) |
+| Kirill chek o'ng tomondan kesilgan yoki chapga siqilgan | Qog'oz kengligi noto'g'ri: 80 mm printerda `POS_PRINTER_PAPER=80` |
+| Kirill chek lotin harflarida chiqdi | Rasm chizilmadi (kassa konsolida "Chekni rasm qilib bo'lmadi" yozuvi) yoki `POS_PRINTER_MODE=text` |
 | Bir nechta printer bor, chek boshqasiga ketdi | `POS_PRINTER=usb:<yo'l>` bilan aniq ko'rsating (yo'lni `LIST` beradi) |
 
 ### Hali yo'q
 
 - Pul qutisini ochish (ESC p), chekda QR-kod va logotip rasmi.
-- Kirill yozuvini printerning kod sahifasida chop etish (hozir lotinga o'giriladi).
+- Rasm rejimi faqat Windowsda (boshqa tizimda kirill lotinga o'giriladi).
 - Tarmoq (Ethernet, 9100 port) va Bluetooth printerlar; Linux/macOS da USB printer.
 - Chek printeri sozlamasini interfeysdan tanlash (hozir muhit o'zgaruvchisi orqali).
 

@@ -10,6 +10,8 @@
  *   POS_PRINTER      — chek printeri: `auto` (standart, USB printerni o'zi topadi), `none`,
  *                      `usb:<yo'l>`, `queue:<Windows printer nomi>`, `file:<fayl>` (batafsil: printer.ts)
  *   POS_PRINTER_FONT — `B` (standart, 58 mm) yoki `A` (80 mm)
+ *   POS_PRINTER_MODE — `auto` (standart: kirill bor chek rasm qilib chop etiladi), `text`, `image`
+ *   POS_PRINTER_PAPER — `58` (standart) yoki `80` (rasm rejimidagi qog'oz kengligi)
  *   POS_AUTO_PRINT   — `1` (standart: chek urilganda o'zi chiqadi) yoki `0`
  */
 import { randomBytes } from 'node:crypto';

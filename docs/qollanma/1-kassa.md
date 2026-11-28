@@ -209,7 +209,7 @@ Qoidalar:
 ko'rsatiladi. **«Chop etish»** chekni printerga yana bir marta yuboradi, **Esc** yopadi. Printer chop eta olmasa (qog'oz tugagan,
 kabel uzilgan), qizil ogohlantirish chiqadi: sotuv baribir saqlangan, printerni tuzatib «Chop etish» ni bosing.
 Printer umuman sozlanmagan bo'lsa, **«Brauzer orqali»** tugmasi chiqadi. Printerni tekshirish uchun yuqori qatordagi
-**«Printer sinovi»** tugmasi sinov chekini chiqaradi. Printerni ulash tartibi: `docs/QURILMALAR.md`.
+**«Printer sinovi»** tugmasi sinov chekini chiqaradi. Tovar nomi kirill harflarida yozilgan bo'lsa, chekda ham kirillda chiqadi. Printerni ulash tartibi: `docs/QURILMALAR.md`.
 
 ![Oddiy chek](img/kassa/12-chek-oddiy.jpg)
 

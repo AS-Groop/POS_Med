@@ -13,6 +13,9 @@
  *   file:<fayl>     — baytlarni faylga qo'shib boradi (sinov va nosozlikni tekshirish uchun).
  *
  * `POS_PRINTER_FONT` — `B` (standart, 58 mm qog'ozda 42 belgi) yoki `A` (80 mm qog'ozda 48 belgi, chek baribir 42 belgi).
+ * `POS_PRINTER_MODE` — `auto` (standart): chekda kirill bo'lsa u Windows shrifti bilan rasmga chizilib (GS v 0) chop etiladi,
+ *                      lotin chek esa tez matn rejimida; `text` — doim matn (kirill lotinga o'giriladi); `image` — doim rasm.
+ * `POS_PRINTER_PAPER`— `58` (standart, 384 nuqta) yoki `80` (576 nuqta): rasm rejimidagi qog'oz kengligi.
  * `POS_AUTO_PRINT`   — `1` (standart): chek urilganda o'zi chiqadi; `0` — faqat "Chop etish" tugmasi bilan.
  *
  * Chop etish xatosi sotuvni bekor qilmaydi (chek urilgan — dori berilgan): kassirga ogohlantirish ko'rsatiladi,
@@ -22,6 +25,11 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+/** `auto` — kirill bo'lsa rasm, bo'lmasa tez matn; `text` — doim matn (kirill lotinga o'giriladi); `image` — doim rasm. */
+export type PrintMode = 'auto' | 'text' | 'image';
+/** Chek kengligi, belgi (receipt.ts dagi WIDTH bilan bir xil). */
+const RECEIPT_COLS = 42;
 
 export type PrinterTarget =
   | { kind: 'auto' }
@@ -110,6 +118,50 @@ export function encodeEscPos(text: string, opts: { font?: 'A' | 'B'; feedLines?:
   ]);
 }
 
+/** Matnda printerning ASCII shriftida yo'q belgi (kirill va h.k.) bormi — bo'lsa chek rasm qilib chop etiladi. */
+export function needsImage(text: string): boolean {
+  return /[^\n\x20-\x7e]/.test(softAscii(text));
+}
+
+/** ASCII muqobili aniq bo'lgan tinish belgilarini almashtiradi; harflarga tegmaydi. */
+function softAscii(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/[‘’ʻʼ´]/g, "'")
+    .replace(/[–—−]/g, '-')
+    .replace(/[   \t]/g, ' ')
+    .replace(/[\r\u001d]/g, '');
+}
+
+/** Uzun qatorlarni `cols` belgidan bo'lib chiqadi (rasm rejimida printer o'zi ko'chirmaydi). */
+export function wrapLines(text: string, cols: number): string {
+  const out: string[] = [];
+  for (const line of text.split('\n')) {
+    const chars = [...line];
+    if (chars.length <= cols) out.push(line);
+    else for (let i = 0; i < chars.length; i += cols) out.push(chars.slice(i, i + cols).join(''));
+  }
+  return out.join('\n');
+}
+
+/**
+ * Bir bitli rasmni ESC/POS rastr buyrug'iga (GS v 0) aylantiradi. Arzon printerlarning buferi kichik,
+ * shuning uchun rasm `band` qatorli bo'laklarga bo'lib yuboriladi.
+ */
+export function encodeEscPosRaster(bits: Buffer, widthBytes: number, height: number, opts: { feedLines?: number; cut?: boolean; band?: number } = {}): Buffer {
+  if (bits.length !== widthBytes * height) throw new Error("Rasm o'lchami noto'g'ri");
+  const band = opts.band ?? 96;
+  const parts: Buffer[] = [Buffer.from([ESC, 0x40])];
+  for (let y = 0; y < height; y += band) {
+    const rows = Math.min(band, height - y);
+    parts.push(Buffer.from([GS, 0x76, 0x30, 0x00, widthBytes & 0xff, widthBytes >> 8, rows & 0xff, rows >> 8]));
+    parts.push(bits.subarray(y * widthBytes, (y + rows) * widthBytes));
+  }
+  parts.push(Buffer.from([ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))]));
+  if (opts.cut !== false) parts.push(Buffer.from([GS, 0x56, 0x01]));
+  return Buffer.concat(parts);
+}
+
 /* ================================================================ Windows yordamchisi */
 
 /**
@@ -188,6 +240,8 @@ export interface DetectedPrinters {
 export class ReceiptPrinter {
   readonly autoPrint: boolean;
   private readonly font: 'A' | 'B';
+  private readonly mode: PrintMode;
+  private readonly widthDots: number;
   private resolved: { target: Exclude<PrinterTarget, { kind: 'auto' }>; label: string } | null = null;
   private lastError: string | null = null;
   private helper: WindowsRawHelper | null = null;
@@ -195,8 +249,10 @@ export class ReceiptPrinter {
 
   constructor(
     private readonly target: PrinterTarget,
-    opts: { autoPrint?: boolean; font?: 'A' | 'B'; platform?: NodeJS.Platform } = {},
+    opts: { autoPrint?: boolean; font?: 'A' | 'B'; platform?: NodeJS.Platform; mode?: PrintMode; widthDots?: number } = {},
   ) {
+    this.mode = opts.mode ?? 'auto';
+    this.widthDots = opts.widthDots ?? 384;
     this.autoPrint = opts.autoPrint ?? true;
     this.font = opts.font ?? 'B';
     this.platform = opts.platform ?? process.platform;
@@ -206,7 +262,11 @@ export class ReceiptPrinter {
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ReceiptPrinter {
     const font = (env.POS_PRINTER_FONT ?? 'B').toUpperCase();
     if (font !== 'A' && font !== 'B') throw new Error(`POS_PRINTER_FONT noto'g'ri: ${font} (A yoki B)`);
-    return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font });
+    const mode = (env.POS_PRINTER_MODE ?? 'auto').toLowerCase();
+    if (mode !== 'auto' && mode !== 'text' && mode !== 'image') throw new Error(`POS_PRINTER_MODE noto'g'ri: ${mode} (auto | text | image)`);
+    const paper = env.POS_PRINTER_PAPER ?? '58';
+    if (paper !== '58' && paper !== '80') throw new Error(`POS_PRINTER_PAPER noto'g'ri: ${paper} (58 yoki 80)`);
+    return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font, mode, widthDots: paper === '80' ? 576 : 384 });
   }
 
   private winHelper(): WindowsRawHelper {
@@ -249,8 +309,8 @@ export class ReceiptPrinter {
 
   async print(text: string): Promise<PrintResult> {
     if (this.target.kind === 'none') return { ok: false, error: 'Chek printeri o\'chirilgan (POS_PRINTER=none)' };
-    const data = encodeEscPos(text, { font: this.font });
     try {
+      const data = await this.encode(text);
       const r = await this.ensureResolved();
       if (!r) {
         throw new Error('Chek printeri topilmadi: USB kabel va printer quvvatini tekshiring');
@@ -270,6 +330,27 @@ export class ReceiptPrinter {
       this.lastError = err instanceof Error ? err.message : String(err);
       return { ok: false, error: this.lastError };
     }
+  }
+
+  /**
+   * Chekni baytlarga aylantiradi. Matnda kirill (yoki ASCII da yo'q boshqa belgi) bo'lsa, chek Windows shrifti bilan
+   * rasmga chizilib yuboriladi — printerning kod sahifasiga bog'liq emas. Rasm chizib bo'lmasa (Windows emas,
+   * yordamchi xatosi), lotinga o'girilgan matn chop etiladi: chek baribir chiqishi kerak.
+   */
+  private async encode(text: string): Promise<Buffer> {
+    const image = this.mode === 'image' || (this.mode === 'auto' && needsImage(text));
+    if (image && this.platform === 'win32') {
+      try {
+        const body = wrapLines(softAscii(text), RECEIPT_COLS);
+        const reply = await this.winHelper().request(`RENDER ${this.widthDots} ${RECEIPT_COLS} ${Buffer.from(body, 'utf8').toString('base64')}`);
+        const m = /^OK (\d+) (\d+) (\S+)$/.exec(reply);
+        if (!m) throw new Error(reply.replace(/^ERR\s*/, '') || 'rasm chizilmadi');
+        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]));
+      } catch (err) {
+        console.error("Chekni rasm qilib bo'lmadi, lotin matnda chop etiladi:", err instanceof Error ? err.message : err);
+      }
+    }
+    return encodeEscPos(text, { font: this.font });
   }
 
   private async send(target: Exclude<PrinterTarget, { kind: 'auto' }>, data: Buffer): Promise<void> {

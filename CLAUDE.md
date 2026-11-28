@@ -31,7 +31,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 9. Tadqiqot xulosalari (talablar manbasi): https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF — qayta tadqiq qilmang, shunga tayaning.
    "Tekshirish kerak" deb belgilangan savollar `docs/DOMAIN.md` oxirida.
 10. **Chek printeri xatosi sotuvni to'xtatmaydi.** Chop etish faqat `ReceiptPrinter` (apps/pos/src/core/printer.ts) orqali, xom ESC/POS;
-   `window.print()` asosiy yo'l emas. Printerga faqat ASCII ketadi (`toPrinterAscii`). Skaner kiritmasi `ui/scanner.ts` dagi
+   `window.print()` asosiy yo'l emas. Lotin chek matn bo'lib, kirill bor chek rasm bo'lib ketadi (`needsImage`, `RENDER` + `encodeEscPosRaster`); printer kod sahifalariga tayanilmaydi. Skaner kiritmasi `ui/scanner.ts` dagi
    `useScannerWedge` orqali (fizik tugma `e.code` bo'yicha — klaviatura tartibiga bog'liq emas). Batafsil: `docs/QURILMALAR.md`.
 
 ## Tuzilma

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ReceiptPrinter, encodeEscPos, parsePrinterSetting, toPrinterAscii } from '../src/core/printer.ts';
+import { ReceiptPrinter, encodeEscPos, encodeEscPosRaster, needsImage, parsePrinterSetting, toPrinterAscii, wrapLines } from '../src/core/printer.ts';
 import { usCharFromKey } from '../src/ui/scanner.ts';
 
 describe('chek printeri', () => {
@@ -33,6 +33,37 @@ describe('chek printeri', () => {
     expect([...bytes.subarray(-3)]).toEqual([0x1d, 0x56, 0x01]);
     expect(encodeEscPos('x', { font: 'A' }).includes(Buffer.from([0x1b, 0x4d, 0x00]))).toBe(true);
     expect(encodeEscPos('x', { cut: false }).includes(Buffer.from([0x1d, 0x56]))).toBe(false);
+  });
+
+  it('kirill bor chek rasm qilib chop etiladi, lotin chek — matn', () => {
+    expect(needsImage('Paratsetamol 500 mg\nJAMI: 3 000,00')).toBe(false);
+    expect(needsImage("o‘g‘il ko’z — 1 000,00")).toBe(false); // tinish belgilarining ASCII muqobili bor
+    expect(needsImage('Амоксиклав 625 мг')).toBe(true);
+    expect(needsImage('Ҳаб №5')).toBe(true);
+  });
+
+  it('rasm rejimida uzun qator 42 belgidan bo\'linadi', () => {
+    expect(wrapLines('a'.repeat(50), 42)).toBe(`${'a'.repeat(42)}\n${'a'.repeat(8)}`);
+    expect(wrapLines('қисқа\nqator', 42)).toBe('қисқа\nqator');
+  });
+
+  it('rastr: GS v 0 bo\'laklari, qog\'oz surish va kesish', () => {
+    const wb = 48; // 384 nuqta
+    const bits = Buffer.alloc(wb * 100, 0xaa);
+    const bytes = encodeEscPosRaster(bits, wb, 100, { band: 64 });
+    expect([...bytes.subarray(0, 2)]).toEqual([0x1b, 0x40]);
+    expect([...bytes.subarray(2, 10)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 64, 0]);
+    const second = 10 + wb * 64;
+    expect([...bytes.subarray(second, second + 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 36, 0]);
+    expect([...bytes.subarray(-3)]).toEqual([0x1d, 0x56, 0x01]);
+    expect(() => encodeEscPosRaster(bits, wb, 99)).toThrow();
+  });
+
+  it('rasm chizib bo\'lmaydigan tizimda kirill chek lotinga o\'girilib chiqadi (chek baribir chiqadi)', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'posmed-')), 'chek.bin');
+    const printer = new ReceiptPrinter({ kind: 'file', path: file }, { platform: 'linux' });
+    expect(await printer.print('Амоксиклав')).toEqual({ ok: true });
+    expect(readFileSync(file).includes(Buffer.from('Amoksiklav\n'))).toBe(true);
   });
 
   it('file: rejimida baytlarni yozadi; none rejimida rad etadi', async () => {
