@@ -76,11 +76,11 @@ smenani yopishni unutmang (12-bo'lim).
 | Qism | Vazifasi |
 |---|---|
 | Yuqori yo'lak (chapda) | Menyular: **«Cheklar»**, **«Kassa»**, **«Smena»** (pastdagi jadvalga qarang) |
-| Yuqori yo'lak (o'ngda) | Filial va kassa nomi, aloqa holati (**Onlayn** yoki **Oflayn** va bloklashgacha qolgan vaqt), **«Navbatda: N»** — serverga hali yuborilmagan cheklar soni, kassir ismi, **«Chiqish»** |
+| Yuqori yo'lak (o'ngda) | Filial va kassa nomi, aloqa holati (**Onlayn** yoki **Oflayn** va bloklashgacha qolgan vaqt), **«Navbatda: N»** — serverga hali yuborilmagan cheklar soni, **«Sinxronlash»** tugmasi, kassir ismi, **«Chiqish»** |
 | Sariq yo'lak | Sinov rejimi haqida ogohlantirish (fiskal modul ulanmagan) |
 | Qidiruv maydoni | Skaner shu yerga yozadi; nom bo'yicha qidiruv ham shu yerda |
-| Savat | Tovar qo'shilganda qidiruv maydoni ostida paydo bo'ladi: qo'shilgan tovarlar, har birining seriyasi, muddati, miqdori, narxi va ogohlantirishlari. Savat bo'sh bo'lsa ko'rinmaydi |
-| Dorilar ro'yxati | Savat ostida (savat bo'sh bo'lsa — uning o'rnida). Dorixonadagi barcha tovarlar: nomi, eng yaqin yaroqlilik muddati, qoldig'i va narxi. Sotuvga yaroqli qoldig'i borlar tepada, qoldig'i yo'qlar xira ko'rinadi. Qatorni bosish tovarni savatga qo'shadi. Ro'yxat pastga surilganda davomi yuklanadi; har bir chekdan va sinxrondan keyin qoldiqlar yangilanadi |
+| Savat | Tovar qo'shilganda qidiruv maydoni ostida paydo bo'ladi (yashil sarlavha va hoshiya, yirik yozuv): qo'shilgan tovarlar, har birining seriyasi, muddati, miqdori, narxi va ogohlantirishlari. Savat bo'sh bo'lsa ko'rinmaydi |
+| Dorilar ro'yxati | Savat ostida (savat bo'sh bo'lsa — uning o'rnida), kulrang fonda va maydaroq yozuvda — savat bilan adashtirmaslik uchun. Dorixonadagi barcha tovarlar: nomi, eng yaqin yaroqlilik muddati, qoldig'i va narxi. Sotuvga yaroqli qoldig'i borlar tepada, qoldig'i yo'qlar xira ko'rinadi. Qatorni bosish tovarni savatga qo'shadi. Ro'yxat pastga surilganda davomi yuklanadi; har bir chekdan va sinxrondan keyin qoldiqlar yangilanadi |
 | O'ng tomon | To'lanadigan summa, chegirma, QQS, **«To'lov»** tugmasi va tezkor amallar: Kechiktirish, Kechiktirilganlar, Qaytarish, Cheklar, Savatni tozalash |
 
 **Yuqori menyular**
@@ -88,7 +88,7 @@ smenani yopishni unutmang (12-bo'lim).
 | Menyu | Bandlar |
 |---|---|
 | **Cheklar** | Cheklar jurnali (F6) · Chek raqami bo'yicha qaytarish · Joriy chekni kechiktirish · Kechiktirilgan cheklar |
-| **Kassa** | Naqd pul kiritish · Naqd pul chiqarish (inkassatsiya) · Kassa amallari tarixi · Server bilan sinxronlash · Printer sinovi |
+| **Kassa** | Naqd pul kiritish · Naqd pul chiqarish (inkassatsiya) · Kassa amallari tarixi · Printer sinovi |
 | **Smena** | Smena hisoboti, X-hisobot (F8) · Smenalar tarixi · Smenani yopish |
 
 ![Cheklar menyusi](img/kassa/28-menyu-cheklar.jpg)
@@ -323,8 +323,8 @@ holati: boshlang'ich pul, naqd tushum, kiritilgan, chiqarilgan, kassada bo'lishi
 
 ![Kassa amallari tarixi](img/kassa/33-kassa-amallari.jpg)
 
-Shu menyuda yana ikki xizmat bandi bor: **«Server bilan sinxronlash»** (navbatdagi cheklarni kutmasdan yuborish va yangi
-qoldiqlarni olish) va **«Printer sinovi»** (sinov chekini chiqarish).
+Shu menyuda yana **«Printer sinovi»** bandi bor (sinov chekini chiqaradi). Navbatdagi cheklarni kutmasdan yuborish va yangi
+qoldiqlarni olish uchun yuqori yo'lakdagi **«Sinxronlash»** tugmasi ishlatiladi.
 
 ### Smena hisoboti (X-hisobot)
 
@@ -383,7 +383,7 @@ Dorixona serveri bilan aloqa uzilsa (tarmoq, server kompyuteri o'chgan), kassa *
 
 - Yuqorida **«Oflayn · bloklashgacha N soat M daqiqa»** ko'rinadi.
 - Cheklar kassaning o'zida saqlanadi. **«Navbatda: N»** — serverga hali yetib bormagan hodisalar (cheklar, smena amallari) soni.
-- Aloqa tiklangach navbat o'zi yuboriladi. Kutmasdan yuborish uchun **Kassa → Server bilan sinxronlash** ni bosing.
+- Aloqa tiklangach navbat o'zi yuboriladi. Kutmasdan yuborish uchun yuqoridagi **«Sinxronlash»** ni bosing.
 - Oflayn paytda kassa qoldiqni o'zidagi nusxa bo'yicha yuritadi va o'zi sotgan kodlarni eslab qoladi. Boshqa kassa xuddi shu paytda
   sotgan narsani u ko'rmaydi. Shunday ziddiyat bo'lsa (masalan bir kod ikki kassada sotilgan), server aloqa tiklangach uni aniqlaydi
   va mudirga ogohlantirish beradi.
@@ -397,7 +397,7 @@ Kassa sotmay qo'ysa, sabab ekran tepasidagi **qizil yo'lak**da yoziladi.
 
 | Xabar | Sabab | Yechim |
 |---|---|---|
-| Kassa belgilangan muddatdan ortiq oflayn ishladi | 24 soat aloqa bo'lmagan | Tarmoqni tiklang, **Kassa → Server bilan sinxronlash** ni bosing |
+| Kassa belgilangan muddatdan ortiq oflayn ishladi | 24 soat aloqa bo'lmagan | Tarmoqni tiklang, yuqoridagi **«Sinxronlash»** ni bosing |
 | Kompyuter vaqti orqaga surilgan | Kompyuter soati o'zgartirilgan | Vaqtni to'g'rilang va sinxronlang |
 | Obuna to'lanmagan / Obuna to'xtatilgan | Dastur uchun obuna muddati tugagan yoki xizmat ko'rsatuvchi uni to'xtatgan | Dorixona rahbariyatiga xabar bering |
 | Fiskal modul ulanmagan… | Kassa sinov rejimida emas va fiskal modul sozlanmagan | Chek urib bo'lmaydi. Xizmat ko'rsatuvchiga murojaat qiling |
@@ -430,7 +430,7 @@ Fiskal modul ulanmagan (ishchi rejim, sinov emas). Savat to'ldirilsa ham **«To'
 ## 16. Savollar
 
 **Skanerlaganda «Shtrix-kod … bo'yicha tovar topilmadi» chiqdi.** Skaner ishlayapti, lekin bu shtrix-kod bazadagi hech bir tovarga
-biriktirilmagan. Mudir boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shadi, keyin kassada **Kassa → Server bilan sinxronlash** ni bosing.
+biriktirilmagan. Mudir boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shadi, keyin kassada yuqoridagi **«Sinxronlash»** ni bosing.
 Skaner kursor qidiruv maydonida bo'lmasa ham va klaviatura rus tilida bo'lsa ham kodni to'g'ri qabul qiladi.
 
 **Skaner kodni o'qidi, lekin «Kod tanilmadi» chiqdi.** Kod shikastlangan yoki skaner DataMatrix (2D) kodlarni o'qimaydi. Qayta skanerlang; o'qilmasa
@@ -443,7 +443,7 @@ zaxira omborda turibdi. Omborchi uni savdo zaliga ko'chirishi kerak.
 
 **Xato urilgan chekni bekor qila olamanmi?** Chekni o'chirib bo'lmaydi. Qaytarish cheki uring (11-bo'lim).
 
-**«Navbatda» soni kamaymayapti.** Server bilan aloqa yo'q. **Kassa → Server bilan sinxronlash** ni bosing; xato matni aloqa holati ustiga sichqoncha
+**«Navbatda» soni kamaymayapti.** Server bilan aloqa yo'q. yuqoridagi **«Sinxronlash»** ni bosing; xato matni aloqa holati ustiga sichqoncha
 olib borilganda ko'rinadi. **«Rad etilgan: N»** chiqsa, server bu hodisani qabul qilmagan va mudirga ogohlantirish yuborgan — unga xabar bering.
 
 **Dastur yopilib qoldi, chek urildimi?** Kassa har bir chekni to'lovdan oldin saqlaydi. Qayta ishga tushganda yakunlanmagan chekni

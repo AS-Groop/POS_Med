@@ -90,3 +90,27 @@
 
 /* .card.flush `overflow: hidden` qo'yadi (burchaklarni kesish uchun) — ro'yxat va savat esa aylanishi kerak. */
 .card.flush.cart, .card.flush.catalog { overflow-x: hidden; overflow-y: auto; }
+
+/*
+ * Savat va dorilar ro'yxati bir-biridan aniq ajralib turishi kerak (kassir chalg'imasin):
+ *  - savat — asosiy narsa: oq fon, yashil (accent) sarlavha va hoshiya, yirik qalin yozuv;
+ *  - dorilar ro'yxati — ma'lumotnoma: kulrang fon, ixcham qatorlar, kichikroq va qalin bo'lmagan yozuv.
+ */
+.card.cart { border: 2px solid var(--accent); box-shadow: var(--shadow); }
+.cart .list-head { background: var(--accent); color: #fff; border-bottom: 0; padding: 10px 14px; }
+.cart .list-head b { font-size: 16px; letter-spacing: 0.02em; text-transform: uppercase; }
+.cart .table th { background: var(--accent-soft); color: var(--accent); }
+.cart .table td { font-size: 16px; padding-top: 11px; padding-bottom: 11px; }
+.cart .table td b { font-size: 17px; }
+
+.card.catalog { background: var(--surface-2); border-style: dashed; border-color: var(--border-strong); }
+.catalog .list-head { background: #e9eef1; padding: 6px 14px; }
+.catalog .list-head b { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.catalog .result { padding: 6px 14px; font-size: 14px; background: transparent; }
+.catalog .result .name { font-weight: 500; }
+.catalog .result .small { font-size: 12px; }
+.catalog .result .col-price b { font-weight: 600; }
+.catalog .result .badge { font-size: 11px; padding-top: 0; padding-bottom: 0; }
+.catalog .result:hover:not(.head), .catalog .result.active { background: #fff; box-shadow: inset 3px 0 0 var(--accent); }
+.catalog .result.head { top: 30px; background: var(--surface-2); padding-top: 5px; padding-bottom: 5px; font-size: 11px; }
+.catalog .result.head:hover { background: var(--surface-2); box-shadow: none; }

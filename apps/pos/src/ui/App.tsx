@@ -303,7 +303,6 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     { label: 'Naqd pul chiqarish (inkassatsiya)', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashOut') },
     { label: 'Kassa amallari tarixi', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashHistory') },
     'sep',
-    { label: 'Server bilan sinxronlash', disabled: busy, onClick: () => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi') },
     { label: 'Printer sinovi', disabled: busy, onClick: () => run(async () => { const r = await api<PrintResult>('POST', '/printer/test'); if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi'); }, 'Sinov cheki printerga yuborildi') },
   ];
   const shiftMenu: MenuItem[] = [
@@ -329,6 +328,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       <span title={status.lastSyncError ?? ''}><span className={`dot ${off.cls}`} />{off.text}</span>
       {status.pendingEvents > 0 && <span className="badge warn">Navbatda: {status.pendingEvents}</span>}
       {status.rejectedEvents > 0 && <span className="badge danger">Rad etilgan: {status.rejectedEvents}</span>}
+      <button className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi')}>Sinxronlash</button>
       <span className="sep" />
       <span>{status.cashier?.fullName}</span>
       <button className="btn sm" onClick={() => run(async () => { await api('POST', '/logout'); await refresh(); })}>Chiqish</button>
@@ -377,7 +377,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
 
         {quote && (
           <div className="card flush cart">
-            <div className="list-head"><b>Savat</b><span className="muted small">{cart.length} ta tovar</span></div>
+            <div className="list-head"><b>Savat</b><span className="small">{cart.length} ta tovar</span></div>
             <table className="table">
               <thead><tr><th>Tovar</th><th>Seriya · muddat</th><th>Miqdor</th><th className="num">Narx</th><th className="num">Summa</th><th /></tr></thead>
               <tbody>
@@ -446,7 +446,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
             return (
               <div key={p.id} className={`result${searching && i === active ? ' active' : ''}${p.available <= 0 ? ' out' : ''}`} onMouseEnter={() => searching && setActive(i)} onClick={() => { addProduct(p); if (searching) { setQuery(''); setResults([]); } focusScan(); }}>
                 <div className="grow">
-                  <div><b>{p.tradeName}</b> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
+                  <div><span className="name">{p.tradeName}</span> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
                   <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="col-exp small muted">{expiry ? dateUz(expiry) : '—'}</div>
