@@ -114,3 +114,5 @@
 .catalog .result:hover:not(.head), .catalog .result.active { background: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 .catalog .result.head { top: 30px; background: var(--surface-2); padding-top: 5px; padding-bottom: 5px; font-size: 11px; }
 .catalog .result.head:hover { background: var(--surface-2); box-shadow: none; }
+
+.scan-code { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }

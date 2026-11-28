@@ -7,7 +7,7 @@
  *    shu manzildan ochilgan sahifaga beriladi — boshqa sayt brauzer orqali kassaga buyruq bera olmaydi.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import { type ReceiptType, SaleError } from '@pos-med/domain';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -35,6 +35,8 @@ export interface LocalApiOptions {
   port: number;
   /** Chek printeri; berilmasa chek faqat ekranda ko'rsatiladi. */
   printer?: ReceiptPrinter;
+  /** "Skaner sinovi" oynasi yozadigan diagnostika fayli (JSONL); berilmasa yozilmaydi. */
+  scannerDiagFile?: string;
 }
 
 export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyInstance> {
@@ -149,6 +151,15 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     void engine.sync();
     const text = receiptText(sale.id);
     return { sale, receiptText: text, print: await autoPrint(text) };
+  });
+
+  // Skaner sinovi: skaner yuborgan xom tugma hodisalari faylga yoziladi — notanish skaner modelini masofadan tahlil qilish uchun.
+  // Bu yerga faqat sinov oynasida ataylab o'qitilgan kod tushadi (parol yoki boshqa kiritmalar emas).
+  app.post('/api/diagnostics/scanner', async (req) => {
+    const zEvent = z.object({ t: z.number(), type: z.enum(['keydown', 'keyup']), key: z.string().max(20), code: z.string().max(30), shift: z.boolean(), ctrl: z.boolean(), alt: z.boolean() });
+    const body = z.object({ events: z.array(zEvent).max(3000), decoded: z.string().max(600).nullable(), userAgent: z.string().max(300).optional() }).parse(req.body);
+    if (options.scannerDiagFile) appendFileSync(options.scannerDiagFile, `${JSON.stringify({ at: new Date().toISOString(), ...body })}\n`);
+    return { ok: true, saved: Boolean(options.scannerDiagFile) };
   });
 
   // Chek printeri: holati, sinov cheki va chekni qayta chop etish.

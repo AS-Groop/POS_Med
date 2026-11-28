@@ -2,11 +2,12 @@
  * Yuqori qatordagi menyular (Cheklar, Kassa, Smena) va ularning oynalari:
  * cheklar jurnali, naqd pul amallari, smena hisoboti, smenani yopish, smenalar tarixi.
  */
-import { type PaymentMethod, formatUnits } from '@pos-med/domain';
+import { type PaymentMethod, formatUnits, looksLikeMarkingCode, tryParseMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
 import { useEffect, useRef, useState } from 'react';
 import { type CashOp, type SaleDetails, type SaleSummary, type SalesPage, type ShiftReport, api } from './api.ts';
 import type { PrintResult } from './dialogs.tsx';
+import { WedgeDecoder, toKeyInput } from './scanner.ts';
 
 /* ================================================================ ochiladigan menyu */
 
@@ -440,6 +441,107 @@ export function ShiftsDialog(props: { onClose: () => void; onOpen: (shiftId: str
           </table>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/* ================================================================ Skaner sinovi */
+
+interface RawKey { t: number; type: 'keydown' | 'keyup'; key: string; code: string; shift: boolean; ctrl: boolean; alt: boolean }
+interface ScanTestResult { code: string | null; complete: boolean; events: number; product: string | null; error: string | null }
+
+const visible = (code: string) => [...code].map((ch) => (ch.charCodeAt(0) >= 32 ? ch : ch.charCodeAt(0) === 29 ? '␝' : '·')).join('');
+
+/**
+ * Skaner aynan nima yuborayotganini ko'rsatadi. Oyna ochiq paytda barcha tugma hodisalari ushlanadi (brauzerga
+ * o'tkazilmaydi), o'qilgan kod tahlil qilinadi va xom hodisalar kassa papkasidagi `scanner-diag.jsonl` ga yoziladi —
+ * yangi skaner modeli noto'g'ri ishlasa, sababini shu fayldan topish mumkin.
+ */
+export function ScannerTestDialog(props: { onClose: () => void }) {
+  const [result, setResult] = useState<ScanTestResult | null>(null);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    const decoder = new WedgeDecoder();
+    let events: RawKey[] = [];
+    let idle: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = async (code: string | null, complete: boolean) => {
+      const batch = events;
+      events = [];
+      if (batch.length === 0) return;
+      let product: string | null = null;
+      let error: string | null = null;
+      if (code && (looksLikeMarkingCode(code) || /^\d{8,14}$/.test(code))) {
+        try {
+          product = (await api<{ product: { tradeName: string } }>('POST', '/scan', { input: code })).product.tradeName;
+        } catch (err) {
+          error = err instanceof Error ? err.message : 'Xato';
+        }
+      }
+      setResult({ code, complete, events: batch.length, product, error });
+      void api('POST', '/diagnostics/scanner', { events: batch.slice(0, 3000), decoded: code, userAgent: navigator.userAgent }).catch(() => undefined);
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return; // oynani yopish
+      e.preventDefault();
+      e.stopPropagation();
+      const now = performance.now();
+      events.push({ t: Math.round(now), type: e.type === 'keyup' ? 'keyup' : 'keydown', key: e.key, code: e.code, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey });
+      setCount(events.length);
+      const pendingBefore = decoder.pending;
+      const r = decoder.feed(toKeyInput(e), now);
+      clearTimeout(idle);
+      if (r.scan !== undefined) {
+        void finish(r.scan, true);
+        return;
+      }
+      // Enter kelmasa ham (skaner suffiksi o'chiq) yarim soniya jimlikdan keyin yig'ilgani ko'rsatiladi.
+      idle = setTimeout(() => {
+        const pending = decoder.pending || pendingBefore;
+        decoder.reset();
+        void finish(pending || null, false);
+      }, 600);
+    };
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('keyup', onKey, true);
+    return () => {
+      clearTimeout(idle);
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('keyup', onKey, true);
+    };
+  }, []);
+
+  const parsed = result?.code ? tryParseMarkingCode(result.code) : null;
+  const isMarking = Boolean(result?.code && looksLikeMarkingCode(result.code));
+  return (
+    <Modal title="Skaner sinovi" wide onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}>Yopish (Esc)</button>}>
+      <div className="stack">
+        <div className="alert info small">Shu oyna ochiq turganda istalgan shtrix-kod yoki DataMatrix kodni skanerlang. Hech narsa sotilmaydi va savatga tushmaydi.</div>
+        {!result ? <div className="empty">{count > 0 ? `Qabul qilinmoqda… (${count} ta hodisa)` : 'Skaner kutilmoqda…'}</div> : (
+          <>
+            {!result.code ? <div className="alert danger">Skanerdan belgi kelmadi ({result.events} ta tugma hodisasi qayd qilindi). Skaner klaviatura (HID) rejimida ekanini tekshiring.</div>
+              : !result.complete ? <div className="alert warn">Kod keldi, lekin oxirida <b>Enter</b> yo'q. Kassa kodni avtomatik qabul qilishi uchun skanerda "Enter (CR) suffiksi" ni yoqing.</div>
+              : <div className="alert ok">Kod to'liq o'qildi (oxirida Enter bilan).</div>}
+            {result.code && (
+              <table className="table report">
+                <tbody>
+                  <tr><td>O'qilgan kod</td><td className="num"><code className="scan-code">{visible(result.code)}</code></td></tr>
+                  <tr><td>Uzunligi</td><td className="num">{result.code.length} belgi{result.code.includes(String.fromCharCode(29)) ? ' · ajratuvchi (␝) bor' : ''}</td></tr>
+                  <tr><td>Turi</td><td className="num">{isMarking ? 'Markirovka kodi (DataMatrix)' : /^\d{8,14}$/.test(result.code) ? 'Oddiy shtrix-kod' : 'Noma\'lum'}</td></tr>
+                  {parsed && <tr><td>Tovar kodi (GTIN)</td><td className="num">{parsed.gtin}</td></tr>}
+                  {parsed && <tr><td>Qadoq seriya raqami</td><td className="num">{parsed.serial}</td></tr>}
+                  {parsed?.expiry && <tr><td>Yaroqlilik muddati</td><td className="num">{parsed.expiry}</td></tr>}
+                  {isMarking && !parsed && <tr><td>Tahlil</td><td className="num"><span className="badge danger">Kod tuzilmasi tanilmadi</span></td></tr>}
+                  <tr><td>Bazadagi tovar</td><td className="num">{result.product ? <b>{result.product}</b> : <span className="muted">{result.error ?? '—'}</span>}</td></tr>
+                </tbody>
+              </table>
+            )}
+            <div className="small muted">Yana skanerlashingiz mumkin. Skaner yuborgan xom ma'lumot kassa papkasidagi <code>scanner-diag.jsonl</code> fayliga yozildi.</div>
+          </>
+        )}
+      </div>
     </Modal>
   );
 }

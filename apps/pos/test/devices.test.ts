@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ReceiptPrinter, encodeEscPos, encodeEscPosRaster, needsImage, parsePrinterSetting, toPrinterAscii, wrapLines } from '../src/core/printer.ts';
-import { usCharFromKey } from '../src/ui/scanner.ts';
+import { type KeyInput, WedgeDecoder, usCharFromKey } from '../src/ui/scanner.ts';
 
 describe('chek printeri', () => {
   it('sozlamani tahlil qiladi', () => {
@@ -120,5 +120,86 @@ describe('skaner (klaviatura rejimi)', () => {
 
   it('CapsLock yoqilgan bo\'lsa harf registri teskari', () => {
     expect(key('KeyA', { getModifierState: (k: string) => k === 'CapsLock' } as Partial<KeyboardEvent>)).toBe('A');
+  });
+});
+
+describe('skaner ketma-ketligi (WedgeDecoder)', () => {
+  const GS = String.fromCharCode(29);
+  const REAL = ['010460327601310921UW536O1UKO44D', '91UZF0', '92MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg='];
+
+  /** Belgini skaner yuboradigan tugma hodisasiga aylantiradi (AQSh tartibi). */
+  const keyFor = (ch: string): Partial<KeyInput> => {
+    if (/[0-9]/.test(ch)) return { code: `Digit${ch}`, key: ch };
+    if (/[a-z]/.test(ch)) return { code: `Key${ch.toUpperCase()}`, key: ch };
+    if (/[A-Z]/.test(ch)) return { code: `Key${ch}`, key: ch, shiftKey: true };
+    if (ch === '+') return { code: 'Equal', key: '+', shiftKey: true };
+    if (ch === '=') return { code: 'Equal', key: '=' };
+    throw new Error(`test: belgi ${ch}`);
+  };
+  const ev = (over: Partial<KeyInput>): KeyInput => ({ type: 'keydown', key: '', code: '', shiftKey: false, ctrlKey: false, altKey: false, ...over });
+
+  /** Hodisalarni 5 ms oraliq bilan beradi; natija: o'qilgan kod va bloklangan hodisalar. */
+  const run = (events: KeyInput[], gap = 5) => {
+    const d = new WedgeDecoder();
+    let t = 1000;
+    let scan: string | undefined;
+    const blocked: KeyInput[] = [];
+    for (const e of events) {
+      const r = d.feed(e, (t += gap));
+      if (r.block) blocked.push(e);
+      if (r.scan !== undefined) scan = r.scan;
+    }
+    return { scan, blocked };
+  };
+  const typed = (text: string) => [...text].map((ch) => ev(keyFor(ch)));
+  const enter = ev({ key: 'Enter', code: 'Enter' });
+
+  it('GS umuman kelmasa: uzluksiz kod, kassa ajratuvchilarni o\'zi tiklaydi', () => {
+    const { scan } = run([...typed(REAL.join('')), enter]);
+    expect(scan).toBe(REAL.join(''));
+  });
+
+  it('GS Alt+0029 bo\'lib kelsa (raqamli klaviatura): GS ga aylanadi va Alt brauzerga o\'tkazilmaydi', () => {
+    const altGs = [
+      ev({ key: 'Alt', code: 'AltLeft', altKey: true }),
+      ...['0', '0', '2', '9'].map((d) => ev({ key: d, code: `Numpad${d}`, altKey: true })),
+      ev({ type: 'keyup', key: 'Alt', code: 'AltLeft' }),
+    ];
+    const { scan, blocked } = run([...typed(REAL[0]!), ...altGs, ...typed(REAL[1]!), ...altGs, ...typed(REAL[2]!), enter]);
+    expect(scan).toBe(REAL.join(GS));
+    // Ikkala Alt ketma-ketligining barcha 6 hodisasi (va Enter) to'silgan: fokus brauzer menyusiga ketmaydi.
+    expect(blocked.filter((e) => e.altKey || e.key === 'Alt')).toHaveLength(12);
+    expect(blocked).toContain(enter);
+  });
+
+  it('GS Ctrl+] bo\'lib kelsa: GS ga aylanadi', () => {
+    const ctrlGs = [ev({ key: 'Control', code: 'ControlLeft', ctrlKey: true }), ev({ key: ']', code: 'BracketRight', ctrlKey: true }), ev({ type: 'keyup', key: 'Control', code: 'ControlLeft' })];
+    const { scan, blocked } = run([...typed(REAL[0]!), ...ctrlGs, ...typed(REAL[1]!), ...ctrlGs, ...typed(REAL[2]!), enter]);
+    expect(scan).toBe(REAL.join(GS));
+    expect(blocked.some((e) => e.code === 'BracketRight')).toBe(true);
+  });
+
+  it('kod ichida funksional tugma kelsa (ba\'zi skanerlar GS ni F8 qilib yuboradi): e\'tiborsiz qoldiriladi, hisobot oynasi ochilmaydi', () => {
+    const f8 = ev({ key: 'F8', code: 'F8' });
+    const { scan, blocked } = run([...typed(REAL[0]!), f8, ...typed(REAL[1]!), f8, ...typed(REAL[2]!), enter]);
+    expect(scan).toBe(REAL.join(''));
+    expect(blocked.filter((e) => e.key === 'F8')).toHaveLength(2);
+  });
+
+  it('kirill tartibida ham bir xil kod (fizik tugma bo\'yicha)', () => {
+    const cyr = typed(REAL.join('')).map((e) => ({ ...e, key: /^Key/.test(e.code) ? 'ф' : e.key }));
+    expect(run([...cyr, enter]).scan).toBe(REAL.join(''));
+  });
+
+  it('odam qo\'lda yozsa (sekin) skaner deb hisoblanmaydi va hech narsa to\'silmaydi', () => {
+    const { scan, blocked } = run([...typed('4780001000440'), enter], 120);
+    expect(scan).toBeUndefined();
+    expect(blocked).toHaveLength(0);
+    // Oddiy F8 (kassir bosgan) ham to'silmaydi.
+    expect(run([ev({ key: 'F8', code: 'F8' })], 500).blocked).toHaveLength(0);
+  });
+
+  it('oddiy shtrix-kod', () => {
+    expect(run([...typed('4780034400446'), enter]).scan).toBe('4780034400446');
   });
 });

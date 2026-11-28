@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type CartLine, type CatalogPage, type ProductView, type Quote, type ScanResult, type Status, api } from './api.ts';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
-import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
+import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ScannerTestDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -91,7 +91,7 @@ function offlineLabel(status: Status): { cls: string; text: string } {
 
 type Dialog =
   | null
-  | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts'
+  | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest'
   | { rx: number }
   | { receipt: ReceiptView }
   | { refund: number | undefined }
@@ -303,6 +303,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     { label: 'Naqd pul chiqarish (inkassatsiya)', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashOut') },
     { label: 'Kassa amallari tarixi', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashHistory') },
     'sep',
+    { label: 'Skaner sinovi', onClick: () => setDialog('scannerTest') },
     { label: 'Printer sinovi', disabled: busy, onClick: () => run(async () => { const r = await api<PrintResult>('POST', '/printer/test'); if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi'); }, 'Sinov cheki printerga yuborildi') },
   ];
   const shiftMenu: MenuItem[] = [
@@ -506,6 +507,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       {dialog === 'cashHistory' && <CashHistoryDialog onClose={closeDialog} onAdd={(d) => setDialog(d === 'in' ? 'cashIn' : 'cashOut')} />}
       {dialog === 'xreport' && <ShiftReportDialog onClose={closeDialog} onCloseShift={() => setDialog('closeShift')} />}
       {dialog === 'closeShift' && <CloseShiftDialog onClose={closeDialog} onChanged={refresh} />}
+      {dialog === 'scannerTest' && <ScannerTestDialog onClose={closeDialog} />}
       {dialog === 'shifts' && <ShiftsDialog onClose={closeDialog} onOpen={(shiftId) => setDialog({ shiftReport: shiftId })} />}
       {isObj && 'shiftReport' in dialog && <ShiftReportDialog shiftId={dialog.shiftReport} onClose={closeDialog} onBack={() => setDialog('shifts')} />}
     </div>

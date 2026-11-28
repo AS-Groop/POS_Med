@@ -41,7 +41,7 @@ const engine = new PosEngine({ store, fiscal: createFiscalModule(fiscalMode) });
 
 const uiDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
 const printer = ReceiptPrinter.fromEnv();
-const api = await buildLocalApi({ engine, store, uiDir, port, printer });
+const api = await buildLocalApi({ engine, store, uiDir, port, printer, scannerDiagFile: join(dataDir, 'scanner-diag.jsonl') });
 await api.listen({ port, host: '127.0.0.1' });
 console.log(`Kassa yadrosi: http://127.0.0.1:${port}  (fiskal rejim: ${fiscalMode})`);
 

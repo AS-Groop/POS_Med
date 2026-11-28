@@ -121,7 +121,11 @@ Skaner klaviatura rejimida (USB HID Keyboard) kodni juda tez "yozadi" va Enter b
 - kursor qidiruv maydonida bo'lmasa ham (kassir sichqoncha bilan boshqa joyni bosgan) kodni savatga qo'shadi;
 - belgini **fizik tugmadan** (`KeyboardEvent.code`) AQSh tartibida tiklaydi, shuning uchun Windows klaviaturasi rus yoki
   o'zbek (kirill) tartibida bo'lsa ham DataMatrix harflari buzilmaydi;
-- `Ctrl+]` ni GS1 ajratuvchisi (GS, ASCII 29) sifatida qabul qiladi;
+- GS1 ajratuvchisini (GS, ASCII 29) skaner qanday yuborsa ham qabul qiladi: `Ctrl+]`, `Alt+0029` (raqamli klaviatura), yoki umuman
+  yubormasa ham (pastdagi bo'limga qarang);
+- skaner ketma-ketligi ichidagi Ctrl/Alt birikmalari va funksional tugmalarni **brauzerga o'tkazmaydi**. Aks holda brauzer ularni
+  o'z buyrug'i deb bajaradi: yolg'iz `Alt` menyuga fokus beradi va kodning qolgani (Enter ham) sahifaga yetib kelmaydi — kod seriya
+  raqamidan keyin uzilib qoladi (2026-11-28 da Azizning skanerida kuzatilgan); `F8` esa smena hisobotini ochib yuborardi;
 - boshqa kiritish maydonida (retsept raqami, summa) skaner oddiy klaviatura kabi ishlaydi; oyna ochiq paytda kuzatilmaydi.
 
 Odam qo'lda yozganda (sekin) hech narsa o'zgarmaydi: qidiruv odatdagidek ishlaydi.
@@ -152,6 +156,17 @@ Natijada GS bilan va GS siz o'qilgan bir xil kod bazada bitta kod bo'lib tanilad
 Tuzilmasi boshqacha kod (masalan, seriyasi 13 belgidan farqli) GS siz kelsa, kassa taxmin qilmaydi va "Markirovka kodi o'qilmadi"
 deydi. Shunda skaner qo'llanmasidan "GS1 / FNC1 → GS (0x1D)" yoki "Function key mapping: Ctrl+]" sozlamasini yoqing —
 kassa `Ctrl+]` ni GS deb qabul qiladi.
+
+### Skaner sinovi oynasi
+
+Kassada **Kassa → Skaner sinovi**. Oyna ochiq paytda skanerlangan kod sotilmaydi va savatga tushmaydi; oyna ko'rsatadi:
+kod to'liq keldimi (oxirida Enter bormi), uzunligi, ajratuvchi bor-yo'qligi, turi, GTIN va seriya raqami, bazadagi tovar.
+Skaner yuborgan **xom tugma hodisalari** kassa ma'lumotlar papkasidagi `scanner-diag.jsonl` ga yoziladi
+(`POST /api/diagnostics/scanner`): yangi skaner modeli noto'g'ri ishlasa, sababini shu fayldan ko'rish mumkin
+(har bir qatorda `events: [{ t, type, key, code, shift, ctrl, alt }]` va `decoded`).
+
+Mantiq `WedgeDecoder` sinfida (React'dan mustaqil), testlari `apps/pos/test/devices.test.ts` da — yangi skaner xatti-harakati
+topilsa, avval shu yerga test qo'shing.
 
 ### Hali yo'q
 

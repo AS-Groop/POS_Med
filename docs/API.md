@@ -127,6 +127,7 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | Yo'l | Vazifasi |
 |---|---|
 | `GET /api/printer` | Printer holati: `{ configured, autoPrint, description, lastError }` |
+| `POST /api/diagnostics/scanner` `{ events, decoded }` | "Skaner sinovi" oynasi: xom tugma hodisalarini `scanner-diag.jsonl` ga yozadi |
 | `POST /api/printer/test` | Sinov cheki (FISKAL CHEK EMAS) |
 | `POST /api/print` `{ saleId }` | Chekni qayta chop etish |
 | `POST /api/checkout`, `POST /api/refund` | Javobga `print: { ok, error? } \| null` qo'shildi (null — avtomatik chop etish o'chiq) |
