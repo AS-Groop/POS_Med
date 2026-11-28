@@ -41,3 +41,49 @@
 .center-screen .card { width: 100%; max-width: 420px; padding: 24px; }
 .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pay-methods .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+/* Yuqori menyular (Cheklar, Kassa, Smena) */
+.topbar .place { opacity: 0.8; }
+.menus { display: flex; gap: 2px; }
+.menu { position: relative; }
+.menu-btn { background: transparent; color: inherit; border: 0; border-radius: 6px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.menu-btn:hover, .menu-btn.open { background: rgba(255, 255, 255, 0.14); }
+.menu-btn .caret { font-size: 11px; opacity: 0.7; }
+.menu-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; min-width: 290px; padding: 6px; background: #fff; color: var(--text, #1b2a2f); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); }
+.menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu-item:hover:not(:disabled) { background: var(--accent-soft); }
+.menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.menu-item.danger { color: var(--danger); }
+.menu-item .kbd { margin-left: auto; }
+.menu-hint { display: block; font-size: 12px; opacity: 0.7; }
+.menu-sep { height: 1px; margin: 5px 6px; background: var(--border); }
+
+/* Savat (tepada) va dorilar ro'yxati (pastda) */
+.cart { flex: 0 1 auto; max-height: 52%; }
+.catalog { flex: 1 1 0; min-height: 140px; overflow-y: auto; }
+.list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px; background: #f3f7f8; border-bottom: 1px solid var(--border); }
+.cart .list-head { position: static; }
+.result.head { position: sticky; top: 38px; z-index: 1; padding: 6px 14px; background: #fff; cursor: default; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted, #6b7c82); }
+.result.head:hover { background: #fff; }
+.col-exp { width: 96px; text-align: right; }
+.col-qty { width: 150px; text-align: right; }
+.col-price { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Jurnal, kassa amallari, hisobotlar */
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--border-strong); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.journal-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 8px 12px; background: #f3f7f8; border-radius: 8px; }
+.table-scroll { max-height: 52vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
+.table-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.journal-detail { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 18px; align-items: start; }
+.journal-detail .receipt { margin: 0; max-height: 60vh; overflow: auto; white-space: pre; }
+.table.report td { padding-top: 6px; padding-bottom: 6px; }
+.table.report tr.section td { padding-top: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted, #6b7c82); border-bottom: 1px solid var(--border-strong); }
+.chip { border: 1px solid var(--border-strong); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip:hover, .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.cash-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.cash-cards > div { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-variant-numeric: tabular-nums; }
+.cash-cards > div.accent { background: var(--accent-soft); border-color: var(--accent); }

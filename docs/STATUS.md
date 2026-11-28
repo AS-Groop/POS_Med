@@ -86,9 +86,12 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Chek: fiskal modul orqali ikki bosqichli yakunlash, uzilishdan keyin tiklash | Tayyor (sinov moduli bilan) |
 | Qaytarish (shu kassa cheki bo'yicha, qisman, karantinga) | Tayyor. Boshqa kassa cheki bo'yicha qaytarish yo'q |
 | Kechiktirilgan chek, smena, X-hisobot, naqd pul kiritish/chiqarish | Tayyor |
+| Cheklar jurnali (smena / hammasi, tur va raqam bo'yicha, chek tafsiloti, nusxa chop etish, jurnaldan qaytarish) | Tayyor (`engine.listSales`, `saleDetails`) |
+| Kassa amallari tarixi, smenalar tarixi, smena hisobotini chek printerida chop etish (yopilganda avtomatik) | Tayyor. Hisobot — ichki hujjat, "FISKAL HUJJAT EMAS" deb belgilanadi; fiskal Z-hisobot yo'q (fiskal modul yo'q) |
+| Dorilar ro'yxati kassir ekranida (bo'sh savat o'rnida, sahifalab) | Tayyor (`engine.catalog`, `/api/catalog`) |
 | Navbat, takroriy yuborish, 24 soat bloklash, soat orqaga surilishi | Tayyor |
 | Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor, lekin **qisman himoya**: baza shifrlanmagan, qurilma kaliti oddiy faylda |
-| Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek |
+| Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek. 2026-11-28: yuqori menyular (Cheklar / Kassa / Smena), dorilar ro'yxati, jurnal, naqd pul chiqarish, X-hisobot, smenani yopish, smenalar tarixi ajratilgan sinov muhitida (`scripts/sandbox.mts`) brauzerda ochib ko'rilgan. **Kassa qo'llanmasi suratlari eski** — qayta olish kerak (`scripts/screenshots.mjs` yangi oqimga moslangan, lekin hali ishga tushirilmagan) |
 | Chek matni (rekvizitlar, sinov belgisi) | Tayyor |
 | Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). Haqiqiy POS58 (58 mm) printerda sinalgan: chek chiqadi, 42 belgili qator bitta qatorga sig'adi (2026-11-28, Aziz tasdiqlagan). Kirill harfli chek rasm qilib chop etiladi (rasm 24 qatorli bo'laklarda tanaffus bilan yuboriladi; POS58 da `GS v 0` va `ESC * 33` usullari sinalgan, 2026-11-28 Aziz tasdiqlagan; to'liq sotuv cheki bilan tasdiq kutilmoqda). Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
 | Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |

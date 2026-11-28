@@ -73,7 +73,7 @@ Masalan, PowerShellda: `$env:POS_PRINTER='queue:POS-80'; pnpm demo:pos`.
 | Yo'l | Vazifasi |
 |---|---|
 | `GET /api/printer` | Holat: `{ configured, autoPrint, description, lastError }` |
-| `POST /api/printer/test` | Sinov cheki ("PRINTER SINOV CHEKI / FISKAL CHEK EMAS"). Kassir ekranida "Printer sinovi" tugmasi |
+| `POST /api/printer/test` | Sinov cheki ("PRINTER SINOV CHEKI / FISKAL CHEK EMAS"). Kassir ekranida **Kassa → Printer sinovi** |
 | `POST /api/print` `{ saleId }` | Chekni qayta chop etish (chek oynasidagi "Chop etish") |
 | `POST /api/checkout`, `/api/refund` | Javobda `print: { ok, error? } \| null` (`null` — avtomatik chop etish o'chiq) |
 

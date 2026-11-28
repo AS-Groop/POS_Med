@@ -9,7 +9,7 @@ import { buildApp } from '../../server/src/app.ts';
 import { type Db, createPgliteDb, migrate } from '../../server/src/db.ts';
 import type { App } from '../../server/src/http.ts';
 import { PosEngine, normalizeSearch } from '../src/core/engine.ts';
-import { renderReceipt } from '../src/core/receipt.ts';
+import { renderReceipt, renderShiftReport } from '../src/core/receipt.ts';
 import { Store } from '../src/core/store.ts';
 
 const GS = '\u001d';
@@ -229,8 +229,45 @@ describe('kassa yadrosi', () => {
     expect(report.cash).toBe(firstTotal - 50_000_00 + 13_500_00 - 53_000_00);
     expect(report.expectedCash).toBe(200_000_00 + report.cash - 100_000_00);
 
+    // Kassa amallari tarixi va joriy smena hisobotining chop etiladigan ko'rinishi.
+    expect(engine.cashOps()).toMatchObject([{ direction: 'out', amount: 100_000_00, reason: 'Inkassatsiya', cashierName: 'Toshmatova Dilnoza' }]);
+    expect(report).toMatchObject({ closedAt: null, countedCash: null, difference: null });
+    const xText = renderShiftReport(report, engine.config!);
+    expect(xText).toContain('SMENA ORALIQ HISOBOTI (X)');
+    expect(xText).toContain('ICHKI HISOBOT - FISKAL HUJJAT EMAS');
+    expect(xText.split('\n').every((l) => l.length <= 42)).toBe(true);
+
+    // Cheklar jurnali: joriy smena, tur bo'yicha, raqam bo'yicha; qaytarilgan summa asl chekda ko'rinadi.
+    const journal = engine.listSales({ scope: 'shift' });
+    expect(journal).toMatchObject({ total: 4, saleTotal: report.saleTotal, refundTotal: report.refundTotal });
+    expect(journal.items.map((x) => x.number)).toEqual([...journal.items.map((x) => x.number)].sort((a, b) => b - a));
+    const refundRow = engine.listSales({ type: 'refund' }).items[0]!;
+    expect(refundRow).toMatchObject({ type: 'refund', total: 53_000_00, methods: ['cash'] });
+    const original = engine.listSales({ number: refundRow.originalNumber! }).items[0]!;
+    expect(original).toMatchObject({ type: 'sale', refundedTotal: 53_000_00 });
+    const details = engine.saleDetails(original.id);
+    expect(details.refunds).toMatchObject([{ number: refundRow.number, total: 53_000_00 }]);
+    expect(details.canRefund).toBe(true);
+    expect(engine.saleDetails(refundRow.id)).toMatchObject({ originalNumber: original.number, refundable: [], canRefund: false });
+
+    // Dorilar ro'yxati: sotuvga yaroqli qoldig'i borlar birinchi, sahifalab.
+    const catalog = engine.catalog(0, 2);
+    expect(catalog.total).toBe(3);
+    expect(catalog.items).toHaveLength(2);
+    const all = engine.catalog(0, 60).items;
+    expect(all.map((x) => x.available > 0)).toEqual([...all.map((x) => x.available > 0)].sort((a, b) => Number(b) - Number(a)));
+    expect(engine.catalog(2, 2).items).toHaveLength(1);
+
     const closed = engine.closeShift(report.expectedCash - 1_000_00);
     expect(closed.difference).toBe(-1_000_00);
+    expect(closed.closedAt).not.toBeNull();
+    const zText = renderShiftReport(closed, engine.config!);
+    expect(zText).toContain('SMENA YAKUNI HISOBOTI');
+    expect(zText).toContain('Kamomad:');
+    expect(zText).toContain('FISKAL HUJJAT EMAS');
+    expect(engine.listShifts()[0]).toMatchObject({ shiftId: closed.shiftId, countedCash: report.expectedCash - 1_000_00, difference: -1_000_00 });
+    expect(() => engine.listSales({ scope: 'shift' })).toThrow(/Smena ochilmagan/);
+    expect(engine.listSales({ scope: 'all' }).total).toBe(4);
     await engine.sync();
     expect((await admin('GET', '/alerts')).items.some((a: any) => a.kind === 'CASH_DISCREPANCY')).toBe(true);
     await expect(engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'cash', amount: 4_500_00 }])).rejects.toMatchObject({ code: 'NO_SHIFT' });

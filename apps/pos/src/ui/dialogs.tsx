@@ -1,7 +1,7 @@
 import { type CardType, type PaymentMethod, formatUnits } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
 import { useEffect, useState } from 'react';
-import { type CartLine, type Payment, type PosSale, type Prescription, type RefundableLine, type ShiftReport, api } from './api.ts';
+import { type CartLine, type Payment, type PosSale, type Prescription, type RefundableLine, api } from './api.ts';
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: 'Naqd', card: 'Karta', qr: 'QR-to\'lov' };
 const CARD_LABEL: Record<CardType, string> = { personal: 'Shaxsiy', corporate: 'Korporativ', social: 'Ijtimoiy' };
@@ -149,8 +149,8 @@ export function HeldDialog(props: { onClose: () => void; onResume: (lines: CartL
 }
 
 /** Qaytarish: shu kassada urilgan chek raqami bo'yicha. Qaytgan dori karantinga tushadi. */
-export function RefundDialog(props: { onClose: () => void; onDone: (receipt: ReceiptView) => void }) {
-  const [number, setNumber] = useState('');
+export function RefundDialog(props: { initialNumber?: number; onClose: () => void; onDone: (receipt: ReceiptView) => void }) {
+  const [number, setNumber] = useState(props.initialNumber ? String(props.initialNumber) : '');
   const [found, setFound] = useState<{ sale: PosSale; refundable: RefundableLine[] } | null>(null);
   const [units, setUnits] = useState<Record<string, number>>({});
   const [method, setMethod] = useState<PaymentMethod>('cash');
@@ -163,6 +163,8 @@ export function RefundDialog(props: { onClose: () => void; onDone: (receipt: Rec
     setFound(result);
     setUnits({});
   });
+  // Cheklar jurnalidan ochilganda chek darhol topiladi.
+  useEffect(() => void (props.initialNumber && search()), []);
   const items = Object.entries(units).filter(([, u]) => u > 0).map(([lineId, u]) => ({ lineId, units: u }));
   const submit = () => run(async () => {
     const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, ...(method === 'card' ? { cardType } : {}) });
@@ -210,72 +212,6 @@ export function RefundDialog(props: { onClose: () => void; onDone: (receipt: Rec
           </>
         )}
       </div>
-    </Modal>
-  );
-}
-
-export function ShiftDialog(props: { onClose: () => void; onChanged: () => Promise<void> }) {
-  const [report, setReport] = useState<ShiftReport | null>(null);
-  const [mode, setMode] = useState<'report' | 'cash' | 'close'>('report');
-  const [amount, setAmount] = useState<number | null>(null);
-  const [direction, setDirection] = useState<'in' | 'out'>('out');
-  const [reason, setReason] = useState('');
-  const [closed, setClosed] = useState<(ShiftReport & { countedCash: number; difference: number }) | null>(null);
-  const [busy, run] = useAction();
-  const load = () => run(async () => setReport(await api<ShiftReport>('GET', '/shift/report')));
-  useEffect(() => void load(), []);
-
-  const rows: [string, string][] = report
-    ? [
-        ['Smena ochilgan', dateTimeUz(report.openedAt)],
-        ['Boshlang\'ich naqd pul', money(report.openingCash)],
-        ['Sotuv cheklari', `${report.saleCount} ta · ${money(report.saleTotal)}`],
-        ['Qaytarish cheklari', `${report.refundCount} ta · ${money(report.refundTotal)}`],
-        ['Naqd tushum', money(report.cash)],
-        ['Karta orqali', money(report.card)],
-        ['QR-to\'lov orqali', money(report.qr)],
-        ['QQS', money(report.vat)],
-        ['Kassaga kiritilgan', money(report.cashIn)],
-        ['Kassadan chiqarilgan', money(report.cashOut)],
-        ['Kassada bo\'lishi kerak', money(report.expectedCash)],
-      ]
-    : [];
-
-  if (closed) {
-    return (
-      <Modal title="Smena yopildi" onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}>Yopish</button>}>
-        <div className="stack">
-          <div className="totals-row"><span>Hisob bo'yicha</span><b>{money(closed.expectedCash)}</b></div>
-          <div className="totals-row"><span>Sanalgan</span><b>{money(closed.countedCash)}</b></div>
-          <div className={`alert ${closed.difference === 0 ? 'ok' : 'warn'}`}>{closed.difference === 0 ? 'Farq yo\'q.' : `Farq: ${money(closed.difference)} so'm`}</div>
-        </div>
-      </Modal>
-    );
-  }
-
-  return (
-    <Modal title="Smena (X-hisobot)" onClose={props.onClose} footer={
-      mode === 'report' ? <><button className="btn" onClick={() => { setMode('cash'); setAmount(null); }}>Naqd pul kiritish / chiqarish</button><button className="btn danger" onClick={() => { setMode('close'); setAmount(report?.expectedCash ?? 0); }}>Smenani yopish</button></>
-      : mode === 'cash' ? <><button className="btn" onClick={() => setMode('report')}>Orqaga</button><button className="btn primary" disabled={busy || !amount || !reason.trim()} onClick={() => run(async () => { await api('POST', '/cash', { direction, amount, reason }); setMode('report'); setReason(''); await load(); await props.onChanged(); }, 'Qayd qilindi')}>Saqlash</button></>
-      : <><button className="btn" onClick={() => setMode('report')}>Orqaga</button><button className="btn danger" disabled={busy || amount === null} onClick={() => run(async () => { setClosed(await api('POST', '/shift/close', { countedCash: amount })); await props.onChanged(); })}>Smenani yopish</button></>
-    }>
-      {!report ? <div className="empty">Yuklanmoqda…</div> : mode === 'report' ? (
-        <div className="stack">
-          {report.nonFiscalCount > 0 && <div className="alert warn small">Shu smenadagi {report.nonFiscalCount} ta chek sinov rejimida urilgan (fiskal emas).</div>}
-          <table className="table"><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num"><b>{v}</b></td></tr>)}</tbody></table>
-        </div>
-      ) : mode === 'cash' ? (
-        <div className="stack">
-          <Field label="Amal"><select className="input" value={direction} onChange={(e) => setDirection(e.target.value as 'in' | 'out')}><option value="out">Kassadan chiqarish (inkassatsiya)</option><option value="in">Kassaga kiritish</option></select></Field>
-          <Field label="Summa (so'm)"><MoneyInput value={amount} onChange={setAmount} autoFocus /></Field>
-          <Field label="Sabab"><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
-        </div>
-      ) : (
-        <div className="stack">
-          <div className="alert info small">Kassadagi naqd pulni sanang va kiriting. Hisob bo'yicha: <b>{money(report.expectedCash)} so'm</b>.</div>
-          <Field label="Sanalgan naqd pul (so'm)"><MoneyInput value={amount} onChange={setAmount} autoFocus /></Field>
-        </div>
-      )}
     </Modal>
   );
 }

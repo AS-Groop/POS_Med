@@ -11,6 +11,10 @@ retsept, narx chegarasi), to'lovni qabul qiladi va chek uradi. Dorixona serveri 
 
 Suratlar namoyish ma'lumotlarida olingan; tovar nomlari, narxlar va kodlar o'ylab topilgan.
 
+> **Suratlar haqida (2026-11-28).** Ish joyi yangilandi: bo'sh savat o'rnida dorilar ro'yxati, yuqorida «Cheklar», «Kassa», «Smena»
+> menyulari paydo bo'ldi. Matn yangi holatga mos; 4, 5, 12-bo'limlardagi suratlar esa hali eski ko'rinishda va yangi oynalar
+> (cheklar jurnali, kassa amallari, smenalar tarixi) surati yo'q. Suratlar `node scripts/screenshots.mjs` bilan qayta olinadi.
+
 ## Mundarija
 
 1. [Birinchi marta ishga tushirish: kassani faollashtirish](#1-kassani-faollashtirish)
@@ -24,7 +28,7 @@ Suratlar namoyish ma'lumotlarida olingan; tovar nomlari, narxlar va kodlar o'yla
 9. [To'lov va chek](#9-tolov-va-chek)
 10. [Chekni kechiktirish](#10-chekni-kechiktirish)
 11. [Xaridordan qaytarish](#11-xaridordan-qaytarish)
-12. [Smena: hisobot, naqd pul, yopish](#12-smena)
+12. [Cheklar jurnali, kassa va smena](#12-cheklar-jurnali-kassa-va-smena)
 13. [Internet yoki server uzilganda](#13-oflayn-rejim)
 14. [Kassa sotmay qo'ysa: bloklar](#14-bloklar)
 15. [Tezkor tugmalar](#15-tezkor-tugmalar)
@@ -75,16 +79,27 @@ smenani yopishni unutmang (12-bo'lim).
 
 | Qism | Vazifasi |
 |---|---|
-| Yuqori yo'lak (chapda) | Filial va kassa nomi |
-| Yuqori yo'lak (o'ngda) | Aloqa holati (**Onlayn** yoki **Oflayn** va bloklashgacha qolgan vaqt), **«Navbatda: N»** — serverga hali yuborilmagan cheklar soni, **«Sinxronlash»** tugmasi, kassir ismi, **«Chiqish»** |
+| Yuqori yo'lak (chapda) | Menyular: **«Cheklar»**, **«Kassa»**, **«Smena»** (pastdagi jadvalga qarang) |
+| Yuqori yo'lak (o'ngda) | Filial va kassa nomi, aloqa holati (**Onlayn** yoki **Oflayn** va bloklashgacha qolgan vaqt), **«Navbatda: N»** — serverga hali yuborilmagan cheklar soni, kassir ismi, **«Chiqish»** |
 | Sariq yo'lak | Sinov rejimi haqida ogohlantirish (fiskal modul ulanmagan) |
 | Qidiruv maydoni | Skaner shu yerga yozadi; nom bo'yicha qidiruv ham shu yerda |
-| Savat | Qo'shilgan tovarlar, har birining seriyasi, muddati, miqdori, narxi va ogohlantirishlari |
-| O'ng tomon | To'lanadigan summa, chegirma, QQS, **«To'lov»** tugmasi va amallar: Kechiktirish, Kechiktirilganlar, Qaytarish, Smena, Savatni tozalash |
+| Savat | Tovar qo'shilganda qidiruv maydoni ostida paydo bo'ladi: qo'shilgan tovarlar, har birining seriyasi, muddati, miqdori, narxi va ogohlantirishlari. Savat bo'sh bo'lsa ko'rinmaydi |
+| Dorilar ro'yxati | Savat ostida (savat bo'sh bo'lsa — uning o'rnida). Dorixonadagi barcha tovarlar: nomi, eng yaqin yaroqlilik muddati, qoldig'i va narxi. Sotuvga yaroqli qoldig'i borlar tepada, qoldig'i yo'qlar xira ko'rinadi. Qatorni bosish tovarni savatga qo'shadi. Ro'yxat pastga surilganda davomi yuklanadi; har bir chekdan va sinxrondan keyin qoldiqlar yangilanadi |
+| O'ng tomon | To'lanadigan summa, chegirma, QQS, **«To'lov»** tugmasi va tezkor amallar: Kechiktirish, Kechiktirilganlar, Qaytarish, Cheklar, Savatni tozalash |
+
+**Yuqori menyular**
+
+| Menyu | Bandlar |
+|---|---|
+| **Cheklar** | Cheklar jurnali (F6) · Chek raqami bo'yicha qaytarish · Joriy chekni kechiktirish · Kechiktirilgan cheklar |
+| **Kassa** | Naqd pul kiritish · Naqd pul chiqarish (inkassatsiya) · Kassa amallari tarixi · Server bilan sinxronlash · Printer sinovi |
+| **Smena** | Smena hisoboti, X-hisobot (F8) · Smenalar tarixi · Smenani yopish |
+
+Smena ochilmagan paytda smenaga bog'liq bandlar xira turadi; «Cheklar jurnali» va «Smenalar tarixi» ni smenasiz ham ko'rish mumkin.
 
 ## 5. Tovarni savatga qo'shish
 
-Uch usul bor. Kursor har doim qidiruv maydonida turadi; boshqa joyga bosgan bo'lsangiz **F2** uni qaytaradi.
+To'rt usul bor. Kursor har doim qidiruv maydonida turadi; boshqa joyga bosgan bo'lsangiz **F2** uni qaytaradi.
 
 **a) DataMatrix (markirovka) kodini skanerlash.** Asosiy usul. Kassa koddan tovarni va aynan shu qadoqning partiyasini aniqlaydi.
 Har bir skanerlangan kod bitta qadoqni qo'shadi.
@@ -92,8 +107,11 @@ Har bir skanerlangan kod bitta qadoqni qo'shadi.
 **b) Oddiy shtrix-kodni skanerlash.** Tovar topiladi, partiya esa muddati eng yaqinidan (FEFO) tanlanadi. Markirovkalangan tovar bo'lsa,
 kassa baribir DataMatrix kodini so'raydi.
 
-**c) Nom bo'yicha qidirish.** Savdo nomi yoki xalqaro nomning (MNN) bir qismini yozing. Natijalarda qoldiq va narx ko'rinadi.
-**↑ ↓** bilan tanlang, **Enter** bilan qo'shing yoki sichqoncha bilan bosing.
+**c) Nom bo'yicha qidirish.** Savdo nomi yoki xalqaro nomning (MNN) bir qismini yozing. Dorilar ro'yxati o'rnida qidiruv natijalari
+ko'rinadi: yaroqlilik muddati, qoldiq va narx bilan. **↑ ↓** bilan tanlang, **Enter** bilan qo'shing yoki sichqoncha bilan bosing.
+**Esc** qidiruvni tozalaydi va to'liq ro'yxat qaytadi.
+
+**d) Ro'yxatdan tanlash.** Qidiruv bo'sh paytda ekranda dorilar ro'yxati turadi: kerakli qatorni bosing. Har bir bosish bitta qadoq qo'shadi.
 
 ![Qidiruv](img/kassa/05-qidiruv.jpg)
 
@@ -208,8 +226,8 @@ Qoidalar:
 **Chek.** Chek printeri ulangan bo'lsa, chek to'lovdan keyin **o'zi chiqadi** va ekranda «Chek printerdan chiqdi.» yozuvi bilan
 ko'rsatiladi. **«Chop etish»** chekni printerga yana bir marta yuboradi, **Esc** yopadi. Printer chop eta olmasa (qog'oz tugagan,
 kabel uzilgan), qizil ogohlantirish chiqadi: sotuv baribir saqlangan, printerni tuzatib «Chop etish» ni bosing.
-Printer umuman sozlanmagan bo'lsa, **«Brauzer orqali»** tugmasi chiqadi. Printerni tekshirish uchun yuqori qatordagi
-**«Printer sinovi»** tugmasi sinov chekini chiqaradi. Tovar nomi kirill harflarida yozilgan bo'lsa, chekda ham kirillda chiqadi. Printerni ulash tartibi: `docs/QURILMALAR.md`.
+Printer umuman sozlanmagan bo'lsa, **«Brauzer orqali»** tugmasi chiqadi. Printerni tekshirish uchun **Kassa → Printer sinovi**
+sinov chekini chiqaradi. Tovar nomi kirill harflarida yozilgan bo'lsa, chekda ham kirillda chiqadi. Printerni ulash tartibi: `docs/QURILMALAR.md`.
 
 ![Oddiy chek](img/kassa/12-chek-oddiy.jpg)
 
@@ -239,7 +257,8 @@ Kechiktirilgan chekda qoldiq band qilinmaydi; davom ettirilganda hamma tekshiruv
 
 ## 11. Xaridordan qaytarish
 
-**«Qaytarish»** tugmasini bosing.
+**«Qaytarish»** tugmasini bosing (yoki **Cheklar → Chek raqami bo'yicha qaytarish**). Chek raqamini bilmasangiz, **Cheklar jurnali**dan
+chekni topib, uning ichidagi **«Qaytarish»** ni bosing — raqam o'zi qo'yiladi (12-bo'lim).
 
 1. **Sotuv cheki raqami**ni kiriting (chekning tepasidagi «№») va **«Topish»**.
 2. Har bir qatorda qaytariladigan miqdorni **birlikda** kiriting yoki **«Hammasi»** ni bosing. Qisman qaytarish mumkin.
@@ -259,37 +278,92 @@ Bilish kerak:
 - **Qaytgan dori qayta sotuvga chiqmaydi.** U «Karantin» joyiga tushadi, markirovka kodi «qaytarilgan» bo'ladi. Uni omborchi ko'rib
   chiqadi va hisobdan chiqaradi yoki yetkazib beruvchiga qaytaradi (2-qo'llanma, 7-bo'lim).
 
-## 12. Smena
+## 12. Cheklar jurnali, kassa va smena
 
-**«Smena»** tugmasi smena hisobotini (X-hisobot) ochadi. Uni kun davomida istalgan payt ko'rish mumkin, smena yopilmaydi.
+Bu amallar yuqori yo'lakdagi uchta menyuda.
+
+### Cheklar jurnali
+
+**Cheklar → Cheklar jurnali** (yoki **F6**). Shu kassada urilgan cheklar ro'yxati, eng yangisi tepada.
+
+- **«Joriy smena» / «Barcha cheklar»** — qaysi cheklar ko'rsatilishi.
+- **«Hammasi» / «Sotuv» / «Qaytarish»** — chek turi bo'yicha.
+- **Chek raqami** maydoni — aniq bitta chekni topish (raqamni yozib **Enter**).
+- Ro'yxat ustida yig'ma: cheklar soni, sotuv, qaytarish va sof summa.
+- «Holati» ustuni: **«Serverda»** — chek dorixona serveriga yetib borgan, **«Navbatda»** — hali yuborilmagan (oflayn).
+- Sotuv chekining bir qismi yoki hammasi qaytarilgan bo'lsa, summa ostida «qaytarilgan …» yozuvi turadi.
+
+Qatorni bossangiz chek ochiladi: sana, kassir, to'lov turi, tovarlar, shu chek bo'yicha qilingan qaytarishlar va chekning o'zi.
+
+| Tugma | Amal |
+|---|---|
+| **Nusxasini chop etish** | Chek printerdan qayta chiqadi (xaridor chekni yo'qotgan bo'lsa) |
+| **Qaytarish** | Shu chek bo'yicha qaytarish oynasi ochiladi (11-bo'lim). To'liq qaytarilgan chekda va smena yopiq paytda ishlamaydi |
+| **← Jurnalga qaytish** | Ro'yxatga qaytadi |
+
+### Kassa: naqd pul kiritish va chiqarish
+
+**Kassa → Naqd pul kiritish** yoki **Naqd pul chiqarish (inkassatsiya)**.
+
+1. Oyna tepasida hozir kassada bo'lishi kerak bo'lgan summa ko'rinadi.
+2. **Summa**ni kiriting.
+3. **Sabab**ni yozing yoki tayyor variantni bosing («Inkassatsiya», «Xo'jalik xarajati», «Mayda pul (qaytim uchun)»…). Sabab majburiy.
+4. Pastda «Amaldan keyin kassada» summasi ko'rinadi. **«Saqlash»**.
+
+![Naqd pul chiqarish](img/kassa/21-naqd-pul-chiqarish.jpg)
+
+Kassada bor puldan ko'p chiqarib bo'lmaydi. Har bir amal serverga yuboriladi va mudirga ko'rinadi.
+
+**Kassa → Kassa amallari tarixi** — joriy smenadagi barcha kiritish va chiqarishlar (vaqti, sababi, kim qilgani, summasi) va kassa
+holati: boshlang'ich pul, naqd tushum, kiritilgan, chiqarilgan, kassada bo'lishi kerak. Shu oynadan yangi amal ham boshlash mumkin.
+
+Shu menyuda yana ikki xizmat bandi bor: **«Server bilan sinxronlash»** (navbatdagi cheklarni kutmasdan yuborish va yangi
+qoldiqlarni olish) va **«Printer sinovi»** (sinov chekini chiqarish).
+
+### Smena hisoboti (X-hisobot)
+
+**Smena → Smena hisoboti** (yoki **F8**). Kun davomida istalgan payt ko'rish mumkin, smena yopilmaydi.
 
 ![Smena hisoboti](img/kassa/20-smena-hisoboti.jpg)
 
 | Qator | Ma'nosi |
 |---|---|
 | Sotuv / qaytarish cheklari | Soni va summasi |
-| Naqd tushum | Naqd sotuvlar minus naqd qaytarishlar (qaytimlar ayirilgan) |
-| Karta orqali, QR-to'lov orqali | Naqd bo'lmagan tushum |
+| Sof savdo | Sotuv minus qaytarish |
+| Chegirmalar, QQS | Smena bo'yicha jami |
+| Naqd | Naqd sotuvlar minus naqd qaytarishlar (qaytimlar ayirilgan) |
+| Bank kartasi, QR-to'lov | Naqd bo'lmagan tushum |
 | Kassaga kiritilgan / chiqarilgan | Naqd pul amallari |
 | **Kassada bo'lishi kerak** | Boshlang'ich pul + naqd tushum + kiritilgan − chiqarilgan |
 
-Smenada sinov rejimida urilgan cheklar bo'lsa, tepada sariq ogohlantirish chiqadi.
+Smenada sinov rejimida urilgan cheklar bo'lsa, tepada sariq ogohlantirish chiqadi. **«Chop etish»** hisobotni chek printeridan
+chiqaradi. Bu kassaning ichki hisoboti: qog'ozda ham «ICHKI HISOBOT - FISKAL HUJJAT EMAS» deb yozilgan, u fiskal Z-hisobot o'rnini bosmaydi.
 
-**Naqd pul kiritish yoki chiqarish.** **«Naqd pul kiritish / chiqarish»** → amal turi, summa va sabab (masalan «Inkassatsiya»,
-«Mayda pul uchun»). Sabab majburiy. Kassada bor puldan ko'p chiqarib bo'lmaydi.
+### Smenani yopish
 
-![Naqd pul chiqarish](img/kassa/21-naqd-pul-chiqarish.jpg)
+**Smena → Smenani yopish** (yoki hisobot oynasidagi **«Smenani yopish…»**).
 
-**Smenani yopish.** **«Smenani yopish»** → kassadagi naqd pulni sanang va kiriting → **«Smenani yopish»**.
+1. Oynada smena yig'masi va **kassada bo'lishi kerak** bo'lgan summa ko'rinadi.
+2. Kassadagi naqd pulni sanang va kiriting. Summa hisob bilan bir xil bo'lsa, **«Hisob bilan bir xil»** tugmasini bosish kifoya.
+3. Kassa farqni darhol ko'rsatadi: «Farq yo'q», «Ortiqcha» yoki «Kamomad». Farq bo'lsa qayta sanab ko'ring.
+4. **«Smenani yopish»**.
 
 ![Smenani yopish](img/kassa/22-smenani-yopish.jpg)
 
-Kassa sanalgan summani hisobdagi bilan solishtiradi va farqni ko'rsatadi:
+Kechiktirilgan cheklar bo'lsa, oyna ogohlantiradi (ular saqlanib qoladi, lekin smenadan oldin yakunlash yaxshiroq).
+Smena yopilgach yakuniy hisobot ko'rsatiladi va chek printeridan **avtomatik chiqadi** (kassir va mudir imzosi uchun joy bilan);
+**«Hisobotni chop etish»** uni qayta chiqaradi.
 
 ![Smena yopildi](img/kassa/25-smena-yopildi.jpg)
 
 Farq bo'lsa, u serverga yuboriladi va mudirga boshqaruv panelida ogohlantirish bo'lib ko'rinadi. Yopilgan smenani qayta ochib
 bo'lmaydi; keyingi sotuv uchun yangi smena ochiladi.
+
+### Smenalar tarixi
+
+**Smena → Smenalar tarixi** — shu kassadagi oxirgi 30 ta smena: ochilgan va yopilgan vaqti, kassir, cheklar soni, sof savdo, kassada
+bo'lishi kerak bo'lgan va sanalgan summa, farq (nol bo'lsa yashil, bo'lmasa qizil). Qatorni bossangiz o'sha smenaning to'liq hisoboti
+ochiladi; uni **«Chop etish»** bilan qayta chiqarish mumkin.
 
 ## 13. Oflayn rejim
 
@@ -299,7 +373,7 @@ Dorixona serveri bilan aloqa uzilsa (tarmoq, server kompyuteri o'chgan), kassa *
 
 - Yuqorida **«Oflayn · bloklashgacha N soat M daqiqa»** ko'rinadi.
 - Cheklar kassaning o'zida saqlanadi. **«Navbatda: N»** — serverga hali yetib bormagan hodisalar (cheklar, smena amallari) soni.
-- Aloqa tiklangach navbat o'zi yuboriladi. Kutmasdan yuborish uchun **«Sinxronlash»** ni bosing.
+- Aloqa tiklangach navbat o'zi yuboriladi. Kutmasdan yuborish uchun **Kassa → Server bilan sinxronlash** ni bosing.
 - Oflayn paytda kassa qoldiqni o'zidagi nusxa bo'yicha yuritadi va o'zi sotgan kodlarni eslab qoladi. Boshqa kassa xuddi shu paytda
   sotgan narsani u ko'rmaydi. Shunday ziddiyat bo'lsa (masalan bir kod ikki kassada sotilgan), server aloqa tiklangach uni aniqlaydi
   va mudirga ogohlantirish beradi.
@@ -313,7 +387,7 @@ Kassa sotmay qo'ysa, sabab ekran tepasidagi **qizil yo'lak**da yoziladi.
 
 | Xabar | Sabab | Yechim |
 |---|---|---|
-| Kassa belgilangan muddatdan ortiq oflayn ishladi | 24 soat aloqa bo'lmagan | Tarmoqni tiklang, «Sinxronlash» ni bosing |
+| Kassa belgilangan muddatdan ortiq oflayn ishladi | 24 soat aloqa bo'lmagan | Tarmoqni tiklang, **Kassa → Server bilan sinxronlash** ni bosing |
 | Kompyuter vaqti orqaga surilgan | Kompyuter soati o'zgartirilgan | Vaqtni to'g'rilang va sinxronlang |
 | Obuna to'lanmagan / Obuna to'xtatilgan | Dastur uchun obuna muddati tugagan yoki xizmat ko'rsatuvchi uni to'xtatgan | Dorixona rahbariyatiga xabar bering |
 | Fiskal modul ulanmagan… | Kassa sinov rejimida emas va fiskal modul sozlanmagan | Chek urib bo'lmaydi. Xizmat ko'rsatuvchiga murojaat qiling |
@@ -337,6 +411,8 @@ Fiskal modul ulanmagan (ishchi rejim, sinov emas). Savat to'ldirilsa ham **«To'
 |---|---|
 | **F2** | Kursorni qidiruv maydoniga qaytarish |
 | **F9** | To'lov oynasini ochish |
+| **F6** | Cheklar jurnali |
+| **F8** | Smena hisoboti (X-hisobot) |
 | **Enter** | Qidiruvda: tanlangan tovarni qo'shish; skanerda: kodni qabul qilish; to'lov va oynalarda: tasdiqlash |
 | **↑ ↓** | Qidiruv natijalari bo'ylab yurish |
 | **Esc** | Oynani yopish, qidiruvni tozalash |
@@ -344,7 +420,7 @@ Fiskal modul ulanmagan (ishchi rejim, sinov emas). Savat to'ldirilsa ham **«To'
 ## 16. Savollar
 
 **Skanerlaganda «Shtrix-kod … bo'yicha tovar topilmadi» chiqdi.** Skaner ishlayapti, lekin bu shtrix-kod bazadagi hech bir tovarga
-biriktirilmagan. Mudir boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shadi, keyin kassada «Sinxronlash» ni bosing.
+biriktirilmagan. Mudir boshqaruv panelida tovar kartochkasiga shu shtrix-kodni qo'shadi, keyin kassada **Kassa → Server bilan sinxronlash** ni bosing.
 Skaner kursor qidiruv maydonida bo'lmasa ham va klaviatura rus tilida bo'lsa ham kodni to'g'ri qabul qiladi.
 
 **Skaner kodni o'qidi, lekin «Kod tanilmadi» chiqdi.** Kod shikastlangan yoki skaner DataMatrix (2D) kodlarni o'qimaydi. Qayta skanerlang; o'qilmasa
@@ -357,7 +433,7 @@ zaxira omborda turibdi. Omborchi uni savdo zaliga ko'chirishi kerak.
 
 **Xato urilgan chekni bekor qila olamanmi?** Chekni o'chirib bo'lmaydi. Qaytarish cheki uring (11-bo'lim).
 
-**«Navbatda» soni kamaymayapti.** Server bilan aloqa yo'q. «Sinxronlash» ni bosing; xato matni aloqa holati ustiga sichqoncha
+**«Navbatda» soni kamaymayapti.** Server bilan aloqa yo'q. **Kassa → Server bilan sinxronlash** ni bosing; xato matni aloqa holati ustiga sichqoncha
 olib borilganda ko'rinadi. **«Rad etilgan: N»** chiqsa, server bu hodisani qabul qilmagan va mudirga ogohlantirish yuborgan — unga xabar bering.
 
 **Dastur yopilib qoldi, chek urildimi?** Kassa har bir chekni to'lovdan oldin saqlaydi. Qayta ishga tushganda yakunlanmagan chekni

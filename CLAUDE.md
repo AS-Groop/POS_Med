@@ -45,13 +45,15 @@ packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamch
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
                   src/edo/* (Didox), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
-apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React)
+apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
+                  App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish, scanner.ts)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
-scripts/          screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
+scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
+                  screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
 
 DIQQAT: `apps/server` nomi tarixiy — bu markaziy server emas, dorixona tuguni. Markaziy server `apps/hub`.
@@ -83,6 +85,8 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 - SQL: ORM yo'q, parametrli so'rovlar. JSON parametr `json(x)` + `$n::jsonb` (ikki drayverda bir xil ishlashi uchun massiv parametr ishlatilmaydi).
 - Yangi sinxronlanadigan jadval: `updated_xid` ustuni + `touch_row` triggeri + `/pos/sync` ga qo'shish.
 - Kassa yadrosi: pul hodisasi (chek, smena, kassa amali) → `store.tx` ichida yozuv + `appendJournal` + `enqueue`, keyin `persistHead()`.
+- Kassa interfeysini sinash: Azizning ishlab turgan `pnpm demo:*` jarayonlarini to'xtatmang — `scripts/sandbox.mts` (tartibi fayl boshida) alohida portda toza muhit beradi.
+- Smena hisobotining bosma shakli (`renderShiftReport`) har doim "ICHKI HISOBOT - FISKAL HUJJAT EMAS" deb belgilanadi (2-qoida).
 - Har bir yangi qoida uchun test: domen qoidasi → `packages/domain/test`, server oqimi → `apps/server/test`, kassa → `apps/pos/test`.
 - Izohlar va foydalanuvchiga ko'rinadigan matnlar o'zbek tilida; identifikatorlar ingliz tilida.
 - Git: ish `feat/...` shoxida, `main` ga to'g'ridan-to'g'ri yozilmaydi. Commit xabarlari o'zbek tilida, qisqa.

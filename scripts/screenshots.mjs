@@ -71,6 +71,15 @@ const go = async (page, base, hash) => {
   await page.goto(`${base}/#/${hash}`);
   await sleep(700);
 };
+/** Kassaning yuqori menyusi (Cheklar / Kassa / Smena) dan band tanlaydi; `item` berilmasa menyu ochiq qoladi. */
+const menu = async (page, name, item) => {
+  await page.locator('.menu-btn', { hasText: name }).click();
+  await sleep(250);
+  if (item) {
+    await page.getByRole('menuitem', { name: item }).click();
+    await sleep(600);
+  }
+};
 const closeModal = async (page) => {
   await page.keyboard.press('Escape');
   await sleep(250);
@@ -598,18 +607,40 @@ async function posShots(panelPage) {
     await shot(page, A, '19-qaytarish-cheki');
     await closeModal(page);
   });
+  await step('k-journal', async () => {
+    await menu(page, 'Cheklar');
+    await shot(page, A, '28-menyu-cheklar');
+    await page.getByRole('menuitem', { name: 'Cheklar jurnali' }).click();
+    await sleep(700);
+    await shot(page, A, '29-cheklar-jurnali');
+    await page.locator('.modal table tbody tr.clickable').first().click();
+    await sleep(600);
+    await shot(page, A, '30-chek-tafsiloti');
+    await closeModal(page);
+  });
   await step('k-shift', async () => {
-    await btn(page, 'Smena').click();
+    await menu(page, 'Smena');
+    await shot(page, A, '31-menyu-smena');
+    await page.getByRole('menuitem', { name: 'Smena hisoboti (X-hisobot)' }).click();
     await sleep(600);
     await shot(page, A, '20-smena-hisoboti');
-    await btn(page, 'Naqd pul kiritish / chiqarish').click();
+    await closeModal(page);
+    await menu(page, 'Kassa');
+    await shot(page, A, '32-menyu-kassa');
+    await page.getByRole('menuitem', { name: 'Naqd pul chiqarish (inkassatsiya)' }).click();
+    await sleep(600);
     await page.locator('.modal input.num').fill('200000');
-    await field(page, 'Sabab').fill('Inkassatsiya');
+    await btn(page, 'Inkassatsiya').click();
     await shot(page, A, '21-naqd-pul-chiqarish');
     await btn(page, 'Saqlash').click();
     await sleep(800);
-    await btn(page, 'Smenani yopish').click();
-    await sleep(400);
+    await menu(page, 'Kassa', 'Kassa amallari tarixi');
+    await shot(page, A, '33-kassa-amallari');
+    await closeModal(page);
+    await menu(page, 'Smena', 'Smenalar tarixi');
+    await shot(page, A, '34-smenalar-tarixi');
+    await closeModal(page);
+    await menu(page, 'Smena', 'Smenani yopish…');
     await shot(page, A, '22-smenani-yopish');
     await closeModal(page);
   });
@@ -685,10 +716,7 @@ if (phase === 'main') {
     await posPage.reload();
     await posPage.waitForSelector('.topbar');
     await sleep(600);
-    await btn(posPage, 'Smena').click();
-    await sleep(500);
-    await btn(posPage, 'Smenani yopish').click();
-    await sleep(300);
+    await menu(posPage, 'Smena', 'Smenani yopish…');
     await posPage.locator('.modal input.num').fill('199000');
     await posPage.locator('.modal-foot').getByRole('button', { name: 'Smenani yopish' }).click();
     await sleep(900);

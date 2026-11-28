@@ -437,9 +437,8 @@ export class PosEngine {
 
   /** Smena bo'yicha yig'ma (X-hisobot): yopmasdan istalgan payt ko'riladi. */
   shiftReport(shiftId?: string) {
-    const shift = shiftId
-      ? this.store.get<{ id: string; opened_at: string; opening_cash: number; closed_at: string | null; counted_cash: number | null }>('select * from shifts where id = ?', shiftId)
-      : this.currentShift();
+    const id = shiftId ?? this.currentShift()?.id;
+    const shift = id ? this.store.get<{ id: string; cashier_id: string; opened_at: string; opening_cash: number; closed_at: string | null; counted_cash: number | null }>('select * from shifts where id = ?', id) : undefined;
     if (!shift) throw new PosError('NO_SHIFT', 'Smena topilmadi');
     const sales = this.store.all<{ type: string; payload: string }>("select type, payload from sales where shift_id = ? and state = 'done'", shift.id).map((r) => ({ type: r.type, sale: JSON.parse(r.payload) as PosSale }));
     const report = { saleCount: 0, saleTotal: 0, refundCount: 0, refundTotal: 0, cash: 0, card: 0, qr: 0, vat: 0, discount: 0, nonFiscalCount: 0 };
@@ -463,7 +462,31 @@ export class PosEngine {
     const ops = this.store.all<{ direction: string; amount: number }>('select direction, amount from cash_ops where shift_id = ?', shift.id);
     const cashIn = ops.filter((o) => o.direction === 'in').reduce((a, o) => a + o.amount, 0);
     const cashOut = ops.filter((o) => o.direction === 'out').reduce((a, o) => a + o.amount, 0);
-    return { shiftId: shift.id, openedAt: shift.opened_at, openingCash: shift.opening_cash, ...report, cashIn, cashOut, expectedCash: shift.opening_cash + report.cash + cashIn - cashOut };
+    const expectedCash = shift.opening_cash + report.cash + cashIn - cashOut;
+    return {
+      shiftId: shift.id, openedAt: shift.opened_at, openingCash: shift.opening_cash, ...report, cashIn, cashOut, expectedCash,
+      cashierName: this.cashierName(shift.cashier_id),
+      closedAt: shift.closed_at,
+      countedCash: shift.counted_cash,
+      difference: shift.counted_cash === null ? null : shift.counted_cash - expectedCash,
+    };
+  }
+
+  private cashierName(id: string): string {
+    return this.store.get<{ full_name: string }>('select full_name from cashiers where id = ?', id)?.full_name ?? '';
+  }
+
+  /** Smenalar tarixi (eng yangisi birinchi), har biri yig'ma hisobot bilan. */
+  listShifts(limit = 30) {
+    return this.store.all<{ id: string }>('select id from shifts order by opened_at desc limit ?', limit).map((s) => this.shiftReport(s.id));
+  }
+
+  /** Smenadagi naqd pul kiritish/chiqarish amallari (standart: joriy smena). */
+  cashOps(shiftId?: string) {
+    const id = shiftId ?? this.requireShift().id;
+    return this.store
+      .all<{ id: string; at: string; direction: 'in' | 'out'; amount: number; reason: string; cashier_id: string }>('select * from cash_ops where shift_id = ? order by at desc', id)
+      .map((o) => ({ id: o.id, at: o.at, direction: o.direction, amount: o.amount, reason: o.reason, cashierName: this.cashierName(o.cashier_id) }));
   }
 
   closeShift(countedCash: Tiyin) {
@@ -479,7 +502,7 @@ export class PosEngine {
       this.enqueue({ kind: 'shift_closed', id: randomUUID(), shiftId: shift.id, cashierId: cashier.id, at, countedCash, expectedCash: report.expectedCash });
     });
     this.store.persistHead();
-    return { ...report, countedCash, difference: countedCash - report.expectedCash, closedAt: at };
+    return this.shiftReport(shift.id);
   }
 
   cashOperation(direction: 'in' | 'out', amount: Tiyin, reason: string): void {
@@ -534,6 +557,21 @@ export class PosEngine {
     const where = words.map(() => 'search like ?').join(' and ');
     const rows = this.store.all<ProductRow>(`select * from products where active = 1 and ${where} order by trade_name limit ?`, ...words.map((w) => `%${w}%`), limit);
     return rows.map((p) => this.productView(p));
+  }
+
+  /**
+   * Kassir ekranidagi standart ro'yxat (qidiruv bo'sh paytda): sotuvga yaroqli qoldig'i bor tovarlar birinchi,
+   * keyin nom bo'yicha. Sahifalab beriladi — katta katalogda hammasi birdan yuklanmaydi.
+   */
+  catalog(offset = 0, limit = 60) {
+    const total = this.store.get<{ n: number }>('select count(*) as n from products where active = 1')!.n;
+    const rows = this.store.all<ProductRow>(
+      `select p.* from products p where p.active = 1
+       order by exists(select 1 from batches b where b.product_id = p.id and b.blocked = 0 and b.expiry_date >= ? and b.server_units > 0) desc, p.trade_name
+       limit ? offset ?`,
+      this.today(), limit, offset,
+    );
+    return { total, items: rows.map((p) => this.productView(p)) };
   }
 
   /** Bir xil MNN li boshqa savdo nomlari (analoglar), narxi va qoldig'i bilan. */
@@ -835,6 +873,59 @@ export class PosEngine {
     return this.store
       .all<{ payload: string; synced: number }>("select payload, synced from sales where state = 'done' order by number desc limit ?", limit)
       .map((r) => ({ ...(JSON.parse(r.payload) as PosSale), synced: Boolean(r.synced) }));
+  }
+
+  /**
+   * Cheklar jurnali: shu kassada urilgan cheklar (eng yangisi birinchi).
+   * `scope: 'shift'` — faqat joriy smena; `number` — aniq chek raqami.
+   */
+  listSales(filter: { scope?: 'shift' | 'all'; type?: 'sale' | 'refund'; number?: number; limit?: number; offset?: number } = {}) {
+    const where = ["state = 'done'"];
+    const params: (string | number)[] = [];
+    if (filter.scope === 'shift') {
+      where.push('shift_id = ?');
+      params.push(this.requireShift().id);
+    }
+    if (filter.type) {
+      where.push('type = ?');
+      params.push(filter.type);
+    }
+    if (filter.number !== undefined) {
+      where.push('number = ?');
+      params.push(filter.number);
+    }
+    const sql = where.join(' and ');
+    const summary = this.store.get<{ n: number; sales: number; refunds: number }>(
+      `select count(*) as n, coalesce(sum(case when type = 'sale' then total else 0 end), 0) as sales, coalesce(sum(case when type = 'refund' then total else 0 end), 0) as refunds from sales where ${sql}`,
+      ...params,
+    )!;
+    const rows = this.store.all<{ payload: string; synced: number }>(`select payload, synced from sales where ${sql} order by number desc limit ? offset ?`, ...params, filter.limit ?? 100, filter.offset ?? 0);
+    const items = rows.map((r) => {
+      const s = JSON.parse(r.payload) as PosSale;
+      const refunded = s.type === 'sale' ? this.store.get<{ total: number }>("select coalesce(sum(total), 0) as total from sales where original_sale_id = ? and state = 'done'", s.id)!.total : 0;
+      const originalNumber = s.originalSaleId ? (this.store.get<{ number: number }>('select number from sales where id = ?', s.originalSaleId)?.number ?? null) : null;
+      return {
+        id: s.id, number: s.number, type: s.type, createdAt: s.createdAt, total: s.total, lineCount: s.lines.length,
+        methods: [...new Set(s.payments.map((p) => p.method))], cashierName: this.cashierName(s.cashierId),
+        fiscalMode: s.fiscal.mode, synced: Boolean(r.synced), refundedTotal: refunded, originalNumber,
+      };
+    });
+    return { total: summary.n, saleTotal: summary.sales, refundTotal: summary.refunds, items };
+  }
+
+  /** Bitta chek: to'liq ma'lumot, shu chek bo'yicha qilingan qaytarishlar va qaytarish mumkin bo'lgan qoldiq. */
+  saleDetails(id: string) {
+    const sale = this.getSale(id);
+    const refunds = this.store
+      .all<{ id: string; number: number; created_at: string; total: number }>("select id, number, created_at, total from sales where original_sale_id = ? and state = 'done' order by number", id)
+      .map((r) => ({ id: r.id, number: r.number, createdAt: r.created_at, total: r.total }));
+    const refundable = sale.type === 'sale' ? this.refundable(id) : [];
+    const original = sale.originalSaleId ? this.store.get<{ number: number }>('select number from sales where id = ?', sale.originalSaleId) : undefined;
+    return {
+      sale, cashierName: this.cashierName(sale.cashierId), refunds, refundable,
+      canRefund: refundable.some((l) => l.refundedUnits < l.units),
+      originalNumber: original?.number ?? null,
+    };
   }
 
   /** Asl chek qatorlari bo'yicha hali qaytarilmagan miqdorlar. */

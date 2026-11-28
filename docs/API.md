@@ -109,6 +109,19 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
 | `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |
 
+## Kassa lokal API: jurnal, kassa, smena, ro'yxat
+
+| Yo'l | Vazifasi |
+|---|---|
+| `GET /api/catalog?offset=&limit=` | Dorilar ro'yxati: `{ total, items: ProductView[] }`; sotuvga yaroqli qoldig'i borlar birinchi, keyin nom bo'yicha |
+| `GET /api/sales?scope=shift\|all&type=sale\|refund&number=&offset=&limit=` | Cheklar jurnali: `{ total, saleTotal, refundTotal, items }` (har bir chekda kassir, to'lov turlari, `refundedTotal`, `originalNumber`, `synced`) |
+| `GET /api/sales/:id` | Chek tafsiloti: `{ sale, cashierName, refunds, refundable, canRefund, originalNumber, receiptText }` |
+| `GET /api/cash?shiftId=` | Smenadagi naqd pul amallari (standart: joriy smena) |
+| `GET /api/shifts` | Oxirgi 30 smena, har biri yig'ma hisobot bilan |
+| `GET /api/shift/report?shiftId=` | Smena hisoboti (standart: joriy). Javobda `cashierName`, `closedAt`, `countedCash`, `difference` ham bor |
+| `POST /api/shift/report/print` `{ shiftId? }` | Hisobotni chek printerida chop etish (ichki hisobot, fiskal emas) |
+| `POST /api/shift/close` | Javob — yopilgan smena hisoboti + `print` (yakuniy hisobot avtomatik chop etiladi) |
+
 ## Kassa lokal API: chek printeri
 
 | Yo'l | Vazifasi |

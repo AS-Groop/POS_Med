@@ -1,9 +1,10 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type CartLine, type ProductView, type Quote, type ScanResult, type Status, api } from './api.ts';
+import { type CartLine, type CatalogPage, type ProductView, type Quote, type ScanResult, type Status, api } from './api.ts';
 import { useScannerWedge } from './scanner.ts';
-import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog, ShiftDialog } from './dialogs.tsx';
+import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
+import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -88,7 +89,20 @@ function offlineLabel(status: Status): { cls: string; text: string } {
   return { cls: 'off', text: `Oflayn · bloklashgacha ${hours} soat ${minutes} daqiqa` };
 }
 
-type Dialog = null | 'pay' | 'refund' | 'shift' | 'held' | { rx: number } | { receipt: ReceiptView };
+type Dialog =
+  | null
+  | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts'
+  | { rx: number }
+  | { receipt: ReceiptView }
+  | { refund: number | undefined }
+  | { shiftReport: string };
+
+const CATALOG_PAGE = 60;
+
+/** Tovarning sotuvga yaroqli eng yaqin yaroqlilik muddati (FEFO bo'yicha birinchi ketadigan partiya). */
+function nearestExpiry(p: ProductView): string | null {
+  return p.batches.find((b) => !b.blocked && !b.expired && b.available > 0)?.expiryDate ?? null;
+}
 
 function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const { status, refresh } = props;
@@ -98,11 +112,13 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ProductView[]>([]);
+  const [catalog, setCatalog] = useState<CatalogPage | null>(null);
   const [active, setActive] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [openingCash, setOpeningCash] = useState<number | null>(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusScan = () => setTimeout(() => inputRef.current?.focus(), 0);
+  const hasShift = Boolean(status.shift);
 
   // Savat o'zgarganda yadrodan qayta hisob so'raladi. Skaner ketma-ket tez kiritishi mumkin,
   // shuning uchun savatning joriy holati ref'da saqlanadi (render kutilmaydi) va faqat eng
@@ -130,6 +146,29 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   }, [toast]);
   const clearCart = () => void applyCart([]);
 
+  // Dorilar ro'yxati (qidiruv bo'sh paytda ko'rinadi): sahifalab yuklanadi; sinxrondan va har bir chekdan keyin
+  // yangilanadi, chunki qoldiq o'zgaradi.
+  const catalogSeq = useRef(0);
+  const loadCatalog = useCallback(async (more = false) => {
+    const seq = (catalogSeq.current += 1);
+    try {
+      const offset = more ? (catalogRef.current?.items.length ?? 0) : 0;
+      // Yangilashda foydalanuvchi ochib ulgurgan sahifalar soni saqlanadi.
+      const limit = more ? CATALOG_PAGE : Math.max(CATALOG_PAGE, catalogRef.current?.items.length ?? 0);
+      const page = await api<CatalogPage>('GET', `/catalog?offset=${offset}&limit=${Math.min(200, limit)}`);
+      if (seq !== catalogSeq.current) return;
+      const next = more && catalogRef.current ? { total: page.total, items: [...catalogRef.current.items, ...page.items] } : page;
+      catalogRef.current = next;
+      setCatalog(next);
+    } catch {
+      /* ro'yxat yuklanmasa qidiruv baribir ishlaydi */
+    }
+  }, []);
+  const catalogRef = useRef<CatalogPage | null>(null);
+  useEffect(() => {
+    if (hasShift) void loadCatalog();
+  }, [hasShift, status.lastSyncAt, loadCatalog]);
+
   const addProduct = (product: ProductView, scan?: ScanResult['code']) => {
     const next = cartRef.current.map((l) => ({ ...l }));
     if (scan) {
@@ -153,6 +192,9 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     }
     void applyCart(next);
   };
+
+  const searching = query.trim().length >= 2;
+  const list = searching ? results : (catalog?.items ?? []);
 
   const submitQuery = async (scanned?: string) => {
     const text = (scanned ?? query).trim();
@@ -205,7 +247,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   // Skaner: kursor qayerda bo'lmasin va klaviatura qaysi tilda bo'lmasin, kod savatga tushadi.
   useScannerWedge({
     scanInput: inputRef,
-    enabled: !dialog && Boolean(status.shift),
+    enabled: !dialog && hasShift,
     onScan: (code) => {
       void submitQuery(code);
       focusScan();
@@ -223,32 +265,70 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       } else if (e.key === 'F2') {
         e.preventDefault();
         inputRef.current?.focus();
+      } else if (e.key === 'F6') {
+        e.preventDefault();
+        setDialog('journal');
+      } else if (e.key === 'F8' && hasShift) {
+        e.preventDefault();
+        setDialog('xreport');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, canPay]);
+  }, [dialog, canPay, hasShift]);
 
   const closeDialog = () => {
     setDialog(null);
     focusScan();
   };
+  /** Pul yoki qoldiqqa ta'sir qilgan amaldan keyin: holat va dorilar ro'yxati yangilanadi. */
+  const afterChange = async () => {
+    await refresh();
+    void loadCatalog();
+  };
 
   const updateLine = (index: number, patch: Partial<CartLine>) => void applyCart(cartRef.current.map((l, i) => (i === index ? { ...l, ...patch } : l)));
   const removeLine = (index: number) => void applyCart(cartRef.current.filter((_, i) => i !== index));
+
+  const needShift = hasShift ? undefined : 'Avval smenani oching';
+  const receiptsMenu: MenuItem[] = [
+    { label: 'Cheklar jurnali', kbd: 'F6', onClick: () => setDialog('journal') },
+    { label: 'Chek raqami bo\'yicha qaytarish', disabled: !hasShift, hint: needShift, onClick: () => setDialog({ refund: undefined }) },
+    'sep',
+    { label: 'Joriy chekni kechiktirish', disabled: !quote || busy, onClick: () => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi') },
+    { label: 'Kechiktirilgan cheklar', disabled: !hasShift, hint: needShift, onClick: () => setDialog('held') },
+  ];
+  const cashMenu: MenuItem[] = [
+    { label: 'Naqd pul kiritish', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashIn') },
+    { label: 'Naqd pul chiqarish (inkassatsiya)', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashOut') },
+    { label: 'Kassa amallari tarixi', disabled: !hasShift, hint: needShift, onClick: () => setDialog('cashHistory') },
+    'sep',
+    { label: 'Server bilan sinxronlash', disabled: busy, onClick: () => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi') },
+    { label: 'Printer sinovi', disabled: busy, onClick: () => run(async () => { const r = await api<PrintResult>('POST', '/printer/test'); if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi'); }, 'Sinov cheki printerga yuborildi') },
+  ];
+  const shiftMenu: MenuItem[] = [
+    { label: 'Smena hisoboti (X-hisobot)', kbd: 'F8', disabled: !hasShift, hint: needShift, onClick: () => setDialog('xreport') },
+    { label: 'Smenalar tarixi', onClick: () => setDialog('shifts') },
+    'sep',
+    { label: 'Smenani yopish…', danger: true, disabled: !hasShift, hint: needShift, onClick: () => setDialog('closeShift') },
+  ];
 
   const off = offlineLabel(status);
   const topbar = (
     <div className="topbar">
       <span className="brand">POS Med</span>
       <span className="sep" />
-      <span>{status.config?.branchName} · {status.config?.registerName}</span>
+      <nav className="menus">
+        <TopMenu label="Cheklar" items={receiptsMenu} />
+        <TopMenu label="Kassa" items={cashMenu} />
+        <TopMenu label="Smena" items={shiftMenu} />
+      </nav>
       <span className="grow" />
+      <span className="small place">{status.config?.branchName} · {status.config?.registerName}</span>
+      <span className="sep" />
       <span title={status.lastSyncError ?? ''}><span className={`dot ${off.cls}`} />{off.text}</span>
       {status.pendingEvents > 0 && <span className="badge warn">Navbatda: {status.pendingEvents}</span>}
       {status.rejectedEvents > 0 && <span className="badge danger">Rad etilgan: {status.rejectedEvents}</span>}
-      <button className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await refresh(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi')}>Sinxronlash</button>
-      <button className="btn sm" disabled={busy} title="Chek printeriga sinov cheki yuborish" onClick={() => run(async () => { const r = await api<PrintResult>('POST', '/printer/test'); if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi'); }, 'Sinov cheki printerga yuborildi')}>Printer sinovi</button>
       <span className="sep" />
       <span>{status.cashier?.fullName}</span>
       <button className="btn sm" onClick={() => run(async () => { await api('POST', '/logout'); await refresh(); })}>Chiqish</button>
@@ -265,146 +345,169 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     </div>
   );
 
-  if (!status.shift) {
-    return (
-      <div className="pos">
-        {topbar}
-        {strips}
-        <div className="center-screen">
-          <div className="card stack">
-            <h1>Smenani ochish</h1>
-            <Field label="Kassadagi boshlang'ich naqd pul (so'm)"><MoneyInput value={openingCash} onChange={setOpeningCash} autoFocus /></Field>
-            <button className="btn primary lg" disabled={busy || Boolean(status.lock)} onClick={() => run(async () => { await api('POST', '/shift/open', { openingCash: openingCash ?? 0 }); await refresh(); }, 'Smena ochildi')}>Smenani ochish</button>
+  const openShiftScreen = (
+    <div className="center-screen">
+      <div className="card stack">
+        <h1>Smenani ochish</h1>
+        <Field label="Kassadagi boshlang'ich naqd pul (so'm)"><MoneyInput value={openingCash} onChange={setOpeningCash} autoFocus /></Field>
+        <button className="btn primary lg" disabled={busy || Boolean(status.lock)} onClick={() => run(async () => { await api('POST', '/shift/open', { openingCash: openingCash ?? 0 }); await refresh(); }, 'Smena ochildi')}>Smenani ochish</button>
+      </div>
+    </div>
+  );
+
+  const saleScreen = (
+    <div className="sale">
+      <div className="sale-main">
+        <div className="scanbox">
+          <input
+            ref={inputRef}
+            className="input"
+            autoFocus
+            placeholder="Skanerlang yoki nom / MNN bo'yicha qidiring  (F2)"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void submitQuery();
+              else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
+              else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+              else if (e.key === 'Escape') { setQuery(''); setResults([]); }
+            }}
+          />
+        </div>
+
+        {quote && (
+          <div className="card flush cart">
+            <div className="list-head"><b>Savat</b><span className="muted small">{cart.length} ta tovar</span></div>
+            <table className="table">
+              <thead><tr><th>Tovar</th><th>Seriya · muddat</th><th>Miqdor</th><th className="num">Narx</th><th className="num">Summa</th><th /></tr></thead>
+              <tbody>
+                {quote.lines.map((l, i) => {
+                  const source = cart[l.cartIndex]!;
+                  const first = quote.lines.findIndex((x) => x.cartIndex === l.cartIndex) === i;
+                  const product = { packSize: l.packSize };
+                  const packs = Math.floor(source.units / product.packSize);
+                  const loose = source.units % product.packSize;
+                  return (
+                    <tr key={`${l.cartIndex}-${l.batchId}`}>
+                      <td>
+                        <b>{l.productName}</b> {l.rx && <span className="badge danger">Rx</span>}
+                        {l.marked && <div className="small muted">Kodlar: {l.markingCodes.length}</div>}
+                        {l.rx && first && (
+                          <div className="small">
+                            <a href="#" onClick={(e) => { e.preventDefault(); setDialog({ rx: l.cartIndex }); }}>{source.prescription ? `Retsept № ${source.prescription.number}` : 'Retsept ma\'lumotini kiritish'}</a>
+                          </div>
+                        )}
+                        {l.issues.map((issue, k) => <div key={k} className={`issue ${issue.blocking ? 'block' : 'warn'}`}>{issue.blocking ? '⛔' : '⚠'} {issue.message}</div>)}
+                      </td>
+                      <td className="small">{l.series}<br /><span className="muted">{dateUz(l.expiryDate)}</span></td>
+                      <td>
+                        {first ? (
+                          <div className="qty">
+                            <input className="input sm num" type="number" min={0} value={packs} aria-label="Qadoq" onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0) * product.packSize + loose; if (v > 0) updateLine(l.cartIndex, { units: v }); }} />
+                            <span className="small muted">qadoq</span>
+                            {l.divisible && l.packSize > 1 && (
+                              <>
+                                <input className="input sm num" type="number" min={0} max={l.packSize - 1} value={loose} aria-label={l.unitName} onChange={(e) => { const v = packs * product.packSize + Math.min(l.packSize - 1, Math.max(0, Number(e.target.value) || 0)); if (v > 0) updateLine(l.cartIndex, { units: v }); }} />
+                                <span className="small muted">{l.unitName}</span>
+                              </>
+                            )}
+                          </div>
+                        ) : <span className="small muted">{formatUnits(l.units, l.packSize, l.unitName)} (keyingi partiya)</span>}
+                      </td>
+                      <td className="num">{money(l.packPrice)}</td>
+                      <td className="num"><b>{money(l.total)}</b>{l.discount > 0 && <div className="small muted">−{money(l.discount)}</div>}</td>
+                      <td>{first && <button className="btn ghost sm" aria-label="O'chirish" onClick={() => removeLine(l.cartIndex)}>✕</button>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
+
+        <div className="card flush catalog" onScroll={(e) => {
+          const el = e.currentTarget;
+          if (!searching && catalog && catalog.items.length < catalog.total && el.scrollTop + el.clientHeight > el.scrollHeight - 200) void loadCatalog(true);
+        }}>
+          <div className="list-head">
+            <b>{searching ? 'Qidiruv natijalari' : 'Dorilar ro\'yxati'}</b>
+            <span className="muted small">{searching ? `${results.length} ta topildi` : catalog ? `${catalog.total} ta tovar · qo'shish uchun qatorni bosing` : 'Yuklanmoqda…'}</span>
+          </div>
+          <div className="result head">
+            <div className="grow">Nomi</div>
+            <div className="col-exp">Yaroqlilik</div>
+            <div className="col-qty">Qoldiq</div>
+            <div className="col-price">Narx</div>
+          </div>
+          {list.length === 0 ? (
+            <div className="empty">{searching ? 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.' : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}</div>
+          ) : list.map((p, i) => {
+            const expiry = nearestExpiry(p);
+            return (
+              <div key={p.id} className={`result${searching && i === active ? ' active' : ''}${p.available <= 0 ? ' out' : ''}`} onMouseEnter={() => searching && setActive(i)} onClick={() => { addProduct(p); if (searching) { setQuery(''); setResults([]); } focusScan(); }}>
+                <div className="grow">
+                  <div><b>{p.tradeName}</b> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
+                  <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
+                </div>
+                <div className="col-exp small muted">{expiry ? dateUz(expiry) : '—'}</div>
+                <div className="col-qty small">{p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName) : <span className="muted">Qoldiq yo'q</span>}</div>
+                <div className="col-price"><b>{money(p.price)}</b></div>
+              </div>
+            );
+          })}
+          {!searching && catalog && catalog.items.length < catalog.total && <div className="empty small">Yana {catalog.total - catalog.items.length} ta tovar — pastga suring yoki qidiruvdan foydalaning.</div>}
         </div>
       </div>
-    );
-  }
 
+      <div className="side">
+        <div className="card stack">
+          <div className="muted small">To'lanadigan summa</div>
+          <div className="total">{money(quote?.total ?? 0)} <span className="small muted">so'm</span></div>
+          <div className="totals-row small muted"><span>Chegirmasiz</span><span>{money(quote?.subtotal ?? 0)}</span></div>
+          <div className="totals-row small muted"><span>Chegirma</span><span>{money(quote?.discountTotal ?? 0)}</span></div>
+          <div className="totals-row small muted"><span>Shu jumladan QQS</span><span>{money(quote?.vatTotal ?? 0)}</span></div>
+          <button className="btn primary lg block" disabled={!canPay} onClick={() => setDialog('pay')}>To'lov <span className="kbd">F9</span></button>
+          {quote?.blocking && <div className="alert danger small">Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
+        </div>
+        <div className="actions">
+          <button className="btn" disabled={!quote || busy} onClick={() => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi')}>Kechiktirish</button>
+          <button className="btn" onClick={() => setDialog('held')}>Kechiktirilganlar</button>
+          <button className="btn" onClick={() => setDialog({ refund: undefined })}>Qaytarish</button>
+          <button className="btn" onClick={() => setDialog('journal')}>Cheklar <span className="kbd">F6</span></button>
+          <button className="btn danger" style={{ gridColumn: 'span 2' }} disabled={!quote} onClick={() => { clearCart(); focusScan(); }}>Savatni tozalash</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const isObj = dialog !== null && typeof dialog === 'object';
   return (
     <div className="pos">
       {topbar}
       {strips}
-      <div className="sale">
-        <div className="sale-main">
-          <div className="scanbox">
-            <input
-              ref={inputRef}
-              className="input"
-              autoFocus
-              placeholder="Skanerlang yoki nom / MNN bo'yicha qidiring  (F2)"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void submitQuery();
-                else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
-                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-                else if (e.key === 'Escape') { setQuery(''); setResults([]); }
-              }}
-            />
-            {results.length > 0 && (
-              <div className="results">
-                {results.map((p, i) => (
-                  <div key={p.id} className={`result${i === active ? ' active' : ''}${p.available <= 0 ? ' out' : ''}`} onMouseEnter={() => setActive(i)} onClick={() => { addProduct(p); setQuery(''); setResults([]); focusScan(); }}>
-                    <div className="grow">
-                      <div><b>{p.tradeName}</b> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
-                      <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
-                    </div>
-                    <div className="num small muted">{p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName) : 'Qoldiq yo\'q'}</div>
-                    <div className="num" style={{ minWidth: 90 }}><b>{money(p.price)}</b></div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="card flush cart">
-            {!quote ? (
-              <div className="empty">Savat bo'sh. Tovarni skanerlang yoki qidiruvdan tanlang.</div>
-            ) : (
-              <table className="table">
-                <thead><tr><th>Tovar</th><th>Seriya · muddat</th><th>Miqdor</th><th className="num">Narx</th><th className="num">Summa</th><th /></tr></thead>
-                <tbody>
-                  {quote.lines.map((l, i) => {
-                    const source = cart[l.cartIndex]!;
-                    const first = quote.lines.findIndex((x) => x.cartIndex === l.cartIndex) === i;
-                    const product = { packSize: l.packSize };
-                    const packs = Math.floor(source.units / product.packSize);
-                    const loose = source.units % product.packSize;
-                    return (
-                      <tr key={`${l.cartIndex}-${l.batchId}`}>
-                        <td>
-                          <b>{l.productName}</b> {l.rx && <span className="badge danger">Rx</span>}
-                          {l.marked && <div className="small muted">Kodlar: {l.markingCodes.length}</div>}
-                          {l.rx && first && (
-                            <div className="small">
-                              <a href="#" onClick={(e) => { e.preventDefault(); setDialog({ rx: l.cartIndex }); }}>{source.prescription ? `Retsept № ${source.prescription.number}` : 'Retsept ma\'lumotini kiritish'}</a>
-                            </div>
-                          )}
-                          {l.issues.map((issue, k) => <div key={k} className={`issue ${issue.blocking ? 'block' : 'warn'}`}>{issue.blocking ? '⛔' : '⚠'} {issue.message}</div>)}
-                        </td>
-                        <td className="small">{l.series}<br /><span className="muted">{dateUz(l.expiryDate)}</span></td>
-                        <td>
-                          {first ? (
-                            <div className="qty">
-                              <input className="input sm num" type="number" min={0} value={packs} aria-label="Qadoq" onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0) * product.packSize + loose; if (v > 0) updateLine(l.cartIndex, { units: v }); }} />
-                              <span className="small muted">qadoq</span>
-                              {l.divisible && l.packSize > 1 && (
-                                <>
-                                  <input className="input sm num" type="number" min={0} max={l.packSize - 1} value={loose} aria-label={l.unitName} onChange={(e) => { const v = packs * product.packSize + Math.min(l.packSize - 1, Math.max(0, Number(e.target.value) || 0)); if (v > 0) updateLine(l.cartIndex, { units: v }); }} />
-                                  <span className="small muted">{l.unitName}</span>
-                                </>
-                              )}
-                            </div>
-                          ) : <span className="small muted">{formatUnits(l.units, l.packSize, l.unitName)} (keyingi partiya)</span>}
-                        </td>
-                        <td className="num">{money(l.packPrice)}</td>
-                        <td className="num"><b>{money(l.total)}</b>{l.discount > 0 && <div className="small muted">−{money(l.discount)}</div>}</td>
-                        <td>{first && <button className="btn ghost sm" aria-label="O'chirish" onClick={() => removeLine(l.cartIndex)}>✕</button>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-
-        <div className="side">
-          <div className="card stack">
-            <div className="muted small">To'lanadigan summa</div>
-            <div className="total">{money(quote?.total ?? 0)} <span className="small muted">so'm</span></div>
-            <div className="totals-row small muted"><span>Chegirmasiz</span><span>{money(quote?.subtotal ?? 0)}</span></div>
-            <div className="totals-row small muted"><span>Chegirma</span><span>{money(quote?.discountTotal ?? 0)}</span></div>
-            <div className="totals-row small muted"><span>Shu jumladan QQS</span><span>{money(quote?.vatTotal ?? 0)}</span></div>
-            <button className="btn primary lg block" disabled={!canPay} onClick={() => setDialog('pay')}>To'lov <span className="kbd">F9</span></button>
-            {quote?.blocking && <div className="alert danger small">Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
-          </div>
-          <div className="actions">
-            <button className="btn" disabled={!quote || busy} onClick={() => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi')}>Kechiktirish</button>
-            <button className="btn" onClick={() => setDialog('held')}>Kechiktirilganlar</button>
-            <button className="btn" onClick={() => setDialog('refund')}>Qaytarish</button>
-            <button className="btn" onClick={() => setDialog('shift')}>Smena</button>
-            <button className="btn danger" style={{ gridColumn: 'span 2' }} disabled={!quote} onClick={() => { clearCart(); focusScan(); }}>Savatni tozalash</button>
-          </div>
-        </div>
-      </div>
+      {hasShift ? saleScreen : openShiftScreen}
 
       {dialog === 'pay' && quote && (
         <PaymentDialog total={quote.total} onClose={closeDialog} onPaid={async (payments) => {
           const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments });
           clearCart();
           setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print } });
-          void refresh();
+          void afterChange();
         }} />
       )}
-      {dialog && typeof dialog === 'object' && 'receipt' in dialog && <ReceiptDialog receipt={dialog.receipt} onClose={closeDialog} />}
-      {dialog && typeof dialog === 'object' && 'rx' in dialog && (
+      {isObj && 'receipt' in dialog && <ReceiptDialog receipt={dialog.receipt} onClose={closeDialog} />}
+      {isObj && 'rx' in dialog && (
         <PrescriptionDialog value={cart[dialog.rx]?.prescription ?? null} onClose={closeDialog} onSave={(p) => { updateLine(dialog.rx, { prescription: p }); closeDialog(); }} />
       )}
-      {dialog === 'refund' && <RefundDialog onClose={closeDialog} onDone={(receipt) => { setDialog({ receipt }); void refresh(); }} />}
-      {dialog === 'shift' && <ShiftDialog onClose={closeDialog} onChanged={refresh} />}
+      {isObj && 'refund' in dialog && <RefundDialog initialNumber={dialog.refund} onClose={closeDialog} onDone={(receipt) => { setDialog({ receipt }); void afterChange(); }} />}
       {dialog === 'held' && <HeldDialog onClose={closeDialog} onResume={(lines) => { void applyCart(lines); closeDialog(); }} hasCart={cart.length > 0} />}
+      {dialog === 'journal' && <SalesJournalDialog hasShift={hasShift} onClose={closeDialog} onRefund={(number) => setDialog({ refund: number })} />}
+      {(dialog === 'cashIn' || dialog === 'cashOut') && <CashDialog direction={dialog === 'cashIn' ? 'in' : 'out'} onClose={closeDialog} onChanged={refresh} />}
+      {dialog === 'cashHistory' && <CashHistoryDialog onClose={closeDialog} onAdd={(d) => setDialog(d === 'in' ? 'cashIn' : 'cashOut')} />}
+      {dialog === 'xreport' && <ShiftReportDialog onClose={closeDialog} onCloseShift={() => setDialog('closeShift')} />}
+      {dialog === 'closeShift' && <CloseShiftDialog onClose={closeDialog} onChanged={refresh} />}
+      {dialog === 'shifts' && <ShiftsDialog onClose={closeDialog} onOpen={(shiftId) => setDialog({ shiftReport: shiftId })} />}
+      {isObj && 'shiftReport' in dialog && <ShiftReportDialog shiftId={dialog.shiftReport} onClose={closeDialog} onBack={() => setDialog('shifts')} />}
     </div>
   );
 }

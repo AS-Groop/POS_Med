@@ -126,6 +126,56 @@ export interface ShiftReport {
   cashIn: number;
   cashOut: number;
   expectedCash: number;
+  cashierName: string;
+  closedAt: string | null;
+  countedCash: number | null;
+  difference: number | null;
+}
+
+export interface CashOp {
+  id: string;
+  at: string;
+  direction: 'in' | 'out';
+  amount: number;
+  reason: string;
+  cashierName: string;
+}
+
+export interface SaleSummary {
+  id: string;
+  number: number;
+  type: 'sale' | 'refund';
+  createdAt: string;
+  total: number;
+  lineCount: number;
+  methods: ('cash' | 'card' | 'qr')[];
+  cashierName: string;
+  fiscalMode: 'fiscal' | 'test';
+  synced: boolean;
+  refundedTotal: number;
+  originalNumber: number | null;
+}
+
+export interface SalesPage {
+  total: number;
+  saleTotal: number;
+  refundTotal: number;
+  items: SaleSummary[];
+}
+
+export interface SaleDetails {
+  sale: PosSale;
+  cashierName: string;
+  refunds: { id: string; number: number; createdAt: string; total: number }[];
+  refundable: RefundableLine[];
+  canRefund: boolean;
+  originalNumber: number | null;
+  receiptText: string;
+}
+
+export interface CatalogPage {
+  total: number;
+  items: ProductView[];
 }
 
 export interface RefundableLine {

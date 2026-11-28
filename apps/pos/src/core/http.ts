@@ -14,7 +14,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Cart, type PosEngine, PosError } from './engine.ts';
 import type { PrintResult, ReceiptPrinter } from './printer.ts';
-import { type ReceiptProductInfo, renderReceipt } from './receipt.ts';
+import { type ReceiptProductInfo, renderReceipt, renderShiftReport } from './receipt.ts';
 import type { Store } from './store.ts';
 
 const COOKIE = 'pos_session';
@@ -92,8 +92,19 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
 
   app.post('/api/shift/open', async (req) => engine.openShift(z.object({ openingCash: zMoney }).parse(req.body).openingCash));
-  app.post('/api/shift/close', async (req) => engine.closeShift(z.object({ countedCash: zMoney }).parse(req.body).countedCash));
-  app.get('/api/shift/report', async () => engine.shiftReport());
+  app.post('/api/shift/close', async (req) => {
+    const report = engine.closeShift(z.object({ countedCash: zMoney }).parse(req.body).countedCash);
+    void engine.sync();
+    // Yakuniy hisobot ham chek kabi avtomatik chiqadi; chop etish xatosi smenani yopishni bekor qilmaydi.
+    return { ...report, print: await autoPrint(renderShiftReport(report, engine.config!)) };
+  });
+  app.get('/api/shift/report', async (req) => engine.shiftReport(z.object({ shiftId: z.string().uuid().optional() }).parse(req.query).shiftId));
+  app.post('/api/shift/report/print', async (req) => {
+    const body = z.object({ shiftId: z.string().uuid().optional() }).parse(req.body ?? {});
+    return printText(renderShiftReport(engine.shiftReport(body.shiftId), engine.config!));
+  });
+  app.get('/api/shifts', async () => ({ items: engine.listShifts() }));
+  app.get('/api/cash', async (req) => ({ items: engine.cashOps(z.object({ shiftId: z.string().uuid().optional() }).parse(req.query).shiftId) }));
   app.post('/api/cash', async (req) => {
     const body = z.object({ direction: z.enum(['in', 'out']), amount: zMoney.positive(), reason: z.string().trim().min(1).max(300) }).parse(req.body);
     engine.cashOperation(body.direction, body.amount, body.reason);
@@ -101,6 +112,10 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
 
   app.get('/api/search', async (req) => ({ items: engine.search(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
+  app.get('/api/catalog', async (req) => {
+    const q = z.object({ offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(60) }).parse(req.query);
+    return engine.catalog(q.offset, q.limit);
+  });
   app.get('/api/analogs/:id', async (req) => ({ items: engine.analogs(z.object({ id: z.string().uuid() }).parse(req.params).id) }));
   app.post('/api/scan', async (req) => engine.scan(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input));
   app.post('/api/quote', async (req) => engine.quote(zCart.parse(req.body) as Cart));
@@ -112,7 +127,16 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return { sale, receiptText: text, print: await autoPrint(text) };
   });
 
-  app.get('/api/sales', async () => ({ items: engine.recentSales().map((s) => ({ id: s.id, number: s.number, type: s.type as ReceiptType, createdAt: s.createdAt, total: s.total, synced: s.synced, fiscalMode: s.fiscal.mode })) }));
+  app.get('/api/sales', async (req) => {
+    const q = z
+      .object({ scope: z.enum(['shift', 'all']).default('all'), type: z.enum(['sale', 'refund']).optional(), number: z.coerce.number().int().positive().optional(), offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(100) })
+      .parse(req.query);
+    return engine.listSales(q);
+  });
+  app.get('/api/sales/:id', async (req) => {
+    const id = z.object({ id: z.string().uuid() }).parse(req.params).id;
+    return { ...engine.saleDetails(id), receiptText: receiptText(id) };
+  });
   app.get('/api/sales/by-number/:number', async (req) => {
     const sale = engine.findSaleByNumber(z.object({ number: z.coerce.number().int().positive() }).parse(req.params).number);
     return { sale, refundable: sale.type === 'sale' ? engine.refundable(sale.id) : [], receiptText: receiptText(sale.id) };
