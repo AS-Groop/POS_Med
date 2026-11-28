@@ -6,9 +6,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 
 ## Doimiy qoidalar
 
-0. **Interfeys o'zgarsa, qo'llanma ham o'zgaradi.** Sahifa, oyna, tugma yoki xabar matni o'zgarganda `docs/qollanma/` dagi tegishli
-   bo'limni yangilang va suratlarni `scripts/screenshots.mjs` bilan qayta oling (tartibi `docs/qollanma/README.md` da).
-   Qo'llanmada faqat haqiqatda ishlaydigan narsa yoziladi; yo'q imkoniyatlar har bir qo'llanmaning "Hali yo'q" bo'limida.
+0. **Foydalanuvchi qo'llanmasiga (`docs/qollanma/`) va uning suratlariga o'zingizcha TEGMANG.** Aziz qarori (2026-11-28): qo'llanma
+   dastur tayyor bo'lgach, u o'zi so'raganda yangilanadi. Interfeys o'zgarganda qo'llanmani tuzatmang, suratlarni qayta olmang va
+   buning uchun namoyish ma'lumotlarini tozalamang. Shu sababli qo'llanma hozirgi interfeysdan ORTDA qolishi mumkin — bu kutilgan holat
+   (qayerda ortda qolgani `docs/STATUS.md` da). So'ralganda tartibi `docs/qollanma/README.md` da.
 1. **Hujjatlarni yuritish majburiy.** Har bir mazmunli o'zgarishda shu faylni va `docs/` ichidagi tegishli hujjatni
    o'sha o'zgarish bilan birga yangilang. Ayniqsa `docs/STATUS.md` (nima tayyor, nima qoralama) doim haqiqatga mos bo'lsin.
    Bu Azizning doimiy talabi: keyingi sessiya kontekstsiz boshlanadi.

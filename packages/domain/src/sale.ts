@@ -185,7 +185,9 @@ export interface SalePolicy {
 }
 
 export const DEFAULT_SALE_POLICY: SalePolicy = {
-  rxPolicy: 'require',
+  // Standart — faqat ogohlantirish (Aziz qarori, 2026-11-28): kassir retsept ma'lumotini xohlasa kiritadi, sotuv to'xtamaydi.
+  // Qat'iy rejim kerak bo'lgan dorixona uni sozlamalarda `require` ga o'tkazadi.
+  rxPolicy: 'warn',
   requireMarkingCodes: true,
   maxDiscountBp: 1000,
   expiryWarnDays: 30,
@@ -275,7 +277,7 @@ export function checkSaleLine(
 
   if (product.rx && !line.prescription) {
     if (policy.rxPolicy === 'require') block('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori: retsept ma'lumotini kiriting");
-    else if (policy.rxPolicy === 'warn') warn('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori");
+    else if (policy.rxPolicy === 'warn') warn('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori — retsept ma'lumoti kiritilmagan");
   }
 
   const limits = computePriceLimits(batch.price, pricing);

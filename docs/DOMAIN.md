@@ -31,7 +31,7 @@ Bu yerda qoida qisqacha, kodda qayerda amalga oshirilgani va qanday sozlanishi y
 
 ## Retsept
 
-- `products.rx` — retsept bo'yicha beriladi. Kassada retsept ma'lumoti (turi, raqami) kiritilmaguncha sotuv bloklanadi (`salePolicy.rxPolicy = require`; `warn` / `off` ga o'zgartirish mumkin).
+- `products.rx` — retsept bo'yicha beriladi. Standart siyosat `salePolicy.rxPolicy = warn`: kassada sariq ogohlantirish chiqadi, kassir retsept ma'lumotini (turi, raqami) xohlasa kiritadi, sotuv to'xtamaydi (Aziz qarori, 2026-11-28). `require` — retsept ma'lumoti kiritilmaguncha sotuv bloklanadi va retseptsiz sotuv haqida server ogohlantirish yaratadi; `off` — tekshirilmaydi. Boshqaruv panelida: Sozlamalar → Qoidalar.
 - Elektron retsept platformasi bilan tekshiruv yo'q (`Prescription.verified = false`): ochiq API hujjati topilmagan.
 - Bemor ma'lumoti (JShShIR, tashxis) hozir saqlanmaydi — faqat retsept raqami va ixtiyoriy shifokor.
 

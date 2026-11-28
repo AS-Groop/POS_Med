@@ -36,6 +36,19 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
 16. **Markazda nusxa umumiy ko'rinishda (jsonb)**, sxema takrorlanmaydi. Operator ko'rishi sababli va jurnal bilan.
 17. **To'lov qo'lda qayd qilinadi** (bank o'tkazmasi, naqd). To'lov tizimlari (Click, Payme) bilan avtomatik bog'lash keyingi bosqich.
 
+## 2026-11-28 — kassa qurilmalari va ekrani (Aziz bilan ish jarayonida)
+
+18. **Chek printeri: drayversiz, xom ESC/POS.** Kassa USB chek printeriga usbprint.sys orqali to'g'ridan-to'g'ri yozadi;
+    `window.print()` ishlatilmaydi. Kirill bor chek rasm qilib (GS v 0), mayda bo'laklarda tanaffus bilan yuboriladi. Batafsil: `QURILMALAR.md`.
+19. **Dori nomi asl yozuvida chop etiladi** (kirill bo'lsa kirillda); chek rekvizitlari davlat tilida, lotinda. Fiskal chekda nom
+    yozuviga talab bor-yo'qligi fiskal operator bilan aniqlanadi (`POS_PRINTER_MODE=text` bilan hammasi lotinda chiqadi).
+20. **Retsept ma'lumoti standart holatda ixtiyoriy** (`rxPolicy = warn`): Rx dori sotilganda kassir ogohlantiriladi, lekin sotuv
+    to'xtamaydi. Qat'iy rejim sozlamada qoladi. Sabab: amalda retsept har doim ham bo'lmaydi, kassa navbatni to'xtatib qo'ymasligi kerak.
+    Elektron retsept platformasi majburiy bo'lganda bu standart qayta ko'rib chiqiladi.
+21. **Foydalanuvchi qo'llanmasi (docs/qollanma) va suratlar har o'zgarishda yangilanmaydi.** Aziz ularni dastur tayyor bo'lgach
+    o'zi so'raydi. Ichki hujjatlar (CLAUDE.md, STATUS, DOMAIN, API...) avvalgidek har o'zgarishda yuritiladi.
+22. **Smena hisoboti — ichki hujjat**, har doim "FISKAL HUJJAT EMAS" deb belgilanadi; fiskal Z-hisobot fiskal modul bilan birga keladi.
+
 ## Azizdan kutilayotgan qarorlar
 
 - Obuna nimaga qarab hisoblanadi: hozir tarifda kassalar va filiallar soni chegarasi bor, narx esa oylik bitta summa.

@@ -121,8 +121,10 @@ describe('kassa yadrosi', () => {
     expect(quote.blocking).toBe(false);
 
     const noCode = engine.quote({ lines: [{ productId: ids.rx!, units: 10 }] });
-    expect(noCode.lines[0]!.issues.filter((i) => i.blocking).map((i) => i.code).sort()).toEqual(['MARKING_REQUIRED', 'RX_PRESCRIPTION_REQUIRED']);
-    await expect(engine.checkout({ lines: [{ productId: ids.rx!, units: 10 }] }, [{ method: 'cash', amount: 53_000_00 }])).rejects.toThrow(/DataMatrix|retsept/i);
+    // Retsept ma'lumoti yo'qligi — faqat ogohlantirish (standart siyosat); sotuvni markirovka kodi yo'qligi to'sadi.
+    expect(noCode.lines[0]!.issues.filter((i) => i.blocking).map((i) => i.code)).toEqual(['MARKING_REQUIRED']);
+    expect(noCode.lines[0]!.issues.find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: false });
+    await expect(engine.checkout({ lines: [{ productId: ids.rx!, units: 10 }] }, [{ method: 'cash', amount: 53_000_00 }])).rejects.toThrow(/DataMatrix/i);
     expect(engine.quote({ lines: [{ productId: ids.otc!, units: 1, discount: 2_000_00 }] }).blocking).toBe(true); // 10% dan ortiq chegirma
     expect(engine.quote({ lines: [{ productId: ids.otc!, units: 500 }] }).blocking).toBe(true);
   });

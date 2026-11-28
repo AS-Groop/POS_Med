@@ -7,6 +7,7 @@ import {
   computePriceLimits,
   computeReceipt,
   DEFAULT_OFFLINE_POLICY,
+  DEFAULT_SALE_POLICY,
   evaluateOffline,
   expiryStatus,
   formatSom,
@@ -215,7 +216,13 @@ describe('sale checks', () => {
     expect(codes({ ...partial, product: { ...base.product, divisible: false } })).toContain('NOT_DIVISIBLE');
   });
   it('retsept, narx chegarasi, chegirma, qoldiq', () => {
-    expect(codes({ ...base, line: { ...base.line, prescription: null } })).toContain('RX_PRESCRIPTION_REQUIRED');
+    // Retsept ma'lumotisiz Rx dori: standart siyosatda faqat ogohlantirish (sotuv to'xtamaydi), `require` da — to'siq.
+    const noRx = { ...base, line: { ...base.line, prescription: null } };
+    const rxIssue = (rxPolicy: 'require' | 'warn' | 'off') => checkSaleLine(noRx, { ...DEFAULT_SALE_POLICY, rxPolicy }).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED');
+    expect(DEFAULT_SALE_POLICY.rxPolicy).toBe('warn');
+    expect(checkSaleLine(noRx).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: false });
+    expect(rxIssue('require')).toMatchObject({ blocking: true });
+    expect(rxIssue('off')).toBeUndefined();
     expect(codes({ ...base, line: { ...base.line, packPrice: 14_000_00 } })).toContain('PRICE_OVER_LIMIT');
     expect(codes({ ...base, line: { ...base.line, discount: 2_000_00 } })).toContain('DISCOUNT_OVER_LIMIT');
     expect(codes({ ...base, batch: { ...base.batch, unitsAvailable: 5 } })).toContain('INSUFFICIENT_STOCK');
