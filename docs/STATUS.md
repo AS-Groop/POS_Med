@@ -66,7 +66,8 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | EHF: JSON import, tovarga bog'lash (xotira bilan), kirim qoralamasi | Tayyor (o'ylab topilgan namuna bilan) |
 | EHF: Didox API mijozi (`src/edo/didox.ts`), hujjat tahlili (`parseInvoice`) | **Qoralama** — haqiqiy Didox javobi bilan sinalmagan; so'rov parametrlari va maydon nomlari tekshirilishi kerak |
 | E-IMZO imzosi, foydalanuvchi tokenini avtomatik olish, chiquvchi EHF | **Yo'q** |
-| Asl Belgisi API (kodni tekshirish, muomaladan chiqarish) | **Yo'q** — kodlar faqat ichki hisobda yuritiladi |
+| Asl Belgisi API: kalit sozlamasi, kassada sotuvdan oldin kod tekshiruvi (egalik, holat), kirimda tekshiruv (egalik, holat, muddat, seriya), quti (SSCC) kodini ochish, chek uchun `label` (31 belgi) | **Qoralama** (2026-11-28) — kod va testlar bor (soxta API bilan, 21 test), panel brauzerda soxta API bilan ko'rilgan; **haqiqiy Asl Belgisi bilan sinalmagan**: API kaliti va sinov muhiti kerak. Kalit bo'lmasa hammasi avvalgidek ichki tekshiruv bilan ishlaydi. Tafsilot va sinov ro'yxati: `docs/ASL-BELGISI.md` 13-bo'lim |
+| Asl Belgisi: sotilgan kodni chiqarish | Fiskal chek orqali (`label`) — fiskal integratsiyaga bog'liq, **yo'q**. Cheklar qayta ishlanishini kuzatish (§11), kalitni avtomatik yangilash — **yo'q** |
 | Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan; retsept raqami chek bilan qayd qilinadi |
 | Buyurtma taklifi, buxgalteriya eksporti, Excel/1C dan import | **Yo'q** |
 | Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
@@ -149,4 +150,4 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
 4. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.
-6. Asl Belgisi va elektron retsept integratsiyasi (hujjatlar olingach).
+6. Asl Belgisi: sinov muhitida tekshirish (`docs/ASL-BELGISI.md` 13.3 ro'yxati; dorixona API kaliti va CRPT Turon dan sinov muhiti kerak), keyin `block` rejimi haqida qaror. Elektron retsept integratsiyasi (hujjat olingach).

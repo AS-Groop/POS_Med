@@ -8,6 +8,7 @@ import {
   type MarkingStatus,
   type OfflineState,
   type Payment,
+  type PosAslCheckResponse,
   type PosEvent,
   type PosPushResult,
   type PosSale,
@@ -18,6 +19,7 @@ import {
   type SaleIssue,
   type SyncPullResponse,
   type Tiyin,
+  DEFAULT_ASL_POLICY,
   OFFLINE_LOCK_MESSAGES_UZ,
   allocateFefo,
   can,
@@ -25,6 +27,7 @@ import {
   cleanScan,
   computeReceipt,
   evaluateOffline,
+  fiscalLabel,
   looksLikeMarkingCode,
   normalizeGtin,
   refundAmount,
@@ -246,7 +249,7 @@ export class PosEngine {
     if (!this.config) throw new PosError('ACTIVATION_FAILED', this.lastSyncError ?? 'Birinchi sinxronlash amalga oshmadi');
   }
 
-  private async api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async api<T>(method: string, path: string, body?: unknown, timeoutMs = 30_000): Promise<T> {
     const base = this.store.getMeta('server_url');
     const token = this.store.getMeta('token');
     if (!base || !token) throw new PosError('NOT_ACTIVATED', 'Kassa faollashtirilmagan');
@@ -254,7 +257,7 @@ export class PosEngine {
       method,
       headers: { authorization: `Register ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!response.ok) {
       const error = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
@@ -614,6 +617,44 @@ export class PosEngine {
     throw new PosError('BAD_CODE', 'Kod tanilmadi');
   }
 
+  /* ================================================================ Asl Belgisi */
+
+  /** Asl Belgisi qoidalari: eski tugun sozlamasida bo'lmasa standart qiymatlar. */
+  aslPolicy() {
+    const asl = this.config?.asl;
+    return { ...DEFAULT_ASL_POLICY, ...asl, enabled: asl?.enabled ?? false };
+  }
+
+  /**
+   * Kodlarni tugun orqali Asl Belgisida tekshiradi. Kutish qisqa (`saleTimeoutMs`): javob kelmasa yoki aloqa bo'lmasa
+   * natija "noma'lum" va savat ichki tekshiruv bilan davom etadi — kassa internetga bog'liq emas.
+   * Aniq javob (ok/salbiy) lokal `asl_checks` jadvaliga yoziladi; `quote()` shu jadvaldan o'qiydi.
+   */
+  async aslCheck(raws: string[]): Promise<{ enabled: boolean; results: { identity: string; verdict: 'ok' | 'negative' | 'unknown'; message: string }[]; error?: string }> {
+    const policy = this.aslPolicy();
+    const codes = [...new Set(raws.map(cleanScan))].filter((c) => tryParseMarkingCode(c));
+    if (!policy.enabled || policy.sale === 'off' || codes.length === 0) return { enabled: false, results: [] };
+    let response: PosAslCheckResponse;
+    try {
+      // Tarmoq va tugun ishlovi uchun ozgina zaxira vaqt.
+      response = await this.api<PosAslCheckResponse>('POST', '/pos/asl-check', { codes }, policy.saleTimeoutMs + 1500);
+    } catch {
+      return { enabled: true, results: [], error: "Asl Belgisi tekshiruvi bajarilmadi (tugun bilan aloqa yo'q): ichki tekshiruv bilan davom etiladi" };
+    }
+    const at = this.isoNow();
+    const results = response.results.map((r) => {
+      const message = r.issues.filter((i) => i.severity === 'negative').map((i) => i.message).join('; ');
+      if (r.verdict !== 'unknown') {
+        this.store.run(
+          'insert into asl_checks (identity, verdict, message, checked_at) values (?,?,?,?) on conflict (identity) do update set verdict=excluded.verdict, message=excluded.message, checked_at=excluded.checked_at',
+          r.identity, r.verdict, message, r.checkedAt ?? at,
+        );
+      }
+      return { identity: r.identity, verdict: r.verdict, message };
+    });
+    return { enabled: response.enabled, results, ...(response.error ? { error: response.error } : {}) };
+  }
+
   /* ================================================================ savat hisobi */
 
   quote(cart: Cart): Quote {
@@ -663,7 +704,8 @@ export class PosEngine {
           const duplicate = parsed ? usedCodes.has(parsed.identity) : false;
           if (parsed) usedCodes.add(parsed.identity);
           const wrongBatch = row && row.batch_id !== batch.id;
-          return { code: raw, status: !parsed || !row || wrongBatch ? ('unknown' as MarkingStatus) : duplicate ? ('sold' as MarkingStatus) : row.status, unitsLeft: row && !wrongBatch ? row.units_left : 0 };
+          const asl = parsed ? this.store.get<{ verdict: 'ok' | 'negative'; message: string }>('select verdict, message from asl_checks where identity = ?', parsed.identity) : undefined;
+          return { code: raw, status: !parsed || !row || wrongBatch ? ('unknown' as MarkingStatus) : duplicate ? ('sold' as MarkingStatus) : row.status, unitsLeft: row && !wrongBatch ? row.units_left : 0, ...(asl ? { asl } : {}) };
         });
         const input: ReceiptLineInput = { productId: product.id, batchId: batch.id, units, packSize: product.pack_size, packPrice: batch.retail_price, vatRateBp: product.vat_rate_bp, discount: ownDiscount, markingCodes: lineCodes, prescription: line.prescription ?? null };
         const issues = checkSaleLine(
@@ -673,6 +715,7 @@ export class PosEngine {
             batch: { expiryDate: batch.expiry_date, blocked: Boolean(batch.blocked), unitsAvailable: batch.available, price: { rx: Boolean(product.rx), basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: product.vat_rate_bp, referentPrice: product.referent_price } },
             codes: codeStates,
             todayIso: today,
+            aslMode: this.aslPolicy().enabled ? this.aslPolicy().sale : 'off',
           },
           config.salePolicy,
           config.pricing,
@@ -721,7 +764,7 @@ export class PosEngine {
       items: sale.lines.map((l) => {
         const p = this.store.get<ProductRow>('select * from products where id = ?', l.productId)!;
         const barcode = this.store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 limit 1', l.productId)?.gtin ?? null;
-        return { name: p.trade_name, mxikCode: p.mxik_code ?? '', packageCode: p.package_code ?? '', barcode, markingCodes: l.markingCodes, unitName: p.unit_name, units: l.units, packSize: l.packSize, packPrice: l.packPrice, discount: l.discount, total: l.total, vatRateBp: l.vatRateBp, vat: l.vat };
+        return { name: p.trade_name, mxikCode: p.mxik_code ?? '', packageCode: p.package_code ?? '', barcode, markingCodes: l.markingCodes, markingLabels: l.markingCodes.map(fiscalLabel).filter((x): x is string => x !== null), unitName: p.unit_name, units: l.units, packSize: l.packSize, packPrice: l.packPrice, discount: l.discount, total: l.total, vatRateBp: l.vatRateBp, vat: l.vat };
       }),
       // Fiskal chekda to'lov = chek summasi: qaytim naqd to'lovdan ayiriladi.
       payments: sale.payments.map((p) => ({ ...p, amount: p.method === 'cash' ? p.amount - sale.change : p.amount })).filter((p) => p.amount > 0),

@@ -72,6 +72,8 @@ create table if not exists outbox (
   seq integer primary key autoincrement, event_id text not null unique, payload text not null,
   status text not null default 'pending', attempts integer not null default 0, last_error text
 );
+-- Asl Belgisi tekshiruvining oxirgi aniq natijasi (kesh, pul hodisasi emas): savat hisobi tarmoqqa chiqmasdan shundan o'qiydi.
+create table if not exists asl_checks (identity text primary key, verdict text not null, message text not null, checked_at text not null);
 create table if not exists held (id text primary key, created_at text not null, label text not null, cart text not null);
 
 create table if not exists journal (

@@ -1,5 +1,6 @@
 export * from './money.ts';
 export * from './gs1.ts';
+export * from './aslbelgisi.ts';
 export * from './pricing.ts';
 export * from './stock.ts';
 export * from './offline.ts';

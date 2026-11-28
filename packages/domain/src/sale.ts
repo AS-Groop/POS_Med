@@ -4,6 +4,7 @@
  */
 import { type BasisPoints, type Tiyin, allocate, mulDivRound, sum } from './money.ts';
 import { type PriceContext, type PricingRules, DEFAULT_PRICING_RULES, computePriceLimits, vatIncluded } from './pricing.ts';
+import type { AslMode, AslVerdict } from './aslbelgisi.ts';
 import { daysBetween } from './stock.ts';
 
 export type ReceiptType = 'sale' | 'refund';
@@ -204,6 +205,7 @@ export type SaleIssueCode =
   | 'MARKING_DUPLICATE'
   | 'MARKING_NOT_SELLABLE'
   | 'MARKING_UNKNOWN'
+  | 'MARKING_ASL'
   | 'RX_PRESCRIPTION_REQUIRED'
   | 'PRICE_OVER_LIMIT'
   | 'DISCOUNT_OVER_LIMIT';
@@ -225,8 +227,11 @@ export interface LineCheckInput {
     price: PriceContext;
   };
   /** Qatordagi har bir kod uchun: holati va qolgan birliklar (ochilgan qadoq uchun). */
-  codes: { code: string; status: MarkingStatus; unitsLeft: number }[];
+  /** `asl` — Asl Belgisi tekshiruvi natijasi (kassa keshidan), bo'lsa. Tekshirilmagan kod ichki tekshiruv bilan o'tadi. */
+  codes: { code: string; status: MarkingStatus; unitsLeft: number; asl?: { verdict: AslVerdict; message: string } }[];
   todayIso: string;
+  /** Asl Belgisi salbiy natijasi bilan nima qilinadi (tashkilot sozlamasi). Berilmasa — tekshirilmaydi. */
+  aslMode?: AslMode;
 }
 
 export function checkSaleLine(
@@ -263,6 +268,12 @@ export function checkSaleLine(
         (policy.requireMarkingCodes ? block : warn)('MARKING_UNKNOWN', 'Markirovka kodi kirim qilinmagan (bazada topilmadi)');
       } else if (c.status !== 'in_stock' && c.status !== 'opened') {
         block('MARKING_NOT_SELLABLE', 'Markirovka kodi avval sotilgan yoki muomaladan chiqarilgan');
+      }
+    }
+    // Asl Belgisi: faqat aniq salbiy javob hisobga olinadi. Javob kelmagan (oflayn) kod to'xtatilmaydi — 8-qoida.
+    if (input.aslMode && input.aslMode !== 'off') {
+      for (const c of codes) {
+        if (c.asl?.verdict === 'negative') (input.aslMode === 'block' ? block : warn)('MARKING_ASL', `Asl Belgisi: ${c.asl.message}`);
       }
     }
     const coverable = codes

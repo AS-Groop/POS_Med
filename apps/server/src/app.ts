@@ -8,6 +8,7 @@ import { registerAdminRoutes } from './modules/admin.ts';
 import { registerCatalogRoutes } from './modules/catalog.ts';
 import { registerDocumentRoutes } from './modules/documents.ts';
 import { registerEdoRoutes } from './modules/edo.ts';
+import { registerMarkirovkaRoutes } from './modules/markirovka.ts';
 import { registerPosRoutes } from './modules/pos.ts';
 import { registerWarehouseRoutes } from './modules/warehouse.ts';
 
@@ -28,6 +29,7 @@ export async function buildApp(db: Db, config: AppConfig, options: BuildOptions 
   registerWarehouseRoutes(app);
   registerPosRoutes(app);
   registerEdoRoutes(app, options.edoProviderFactory);
+  registerMarkirovkaRoutes(app);
   return app;
 }
 

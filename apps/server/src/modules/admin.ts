@@ -139,6 +139,7 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
         salePolicy: { ...current.salePolicy, ...patch.salePolicy },
         offline: { ...current.offline, ...patch.offline },
         receipt: { ...current.receipt, ...patch.receipt },
+        aslBelgisi: { ...current.aslBelgisi, ...patch.aslBelgisi },
       };
       await q.query('update organizations set settings = $2::jsonb where id = $1', [ctx.orgId, json(next)]);
       await audit(q, ctx, 'update_settings', 'organization', ctx.orgId, { patch });

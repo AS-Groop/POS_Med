@@ -66,6 +66,8 @@ export interface ScanResult {
   kind: 'marking' | 'barcode';
   product: ProductView;
   code: { raw: string; identity: string; status: string; unitsLeft: number; batchId: string | null; expiry: string | null } | null;
+  /** Asl Belgisi tekshiruvi (tugunda kalit kiritilgan bo'lsa). unknown — javob olinmadi, ichki tekshiruv bilan davom etiladi. */
+  asl?: { verdict: 'ok' | 'negative' | 'unknown'; message: string; error: string | null; mode: 'block' | 'warn' | 'off' } | null;
 }
 
 export interface CartLine {

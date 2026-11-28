@@ -204,6 +204,9 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       if (result) {
         if (result.code && result.code.status !== 'in_stock' && result.code.status !== 'opened') {
           toast(result.code.status === 'unknown' ? 'Bu kod kirim qilinmagan' : 'Bu kod avval sotilgan yoki muomaladan chiqarilgan', true);
+        } else if (result.asl?.verdict === 'negative') {
+          // Faqat aniq salbiy javob ko'rsatiladi; javob kelmagani kassirni chalg'itmaydi (savat ichki tekshiruv bilan davom etadi).
+          toast(`Asl Belgisi: ${result.asl.message}${result.asl.mode === 'block' ? " — sotib bo'lmaydi" : ''}`, true);
         }
         addProduct(result.product, result.code ?? undefined);
       }

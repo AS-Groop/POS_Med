@@ -3,6 +3,8 @@
  * retsept siyosati) shu yerda saqlanadi va kodni o'zgartirmasdan yangilanadi.
  */
 import {
+  type AslPolicy,
+  DEFAULT_ASL_POLICY,
   DEFAULT_OFFLINE_POLICY,
   DEFAULT_PRICING_RULES,
   DEFAULT_SALE_POLICY,
@@ -29,6 +31,8 @@ export interface OrgSettings {
   salePolicy: SalePolicy;
   offline: OfflinePolicy;
   receipt: ReceiptPolicy;
+  /** Asl Belgisi tekshiruvi qoidalari (docs/ASL-BELGISI.md). */
+  aslBelgisi: AslPolicy;
 }
 
 export const DEFAULT_RECEIPT_POLICY: ReceiptPolicy = {
@@ -71,6 +75,15 @@ export const settingsPatchSchema = z
         priceRoundTo: z.number().int().min(1).max(1_000_00),
       })
       .partial(),
+    aslBelgisi: z
+      .object({
+        sale: z.enum(['block', 'warn', 'off']),
+        receipt: z.enum(['block', 'warn', 'off']),
+        saleTimeoutMs: z.number().int().min(300).max(10_000),
+        cacheMinutes: z.number().int().min(0).max(24 * 60),
+        verifyCrypto: z.boolean(),
+      })
+      .partial(),
   })
   .partial();
 
@@ -81,6 +94,7 @@ export function resolveSettings(raw: unknown): OrgSettings {
     salePolicy: { ...DEFAULT_SALE_POLICY, ...s.salePolicy },
     offline: { ...DEFAULT_OFFLINE_POLICY, ...s.offline },
     receipt: { ...DEFAULT_RECEIPT_POLICY, ...s.receipt },
+    aslBelgisi: { ...DEFAULT_ASL_POLICY, ...s.aslBelgisi },
   };
 }
 

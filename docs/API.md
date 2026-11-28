@@ -52,6 +52,13 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `GET /edo/documents` · `GET /edo/documents/:id` | `edo.use` | Hujjatlar; qatorlar va tovarga moslik |
 | `POST /edo/links` | `edo.use` | Qatorni tovar kartochkasiga bog'lash (eslab qolinadi) |
 | `POST /edo/documents/:id/create-receipt` | `stock.receive` | EHFdan kirim qoralamasi |
+| `GET /asl/connection` | `stock.read` | Asl Belgisi ulanishi: muhit, STIR, kalit muddati (`keyDaysLeft`), oxirgi tekshiruv, qoidalar. Kalit qaytarilmaydi |
+| `PUT /asl/connection` `{ env: 'stage'\|'prod', apiKey? }` · `DELETE /asl/connection` | `org.manage` | Kalitni saqlash (shifrlangan) va darhol tekshirish (§2.1.4) / o'chirish |
+| `POST /asl/connection/check` | `org.manage` | Kalitni qayta tekshirish |
+| `POST /asl/codes/check` `{ codes }` | `stock.receive` | Ixtiyoriy kodlarni tekshirish (keshsiz) |
+| `POST /asl/expand` `{ code }` | `stock.receive` | Quti (SSCC/AIC) kodidan ichidagi qadoq kodlari: `{ codes, forbidden, missing }` |
+| `GET /asl/product?gtin=` · `GET /asl/party/:tin` | `catalog.read` · `stock.read` | Asl Belgisidagi tovar tavsifi (§10.2) · kontragent holati (§12.1) |
+| `POST /documents/:id/asl-check` | `stock.receive` | Kirim kodlarini tekshirish: `{ lines[{ lineNo, results[{ code, verdict, issues }] }], summary, policy, error? }`; natija keshga yoziladi va o'tkazishda ishlatiladi |
 
 | `GET /node/status` | kirgan | Markazga ulanish va obuna holati |
 | `POST /node/enroll` `{ hubUrl, code }` | `org.manage` | Tugunni markaziy serverga ulash (bir martalik kod) |
@@ -70,16 +77,18 @@ Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_o
 | `POST /pos/activate` `{ code, appVersion? }` | Faollashtirish kodini doimiy tokenga almashtiradi (ochiq) |
 | `GET /pos/sync?cursor=&appVersion=` | `SyncPullResponse`: sozlamalar, tovarlar, shtrix-kodlar, partiyalar, qoldiq, kodlar, kassirlar, yangi kursor |
 | `POST /pos/push` `{ events: PosEvent[] }` | `PosPushResult`: har bir hodisa uchun `accepted` / `duplicate` / `retry` / `rejected` va ogohlantirishlar |
+| `POST /pos/asl-check` `{ codes }` | `PosAslCheckResponse`: har bir kod uchun `verdict` (`ok`/`negative`/`unknown`), sabablar, `source` (`api`/`cache`/`none`). Tugun Asl Belgisini `saleTimeoutMs` dan ortiq kutmaydi |
 
 Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING`, `MARKING_UNKNOWN`, `MARKING_UNREADABLE`, `TOTAL_MISMATCH`,
 `EXPIRED_SOLD`, `BLOCKED_SOLD`, `PRICE_OVER_LIMIT`, `RX_WITHOUT_PRESCRIPTION`, `REFUND_EXCEEDS_SALE`, `REFUND_LINE_UNKNOWN`,
-`CASH_DISCREPANCY`, `POS_EVENT_REJECTED`, `SHORT_EXPIRY_RECEIVED`.
+`CASH_DISCREPANCY`, `POS_EVENT_REJECTED`, `SHORT_EXPIRY_RECEIVED`, `ASL_SOLD_NEGATIVE` (Asl Belgisida salbiy kod sotilgan),
+`ASL_RECEIPT_NEGATIVE` (salbiy kod "ogohlantirish" rejimida kirim qilingan). O'tkazish xatosi: `ASL_NEGATIVE` ("to'xtatish" rejimida).
 
 ## Kassaning lokal API si (`127.0.0.1:4310`, faqat kassir ekrani uchun)
 
 `GET /api/bootstrap` (sessiya cookie sini beradi), `GET /api/status`, `POST /api/activate`, `POST /api/sync`, `POST /api/login`, `POST /api/logout`,
 `POST /api/shift/open`, `POST /api/shift/close`, `GET /api/shift/report`, `POST /api/cash`, `GET /api/search?q=`, `GET /api/analogs/:id`,
-`POST /api/scan`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
+`POST /api/scan` (markirovka kodida javobga `asl` qo'shiladi), `POST /api/asl-check`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
 `GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/http.ts`.
 
 ## Markaziy server (`apps/hub`, standart port 3100)

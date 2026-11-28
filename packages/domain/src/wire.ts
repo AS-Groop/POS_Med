@@ -8,6 +8,28 @@ import type { OfflinePolicy } from './offline.ts';
 import type { MarkingStatus, Payment, Prescription, ReceiptType, SalePolicy } from './sale.ts';
 import type { Role } from './roles.ts';
 import type { LicenseStage } from './license.ts';
+import type { AslIssue, AslPolicy, AslVerdict } from './aslbelgisi.ts';
+
+/** Kassa → tugun: sotuvdan oldin kodlarni Asl Belgisida tekshirish (POST /pos/asl-check). */
+export interface PosAslCheckRequest {
+  codes: string[];
+}
+export interface PosAslCheckResult {
+  /** GTIN + seriya (marking_codes kaliti). */
+  identity: string;
+  verdict: AslVerdict;
+  issues: AslIssue[];
+  checkedAt: string | null;
+  /** api — hozir so'raldi; cache — yaqinda tekshirilgan; none — tekshirib bo'lmadi. */
+  source: 'api' | 'cache' | 'none';
+}
+export interface PosAslCheckResponse {
+  /** false — tugunda Asl Belgisi ulanmagan (kalit yo'q) yoki tekshiruv o'chirilgan. */
+  enabled: boolean;
+  results: PosAslCheckResult[];
+  /** Tekshirib bo'lmagan bo'lsa sababi (internet, kalit muddati...). */
+  error?: string;
+}
 
 export type ControlledKind = 'none' | 'narcotic' | 'psychotropic' | 'potent';
 export type StorageCondition = 'room' | 'cool' | 'fridge' | 'freezer';
@@ -71,6 +93,11 @@ export interface RegisterConfig {
   pricing: PricingRules;
   salePolicy: SalePolicy;
   offline: OfflinePolicy;
+  /**
+   * Asl Belgisi tekshiruvi. `enabled` — tugunda API kaliti kiritilgan. Eski tugundan kelgan sozlamada bo'lmasligi mumkin,
+   * shuning uchun kassa uni `DEFAULT_ASL_POLICY` bilan to'ldiradi.
+   */
+  asl?: AslPolicy & { enabled: boolean };
   /**
    * Obuna holati. null — litsenziya nazorati o'chirilgan (ishlab chiqish). Kassa tugun bilan aloqasiz
    * qolsa ham `salesBlockedAt` vaqti kelganda sotuvni o'zi to'xtatadi.

@@ -14,6 +14,13 @@ Bu yerda qoida qisqacha, kodda qayerda amalga oshirilgani va qanday sozlanishi y
 
 ## Markirovka (Asl Belgisi)
 
+Asl Belgisi Open API bilan bog'lanish: `docs/ASL-BELGISI.md` (13-bo'lim — amalga oshirilgani, qoralama, haqiqiy tizimda sinalmagan).
+Quyidagilar ichki hisob qoidalari; Asl Belgisi tekshiruvi ularning USTIGA qo'shiladi va faqat aniq salbiy javobda ishlaydi:
+- Kassa: kod skanerlanganda tugun orqali egalik/holat so'raladi (`saleTimeoutMs`); salbiy → `MARKING_ASL` (sozlama `aslBelgisi.sale`: block/warn/off).
+- Kirim: «Asl Belgisida tekshirish» natijasi o'tkazishda ishlatiladi (`aslBelgisi.receipt`); tekshirilmagan kod to'xtatilmaydi.
+- Chekdagi `label` — `fiscalLabel()`, 31 belgi.
+
+
 - Har bir qadoq kodi kirimda saqlanadi (`marking_codes`, kalit = GTIN + seriya raqami), chekda ko'rsatiladi va sotilgach `sold` bo'ladi.
 - Kod to'liq holda (skanerdan o'qilganidek) saqlanadi va chekka/EHFga shunday uzatiladi.
 - Kirim: markirovkalangan tovarda kodlar soni = qadoqlar soni; koddagi GTIN tovar shtrix-kodiga, koddagi muddat (AI 17) qatordagi muddatga mos kelishi kerak; kod avval kirim qilinmagan bo'lishi kerak.
@@ -70,7 +77,9 @@ Bular tadqiqotda aniqlanmagan yoki manbalar zid; kodda taxmin sozlama sifatida q
 1. Ustama QQSsiz baza narxdan hisoblanadi deb qabul qilingan — huquqshunos bilan tasdiqlash kerak.
 2. Referent narx QQS bilan yoki QQSsiz e'lon qilinishi (`pricing.referentIncludesVat`, standart: QQS bilan).
 3. Oflayn chegara: texnik talabda 24 soat, ayrim manbalarda 48 soat (`offline.limitHours`).
-4. Ochilgan (qisman sotilgan) markirovkali qadoq kodini chekda qanday ko'rsatish — operator qoidasiga bog'liq.
+4. ~~Ochilgan (qisman sotilgan) markirovkali qadoq kodini chekda qanday ko'rsatish~~ — javob bor (Asl Belgisi sotuv tavsiyalari v5.0, §4.3):
+   chek qatorida qadoq kodi + qadoq MXIK + sotilgan birlik o'lchov kodi + miqdor; ulushni OFD hisoblaydi. Batafsil `docs/ASL-BELGISI.md` 12.4.
+   Qolgani: tovar kartochkasida o'lchov birligi kodi yo'q — fiskal modul bilan qo'shiladi.
 5. Retseptsiz Rx sotuvni kassa bloklashi rasmiy talabmi — hozir standart: bloklaydi.
 6. Markirovka jarimalari shkalasi (0,2–2% yoki 2/20%) — huquqshunos bilan.
 7. Bemor ma'lumotini saqlash (elektron retsept paydo bo'lgach): shaxsga doir ma'lumotlar O'zbekiston hududidagi serverda bo'lishi talabi.

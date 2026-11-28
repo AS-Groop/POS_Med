@@ -1,4 +1,4 @@
-import { computePriceLimits, effectiveMarkupBp, formatUnits, suggestRetailPrice, tryParseMarkingCode, validateRetailPrice } from '@pos-med/domain';
+import { computePriceLimits, effectiveMarkupBp, formatUnits, isAggregateCode, suggestRetailPrice, tryParseMarkingCode, validateRetailPrice } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../App.tsx';
@@ -114,17 +114,78 @@ function Picker(props: { placeholder: string; search: (q: string) => Promise<any
 function CodesDialog(props: { line: any; readOnly: boolean; onClose: () => void; onSave: (codes: string[]) => void }) {
   const [text, setText] = useState<string>((props.line.codes ?? []).join('\n'));
   const ref = useRef<HTMLTextAreaElement>(null);
-  const codes = useMemo(() => [...new Set(text.split('\n').map((s) => s.trim()).filter(Boolean))], [text]);
+  const all = useMemo(() => [...new Set(text.split('\n').map((s) => s.trim()).filter(Boolean))], [text]);
+  const boxes = all.filter((c) => isAggregateCode(c));
+  const codes = all.filter((c) => !isAggregateCode(c));
   const bad = codes.filter((c) => !tryParseMarkingCode(c)).length;
   const packs = Math.ceil(props.line.units / props.line.packSize);
+  const toast = useToast();
+  const [busy, run] = useAction();
+  // Transport quti (SSCC) kodi skanerlansa, ichidagi qadoq kodlari Asl Belgisidan olinadi (§9.3).
+  const openBoxes = () => run(async () => {
+    let next = codes;
+    const problems: string[] = [];
+    for (const box of boxes) {
+      const r = await api<{ codes: string[]; forbidden: string[]; missing: string[] }>('POST', '/asl/expand', { code: box });
+      next = [...new Set([...next, ...r.codes])];
+      if (r.forbidden.length) problems.push(`${box}: quti hali sizning STIRingizga o'tmagan`);
+      if (r.missing.length) problems.push(`${box}: Asl Belgisida topilmadi`);
+    }
+    setText([...next, ...boxes.filter((b) => problems.some((x) => x.startsWith(b)))].join('\n'));
+    if (problems.length) toast(problems.join('; '), true);
+  });
   return (
-    <Modal title={`Markirovka kodlari: ${props.line.productName}`} wide onClose={props.onClose} footer={<><span className="grow muted small">Skaner har bir kodni yangi qatorga kiritadi.</span><button className="btn" onClick={props.onClose}>Yopish</button>{!props.readOnly && <button className="btn primary" onClick={() => props.onSave(codes)}>Saqlash</button>}</>}>
+    <Modal title={`Markirovka kodlari: ${props.line.productName}`} wide onClose={props.onClose} footer={<><span className="grow muted small">Skaner har bir kodni yangi qatorga kiritadi. Transport quti kodini skanerlasangiz, ichidagi kodlarni Asl Belgisidan olish mumkin.</span><button className="btn" onClick={props.onClose}>Yopish</button>{!props.readOnly && <button className="btn primary" disabled={boxes.length > 0} title={boxes.length > 0 ? 'Avval qutilarni oching' : undefined} onClick={() => props.onSave(codes)}>Saqlash</button>}</>}>
       <div className="stack">
         <div className="row wrap">
           <span className={`badge ${codes.length === packs ? 'ok' : 'warn'}`}>Kodlar: {codes.length} / qadoqlar: {packs}</span>
           {bad > 0 && <span className="badge danger">O'qilmagan: {bad}</span>}
+          {boxes.length > 0 && <span className="badge info">Quti kodlari: {boxes.length}</span>}
+          {boxes.length > 0 && !props.readOnly && <button className="btn sm" disabled={busy} onClick={openBoxes} title="Asl Belgisidan quti ichidagi qadoq kodlarini olish">Qutilarni ochish</button>}
         </div>
         <textarea ref={ref} className="input" rows={14} style={{ fontFamily: 'Consolas, monospace', fontSize: 12 }} value={text} readOnly={props.readOnly} autoFocus placeholder="Har bir qadoqdagi DataMatrix kodni skanerlang" onChange={(e) => setText(e.target.value)} />
+      </div>
+    </Modal>
+  );
+}
+
+const VERDICT: Record<string, { cls: string; label: string }> = { ok: { cls: 'ok', label: 'Tasdiqlandi' }, negative: { cls: 'danger', label: 'Salbiy' }, unknown: { cls: '', label: 'Tekshirilmadi' } };
+
+/** Kirim kodlarining Asl Belgisi tekshiruvi natijasi (egalik, holat, muddat, seriya). */
+function AslResultDialog(props: { result: any; onClose: () => void }) {
+  const { result } = props;
+  return (
+    <Modal title="Asl Belgisi tekshiruvi" wide onClose={props.onClose} footer={<button className="btn" onClick={props.onClose}>Yopish</button>}>
+      <div className="stack">
+        <div className="row wrap">
+          <span className="badge ok">Tasdiqlandi: {result.summary.ok}</span>
+          <span className={`badge ${result.summary.negative ? 'danger' : ''}`}>Salbiy: {result.summary.negative}</span>
+          {result.summary.unknown > 0 && <span className="badge warn">Tekshirilmadi: {result.summary.unknown}</span>}
+        </div>
+        {result.error && <div className="alert warn small">{result.error}. Tekshirilmagan kodlar kirimni to'xtatmaydi; keyinroq qayta tekshirishingiz mumkin.</div>}
+        {result.summary.negative > 0 && (
+          <div className={`alert ${result.policy === 'block' ? 'danger' : 'warn'} small`}>
+            {result.policy === 'block'
+              ? "Sozlamaga ko'ra salbiy natijali kodlar bilan kirim o'tkazilmaydi. Yetkazib beruvchi EHF ni yuborib, siz uni qabul qilganingizdan keyin qayta tekshiring yoki kodni olib tashlang."
+              : "Salbiy natijali kodlar bilan ham kirim o'tkaziladi, lekin ogohlantirish yoziladi. Kod hali sizga o'tmagan bo'lsa, sotuvda ham muammo bo'ladi."}
+          </div>
+        )}
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>#</th><th>Tovar</th><th>Kod</th><th>Natija</th><th>Izoh</th></tr></thead>
+            <tbody>
+              {result.lines.flatMap((l: any) => l.results.map((r: any, k: number) => (
+                <tr key={`${l.lineNo}-${k}`}>
+                  <td className="muted">{l.lineNo}</td>
+                  <td>{l.productName}</td>
+                  <td style={{ fontFamily: 'Consolas, monospace', fontSize: 11, wordBreak: 'break-all' }}>{(r.code as string).split('\u001d')[0]}</td>
+                  <td><span className={`badge ${VERDICT[r.verdict]!.cls}`}>{VERDICT[r.verdict]!.label}</span></td>
+                  <td className="small">{r.issues.map((i: any, n: number) => <div key={n} style={{ color: i.severity === 'negative' ? 'var(--danger)' : 'var(--muted)' }}>{i.message}</div>)}</td>
+                </tr>
+              )))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </Modal>
   );
@@ -155,6 +216,7 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
   const [busy, run] = useAction();
   const [doc, setDoc] = useState<any | null>(null);
   const [codesFor, setCodesFor] = useState<number | null>(null);
+  const [aslResult, setAslResult] = useState<any | null>(null);
   const partners = useLoad<{ items: any[] }>(kind === 'receipt' || kind === 'supplier_return' ? '/partners' : null);
   const settings = session.org.settings;
 
@@ -208,6 +270,13 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
       else await load();
     }
   });
+  // Asl Belgisi: hujjat saqlanadi, keyin barcha kodlar tekshiriladi. Natija tugunda qoladi va "O'tkazish" unga qaraydi.
+  const onAslCheck = () => run(async () => {
+    const id = await save();
+    setAslResult(await api('POST', `/documents/${id}/asl-check`));
+    if (isNew) go(`${meta.path}/${id}`);
+    else await load();
+  });
   const onCancel = () => confirm(doc.status === 'posted' ? 'O\'tkazilgan kirim bekor qilinsinmi? Qoldiq qaytariladi.' : 'Qoralama bekor qilinsinmi?') && run(async () => {
     await api('POST', `/documents/${props.id}/cancel`);
     await load();
@@ -236,6 +305,7 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
         </div>
         <div className="row">
           {!readOnly && <button className="btn" disabled={busy} onClick={onSave}>Saqlash</button>}
+          {!readOnly && isReceipt && doc.lines.some((l: any) => (l.codes?.length ?? 0) > 0) && <button className="btn" disabled={busy} onClick={onAslCheck} title="Kodlar sizning STIRingizga o'tganini, holati va muddatini Asl Belgisida tekshirish">Asl Belgisida tekshirish</button>}
           {!readOnly && <button className="btn primary" disabled={busy || doc.lines.length === 0} onClick={onPost}>O'tkazish</button>}
           {!isNew && allowed(session, meta.permission) && (doc.status === 'draft' || (doc.status === 'posted' && isReceipt)) && <button className="btn danger" disabled={busy} onClick={onCancel}>Bekor qilish</button>}
         </div>
@@ -329,6 +399,7 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
       </div>
 
       {isReceipt && <div className="row spread"><span className="muted small">EHFda yaroqlilik muddati bo'lmaydi: uni har bir qatorda kiriting yoki DataMatrix koddan olinganini tekshiring.</span><span>Kirim summasi: <b>{money(Math.round(totalPurchase))}</b> so'm</span></div>}
+      {aslResult && <AslResultDialog result={aslResult} onClose={() => setAslResult(null)} />}
       {codesFor !== null && doc.lines[codesFor] && <CodesDialog line={doc.lines[codesFor]} readOnly={readOnly} onClose={() => setCodesFor(null)} onSave={(codes) => {
         // Koddagi yaroqlilik muddati (AI 17) qatorda hali kiritilmagan bo'lsa, avtomatik to'ldiriladi.
         const expiry = codes.map((c) => tryParseMarkingCode(c)?.expiry).find(Boolean);

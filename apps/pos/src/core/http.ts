@@ -119,7 +119,15 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return engine.catalog(q.offset, q.limit);
   });
   app.get('/api/analogs/:id', async (req) => ({ items: engine.analogs(z.object({ id: z.string().uuid() }).parse(req.params).id) }));
-  app.post('/api/scan', async (req) => engine.scan(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input));
+  // Markirovka kodi skanerlanganda Asl Belgisi tekshiruvi ham shu so'rovda (qisqa kutish bilan) bajariladi.
+  app.post('/api/scan', async (req) => {
+    const result = engine.scan(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input);
+    if (result.kind !== 'marking' || !result.code) return { ...result, asl: null };
+    const check = await engine.aslCheck([result.code.raw]);
+    const r = check.results[0];
+    return { ...result, asl: check.enabled ? { verdict: r?.verdict ?? 'unknown', message: r?.message ?? '', error: check.error ?? null, mode: engine.aslPolicy().sale } : null };
+  });
+  app.post('/api/asl-check', async (req) => engine.aslCheck(z.object({ codes: z.array(z.string().min(1).max(400)).min(1).max(200) }).parse(req.body).codes));
   app.post('/api/quote', async (req) => engine.quote(zCart.parse(req.body) as Cart));
   app.post('/api/checkout', async (req) => {
     const body = z.object({ cart: zCart, payments: z.array(zPayment).min(1).max(5) }).parse(req.body);

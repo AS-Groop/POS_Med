@@ -21,6 +21,8 @@ export interface AppConfig {
   now?: () => Date;
   /** Testlarda markaziy serverga so'rovlarni yo'naltirish uchun. */
   hubFetch?: typeof fetch;
+  /** Testlarda Asl Belgisi API ga so'rovlarni soxta serverga yo'naltirish uchun. */
+  aslFetch?: typeof fetch;
 }
 
 export interface UserCtx {

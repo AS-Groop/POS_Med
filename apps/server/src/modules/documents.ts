@@ -29,6 +29,7 @@ import {
   zUuid,
 } from '../http.ts';
 import { type OrgSettings, loadSettings } from '../settings.ts';
+import { aslSummary, loadAslChecks } from '../markirovka/service.ts';
 import { applyMovement, consumeCodes, identitiesOf, loadCodes } from '../stock.ts';
 
 export const DOC_KINDS = ['receipt', 'transfer', 'write_off', 'supplier_return', 'inventory'] as const;
@@ -240,7 +241,25 @@ async function postReceipt(q: Queryable, ctx: UserCtx, doc: DocRow, lines: LineR
 
   const existing = await loadCodes(q, [...seenCodes]);
   if (existing.size > 0) errors.push({ line: null, code: 'MARKING_EXISTS', message: `${existing.size} ta markirovka kodi avval kirim qilingan` });
+
+  // Asl Belgisi: tarmoqqa chiqilmaydi — "Asl Belgisida tekshirish" natijasi (kesh) ishlatiladi. Tekshirilmagan kod to'xtatilmaydi.
+  const aslNegative: { lineNo: number; name: string; identity: string; message: string }[] = [];
+  if (settings.aslBelgisi.receipt !== 'off') {
+    const checks = await loadAslChecks(q, [...seenCodes]);
+    for (const { line, product, codes } of prepared) {
+      for (const identity of codes.keys()) {
+        const c = checks.get(identity);
+        if (c?.verdict === 'negative') aslNegative.push({ lineNo: line.line_no, name: product.trade_name, identity, message: aslSummary(c.issues) });
+      }
+    }
+    if (settings.aslBelgisi.receipt === 'block') {
+      for (const n of aslNegative) errors.push({ line: n.lineNo, code: 'ASL_NEGATIVE', message: `${n.name}: Asl Belgisi — ${n.message}` });
+    }
+  }
   if (errors.length) return;
+  if (aslNegative.length) {
+    await raiseAlert(q, ctx.orgId, doc.branch_id, 'ASL_RECEIPT_NEGATIVE', 'warning', `Kirim ${doc.number}: ${aslNegative.length} ta kod Asl Belgisi tekshiruvidan o'tmagan holda qabul qilindi (${aslNegative[0]!.name}: ${aslNegative[0]!.message})`, { documentId: doc.id, codes: aslNegative });
+  }
 
   let totalPurchase = 0;
   let totalRetail = 0;

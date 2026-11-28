@@ -34,24 +34,28 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 10. **Chek printeri xatosi sotuvni to'xtatmaydi.** Chop etish faqat `ReceiptPrinter` (apps/pos/src/core/printer.ts) orqali, xom ESC/POS;
    `window.print()` asosiy yo'l emas. Lotin chek matn bo'lib, kirill bor chek rasm bo'lib ketadi (`needsImage`, `RENDER` + `encodeEscPosRaster`); printer kod sahifalariga tayanilmaydi. Skaner kiritmasi `ui/scanner.ts` dagi
    `useScannerWedge` orqali (fizik tugma `e.code` bo'yicha — klaviatura tartibiga bog'liq emas). Batafsil: `docs/QURILMALAR.md`.
+11. **Asl Belgisi tekshiruvi kassani kutdirmaydi.** Tarmoq faqat tugunda va tranzaksiyadan tashqarida; kassa `saleTimeoutMs` dan ortiq kutmaydi;
+   javob yo'q — ichki tekshiruv bilan davom etiladi. Kirimni o'tkazish va sotuvni qayd qilish faqat keshga (`asl_code_checks`) qaraydi.
+   API kaliti hech qachon javobda, jurnalda yoki kassada bo'lmaydi. Haqiqiy tizimda sinalmagan — `docs/ASL-BELGISI.md` 13-bo'lim.
 
 ## Tuzilma
 
 ```
 packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, markaz ham AYNAN shu kodni ishlatadi.
-                  money, gs1 (DataMatrix), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari)
+                  money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari)
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi)
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
-                  src/edo/* (Didox), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
+                  src/edo/* (Didox), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
                   App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish, scanner.ts)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
-docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner)
+docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner),
+                  ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
                   screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
@@ -98,4 +102,4 @@ To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi
 tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
 uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), HTTPS va joylashtirish, Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
-to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.
+to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.

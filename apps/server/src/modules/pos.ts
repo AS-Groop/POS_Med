@@ -25,6 +25,7 @@ import {
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import { type App, type RegisterCtx, audit, parse, raiseAlert, requireRegister, zMoney, zUuid } from '../http.ts';
+import { aslSummary, loadAslChecks } from '../markirovka/service.ts';
 import { loadSettings } from '../settings.ts';
 import { applyMovement, consumeCodes, identitiesOf, loadCodes } from '../stock.ts';
 
@@ -207,6 +208,14 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
         else if (row.status !== 'in_stock' && row.status !== 'opened') await alert('MARKING_DOUBLE_SALE', 'critical', `${batch.trade_name}: kod avval sotilgan yoki muomaladan chiqqan`, { identity, status: row.status });
         else usable.push(row);
       }
+      // Asl Belgisi: kassada salbiy natija bilan (ogohlantirish rejimida yoki oflayn tekshiruvdan keyin) sotilgan kod.
+      if (settings.aslBelgisi.sale !== 'off' && identities.length) {
+        const checks = await loadAslChecks(q, identities);
+        for (const identity of identities) {
+          const c = checks.get(identity);
+          if (c?.verdict === 'negative') await alert('ASL_SOLD_NEGATIVE', 'warning', `${batch.trade_name}: Asl Belgisi tekshiruvidan o'tmagan kod sotilgan — ${aslSummary(c.issues)}`, { identity });
+        }
+      }
       const uncovered = await consumeCodes(q, usable, l.units, 'sold', sale.id);
       if (batch.marked && uncovered > 0 && settings.salePolicy.requireMarkingCodes) {
         await alert('MARKING_MISSING', 'critical', `${batch.trade_name}: markirovka kodisiz sotilgan (${uncovered} birlik)`);
@@ -287,6 +296,7 @@ export function registerPosRoutes({ http, db, license }: App): void {
         branchId: reg.branchId, branchName: branch.name, branchAddress: branch.address,
         saleLocationId: reg.saleLocationId, quarantineLocationId: reg.quarantineLocationId,
         pricing: settings.pricing, salePolicy: settings.salePolicy, offline: settings.offline,
+        asl: { ...settings.aslBelgisi, enabled: (await q.query("select 1 from asl_connections where org_id = $1 and api_key_enc is not null", [reg.orgId])).rows.length > 0 },
         license: ls ? { stage: ls.stage, warning: ls.warning, paidUntil: ls.paidUntil, salesBlockedAt: ls.salesBlockedAt, message: ls.message } : null,
       };
 

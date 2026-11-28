@@ -22,7 +22,7 @@
  * paydo bo'lganda shu interfeysning uchinchi amalga oshirilishi yoziladi; kassaning
  * qolgan kodi o'zgarmaydi.
  */
-import type { BasisPoints, CardType, FiscalOutcome, PaymentMethod, ReceiptType, Tiyin } from '@pos-med/domain';
+import { type BasisPoints, type CardType, type FiscalOutcome, type PaymentMethod, type ReceiptType, type Tiyin, validateFiscalLabel } from '@pos-med/domain';
 
 /** Chekning operator talab qiladigan rekvizitlari (943-son qaror; ofd.uz sxemasi). */
 export interface FiscalReceiptRequest {
@@ -54,6 +54,12 @@ export interface FiscalReceiptItem {
   barcode: string | null;
   /** Markirovka kodlari (to'liq, skanerdan o'qilganidek). */
   markingCodes: string[];
+  /**
+   * Chekning `label` rekviziti uchun identifikatsiya kodlari (01+GTIN+21+seriya, dorilarda 31 belgi) — Asl Belgisi sotuv
+   * tavsiyalari v5.0, A varianti; `fiscalLabel()` bilan hosil qilinadi. Sotuv Asl Belgisiga FAQAT shu orqali yetadi.
+   * A variantida bitta qadoq = bitta chek qatori: haqiqiy modul (OFD protokoli kelgach) qatorni shu kodlar bo'yicha bo'ladi.
+   */
+  markingLabels: string[];
   unitName: string;
   /** Miqdor: baza birlikda va qadoq hajmi (kasr qadoqni ifodalash uchun). */
   units: number;
@@ -119,6 +125,11 @@ export function validateFiscalRequest(req: FiscalReceiptRequest): string[] {
     if (!/^\d{17}$/.test(item.mxikCode)) errors.push(`${i + 1}-qator: MXIK kodi 17 raqam bo'lishi kerak ("${item.name}")`);
     if (!item.packageCode) errors.push(`${i + 1}-qator: qadoq kodi yo'q ("${item.name}")`);
     if (item.total < 0 || item.units <= 0) errors.push(`${i + 1}-qator: miqdor yoki summa noto'g'ri`);
+    if (item.markingLabels.length !== item.markingCodes.length) errors.push(`${i + 1}-qator: markirovka kodlari chek uchun o'qilmadi ("${item.name}")`);
+    for (const label of item.markingLabels) {
+      const problem = validateFiscalLabel(label);
+      if (problem) errors.push(`${i + 1}-qator: markirovka kodi (label) noto'g'ri — ${problem}`);
+    }
   }
   const paid = req.payments.reduce((a, p) => a + p.amount, 0);
   if (paid !== req.total) errors.push("To'lovlar yig'indisi chek summasiga teng emas");

@@ -20,7 +20,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown): Promise<T> {
+export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const token = getToken();
   let response: Response;
   try {

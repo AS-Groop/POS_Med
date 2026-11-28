@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { LOCATION_KIND, type Session, api, download, todayIso, useLoad } from '../api.ts';
 
 export function AdminPage(props: { session: Session }) {
-  const [tab, setTab] = useState<'users' | 'registers' | 'structure' | 'rules' | 'node'>('users');
-  const tabs: [typeof tab, string][] = [['users', 'Foydalanuvchilar'], ['registers', 'Kassalar'], ['structure', 'Filiallar va joylar'], ['rules', 'Qoidalar'], ['node', 'Obuna va ulanish']];
+  const [tab, setTab] = useState<'users' | 'registers' | 'structure' | 'rules' | 'asl' | 'node'>('users');
+  const tabs: [typeof tab, string][] = [['users', 'Foydalanuvchilar'], ['registers', 'Kassalar'], ['structure', 'Filiallar va joylar'], ['rules', 'Qoidalar'], ['asl', 'Asl Belgisi'], ['node', 'Obuna va ulanish']];
   return (
     <div>
       <div className="page-head"><h1>Sozlamalar</h1></div>
@@ -14,6 +14,7 @@ export function AdminPage(props: { session: Session }) {
       {tab === 'registers' && <Registers session={props.session} />}
       {tab === 'structure' && <Structure session={props.session} />}
       {tab === 'rules' && <Rules session={props.session} />}
+      {tab === 'asl' && <AslPanel />}
       {tab === 'node' && <NodePanel />}
     </div>
   );
@@ -197,6 +198,85 @@ function Rules(props: { session: Session }) {
         {bool('receipt', 'requireMarkingCodes', 'Markirovkalangan tovar kirimida har bir qadoq kodi majburiy')}
       </div>
       <div><button className="btn primary" disabled={busy} onClick={() => run(async () => { await api('PATCH', '/org/settings', s); }, 'Qoidalar saqlandi')}>Saqlash</button></div>
+    </div>
+  );
+}
+
+const ASL_MODE: [string, string][] = [['warn', 'Faqat ogohlantirish'], ['block', "To'xtatish (sotmaslik / o'tkazmaslik)"], ['off', 'Tekshirmaslik']];
+
+/**
+ * Asl Belgisi (milliy markirovka) ulanishi: dorixonaning API kaliti va tekshiruv qoidalari.
+ * Kalit faqat shifrlangan holda tugunda saqlanadi, qayta ko'rsatilmaydi va kassaga tushmaydi.
+ */
+function AslPanel() {
+  const { data, reload } = useLoad<any>('/asl/connection');
+  const [env, setEnv] = useState<string | null>(null);
+  const [apiKey, setApiKey] = useState('');
+  const [policy, setPolicy] = useState<any | null>(null);
+  const [busy, run] = useAction();
+  if (!data) return <div className="empty">Yuklanmoqda…</div>;
+  const p = policy ?? data.policy;
+  const currentEnv = env ?? data.env ?? 'stage';
+  const save = () => run(async () => {
+    await api('PUT', '/asl/connection', { env: currentEnv, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) });
+    setApiKey('');
+    reload();
+  }, 'Saqlandi');
+  const expiring = data.configured && data.keyDaysLeft !== null && data.keyDaysLeft <= 14;
+  return (
+    <div className="stack">
+      <div className="card stack">
+        <div className="row spread">
+          <h2>Ulanish</h2>
+          {!data.configured ? <span className="badge">Ulanmagan</span> : data.lastCheckOk ? <span className="badge ok">Kalit tasdiqlangan</span> : <span className="badge danger">Kalit tasdiqlanmagan</span>}
+        </div>
+        <div className="alert info small">
+          Asl Belgisi bilan bog'lanish <b>sinov holatida</b>: haqiqiy tizimda hali sinalmagan. Ulanmagan bo'lsa ham kassa va kirim avvalgidek ichki tekshiruv bilan ishlaydi;
+          internet bo'lmaganda kassa kutib qolmaydi. Sotilgan kod Asl Belgisiga fiskal chek orqali boradi (bu yerdan emas).
+        </div>
+        {data.configured && (
+          <div className="grid4">
+            <div className="stat"><span className="label">Muhit</span><b>{data.env === 'prod' ? 'Ishchi' : 'Sinov'}</b></div>
+            <div className="stat"><span className="label">Tashkilot STIRi</span><b>{data.tin}</b></div>
+            <div className="stat"><span className="label">Kalit amal qiladi</span><b>{data.keyExpiresOn ? `${dateTimeUz(data.keyExpiresOn)}${data.keyDaysLeft !== null ? ` (${data.keyDaysLeft} kun)` : ''}` : '—'}</b></div>
+            <div className="stat"><span className="label">Oxirgi tekshiruv</span><b>{data.lastCheckAt ? dateTimeUz(data.lastCheckAt) : '—'}</b></div>
+          </div>
+        )}
+        {data.lastError && <div className="alert danger small">{data.lastError}</div>}
+        {expiring && <div className="alert warn small">API kaliti muddati tugashiga {data.keyDaysLeft} kun qoldi. Asl Belgisi shaxsiy kabinetida yangi kalit yaratib, shu yerga kiriting.</div>}
+        <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+          <Field label="Muhit">
+            <select className="input" value={currentEnv} onChange={(e) => setEnv(e.target.value)}>
+              <option value="stage">Sinov (xtrace.stage.aslbelgisi.uz)</option>
+              <option value="prod">Ishchi (xtrace.aslbelgisi.uz)</option>
+            </select>
+          </Field>
+          <div className="grow" style={{ minWidth: 260 }}>
+            <Field label="API kaliti">
+              <input className="input" type="password" autoComplete="off" value={apiKey} placeholder={data.configured ? "o'zgartirmaslik uchun bo'sh qoldiring" : ''} onChange={(e) => setApiKey(e.target.value)} />
+            </Field>
+          </div>
+        </div>
+        <p className="muted small">Kalit Asl Belgisi shaxsiy kabinetida yaratiladi: Profil → Tashkilot → Foydalanuvchilar → API kalitlar. Kalit qiymatini kiriting (kalit ID sini emas); u 90 kungacha amal qiladi va faqat bir marta ko'rsatiladi.</p>
+        <div className="row wrap">
+          <button className="btn primary" disabled={busy || (!data.configured && !apiKey.trim())} onClick={save}>Saqlash va tekshirish</button>
+          {data.configured && <button className="btn" disabled={busy} onClick={() => run(async () => { await api('POST', '/asl/connection/check'); reload(); })}>Qayta tekshirish</button>}
+          {data.configured && <button className="btn danger" disabled={busy} onClick={() => confirm("Asl Belgisi kaliti o'chirilsinmi? Tekshiruv to'xtaydi, kassa ichki tekshiruv bilan ishlaydi.") && run(async () => { await api('DELETE', '/asl/connection'); reload(); }, "O'chirildi")}>O'chirish</button>}
+        </div>
+      </div>
+
+      <div className="card stack">
+        <h2>Tekshiruv qoidalari</h2>
+        <p className="muted small">Faqat Asl Belgisining aniq salbiy javobi hisobga olinadi (kod sotilgan, boshqa tashkilot nomida, ro'yxatda yo'q, hisobdan chiqarilgan...). Javob kelmasa — tekshiruvsiz davom etiladi.</p>
+        <div className="grid3">
+          <Field label="Kassada salbiy natija"><select className="input" value={p.sale} onChange={(e) => setPolicy({ ...p, sale: e.target.value })}>{ASL_MODE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Kirimda salbiy natija"><select className="input" value={p.receipt} onChange={(e) => setPolicy({ ...p, receipt: e.target.value })}>{ASL_MODE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Kassa javobni kutadi, soniya" hint="Shundan keyin chek tekshiruvsiz davom etadi"><input className="input num" type="number" step="0.5" min="0.3" max="10" value={p.saleTimeoutMs / 1000} onChange={(e) => setPolicy({ ...p, saleTimeoutMs: Math.round(Number(e.target.value) * 1000) })} /></Field>
+          <Field label="Natija yangi hisoblanadi, daqiqa"><input className="input num" type="number" min="0" value={p.cacheMinutes} onChange={(e) => setPolicy({ ...p, cacheMinutes: Math.round(Number(e.target.value)) })} /></Field>
+        </div>
+        <label className="check"><input type="checkbox" checked={p.verifyCrypto} onChange={(e) => setPolicy({ ...p, verifyCrypto: e.target.checked })} />Kodning himoya qismini (kripto-dum) ham tekshirish — Asl Belgisi foydalanuvchisida «Observer Marking Codes» roli kerak</label>
+        <div><button className="btn primary" disabled={busy || !policy} onClick={() => run(async () => { await api('PATCH', '/org/settings', { aslBelgisi: policy }); setPolicy(null); reload(); }, 'Qoidalar saqlandi. Kassalarga keyingi sinxronda yetib boradi')}>Qoidalarni saqlash</button></div>
+      </div>
     </div>
   );
 }

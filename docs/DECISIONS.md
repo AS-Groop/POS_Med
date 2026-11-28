@@ -49,7 +49,24 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     o'zi so'raydi. Ichki hujjatlar (CLAUDE.md, STATUS, DOMAIN, API...) avvalgidek har o'zgarishda yuritiladi.
 22. **Smena hisoboti — ichki hujjat**, har doim "FISKAL HUJJAT EMAS" deb belgilanadi; fiskal Z-hisobot fiskal modul bilan birga keladi.
 
+## 2026-11-28 — Asl Belgisi integratsiyasi (Aziz so'rovi: kassa va ombor uchun hozir qo'shish)
+
+23. **Kalit dorixona tugunida, kassaga tushmaydi.** Har bir dorixona o'z biznes-foydalanuvchi API kalitini beradi (kod egaligi uning
+    STIRiga bog'liq); kalit `asl_connections` da AES-256-GCM bilan shifrlanadi. Kassa tugundan `POST /pos/asl-check` orqali so'raydi.
+24. **Faqat aniq salbiy javob hisobga olinadi; javob yo'q bo'lsa — ichki tekshiruv.** Kassa `saleTimeoutMs` (2 s) kutadi, keyin chek
+    davom etadi (8-qoida: dorixona internetga bog'liq emas). Kirimni o'tkazish va kassadan kelgan sotuvni qayd qilish tarmoqqa
+    chiqmaydi — faqat tekshiruv keshiga (`asl_code_checks`) qaraydi.
+25. **Standart rejim — ogohlantirish (`sale = warn`, `receipt = warn`).** Qonunda (PQ-190) salbiy natija sotuvni to'xtatadi, lekin
+    integratsiya haqiqiy tizimda sinalmagan: xato javob butun dorixonani to'xtatmasligi uchun. Sinov muhitida tasdiqlangach `block`
+    ga o'tkazish — **Aziz qarori kerak** (pastdagi ro'yxatda).
+26. **Chekdagi `label` — 31 belgilik identifikatsiya kodi** (`01`+GTIN+`21`+seriya), to'liq 83 belgilik satr emas (sotuv tavsiyalari v5.0
+    tavsiyasi; GS yo'qolgan yoki qo'shimcha AI bor kodda to'liq satr buziladi). To'liq satr bazada saqlanadi (§9.4 uchun).
+27. **Sotuvda faqat egalik/holat (§9.3) so'raladi** — tezlik uchun; muddat va seriya (§9.1) kirimda solishtiriladi va faqat ma'lumot
+    sifatida ko'rsatiladi (kirim qatoridagi yozuv formati Asl Belgisidagidan farq qilishi mumkin).
+
 ## Azizdan kutilayotgan qarorlar
+
+- Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
 
 - Obuna nimaga qarab hisoblanadi: hozir tarifda kassalar va filiallar soni chegarasi bor, narx esa oylik bitta summa.
   Har bir kassa uchun alohida narx kerak bo'lsa, tarif modeli o'zgartiriladi.
