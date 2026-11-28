@@ -40,6 +40,7 @@ describe('chek printeri', () => {
     expect(needsImage("o‘g‘il ko’z — 1 000,00")).toBe(false); // tinish belgilarining ASCII muqobili bor
     expect(needsImage('Амоксиклав 625 мг')).toBe(true);
     expect(needsImage('Ҳаб №5')).toBe(true);
+    expect(needsImage('SOTUV CHEKI                        № 128')).toBe(false); // "№" uchun rasm shart emas
   });
 
   it('rasm rejimida uzun qator 42 belgidan bo\'linadi', () => {
@@ -47,16 +48,29 @@ describe('chek printeri', () => {
     expect(wrapLines('қисқа\nqator', 42)).toBe('қисқа\nqator');
   });
 
-  it('rastr: GS v 0 bo\'laklari, qog\'oz surish va kesish', () => {
+  it('rastr: 24 qatorli alohida bo\'laklar (printer buferi to\'lmasligi uchun), oxirida surish va kesish', () => {
     const wb = 48; // 384 nuqta
-    const bits = Buffer.alloc(wb * 100, 0xaa);
-    const bytes = encodeEscPosRaster(bits, wb, 100, { band: 64 });
-    expect([...bytes.subarray(0, 2)]).toEqual([0x1b, 0x40]);
-    expect([...bytes.subarray(2, 10)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 64, 0]);
-    const second = 10 + wb * 64;
-    expect([...bytes.subarray(second, second + 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 36, 0]);
-    expect([...bytes.subarray(-3)]).toEqual([0x1d, 0x56, 0x01]);
-    expect(() => encodeEscPosRaster(bits, wb, 99)).toThrow();
+    const bits = Buffer.alloc(wb * 60, 0xaa);
+    const parts = encodeEscPosRaster(bits, wb, 60);
+    expect(parts).toHaveLength(5); // boshlash + 3 bo'lak (24 + 24 + 12) + yakun
+    expect([...parts[0]!]).toEqual([0x1b, 0x40]);
+    expect([...parts[1]!.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 24, 0]);
+    expect(parts[1]!.length).toBe(8 + wb * 24);
+    expect([...parts[3]!.subarray(0, 8)]).toEqual([0x1d, 0x76, 0x30, 0x00, 48, 0, 12, 0]);
+    expect([...parts[4]!.subarray(-3)]).toEqual([0x1d, 0x56, 0x01]);
+    expect(() => encodeEscPosRaster(bits, wb, 59)).toThrow();
+  });
+
+  it('rastr (ESC * 33): ustunlar bo\'yicha, har ustunga 3 bayt', () => {
+    // 8 nuqta kenglik, 24 qator: faqat chap yuqori nuqta qora.
+    const bits = Buffer.alloc(24, 0);
+    bits[0] = 0x80;
+    const parts = encodeEscPosRaster(bits, 1, 24, { method: 'escstar', cut: false });
+    expect([...parts[0]!]).toEqual([0x1b, 0x40, 0x1b, 0x33, 24]);
+    expect([...parts[1]!.subarray(0, 5)]).toEqual([0x1b, 0x2a, 33, 8, 0]);
+    expect([...parts[1]!.subarray(5, 8)]).toEqual([0x80, 0, 0]);
+    expect(parts[1]!.length).toBe(5 + 8 * 3 + 1);
+    expect(parts[1]!.at(-1)).toBe(0x0a);
   });
 
   it('rasm chizib bo\'lmaydigan tizimda kirill chek lotinga o\'girilib chiqadi (chek baribir chiqadi)', async () => {

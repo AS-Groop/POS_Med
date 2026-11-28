@@ -28,6 +28,8 @@ import { fileURLToPath } from 'node:url';
 
 /** `auto` — kirill bo'lsa rasm, bo'lmasa tez matn; `text` — doim matn (kirill lotinga o'giriladi); `image` — doim rasm. */
 export type PrintMode = 'auto' | 'text' | 'image';
+/** Rasm bo'laklari orasidagi tanaffus: printer bir bo'lakni (24 nuqta qatori, ~3 mm) bosib ulgurishi uchun. */
+const BAND_PAUSE_MS = 40;
 /** Chek kengligi, belgi (receipt.ts dagi WIDTH bilan bir xil). */
 const RECEIPT_COLS = 42;
 
@@ -120,7 +122,8 @@ export function encodeEscPos(text: string, opts: { font?: 'A' | 'B'; feedLines?:
 
 /** Matnda printerning ASCII shriftida yo'q belgi (kirill va h.k.) bormi — bo'lsa chek rasm qilib chop etiladi. */
 export function needsImage(text: string): boolean {
-  return /[^\n\x20-\x7e]/.test(softAscii(text));
+  // "№", tirnoq va shunga o'xshash belgilar uchun rasm shart emas: matn rejimida ularning ASCII muqobili chiqadi.
+  return /[^\n\x20-\x7e]/.test(softAscii(text).replace(/[\u2116\u2026\u00d7\u201c\u201d\u00ab\u00bb]/g, ''));
 }
 
 /** ASCII muqobili aniq bo'lgan tinish belgilarini almashtiradi; harflarga tegmaydi. */
@@ -144,22 +147,42 @@ export function wrapLines(text: string, cols: number): string {
   return out.join('\n');
 }
 
+/** Rasmni printerga yuborish usuli: `gsv0` — rastr (GS v 0); `escstar` — eski ustunli usul (ESC * 33). */
+export type RasterMethod = 'gsv0' | 'escstar';
+
+/** Bitta bo'lakdagi nuqta qatorlari soni. 24 — termoprinter boshining bir o'tishi; ESC * uchun majburiy. */
+const BAND_ROWS = 24;
+
 /**
- * Bir bitli rasmni ESC/POS rastr buyrug'iga (GS v 0) aylantiradi. Arzon printerlarning buferi kichik,
- * shuning uchun rasm `band` qatorli bo'laklarga bo'lib yuboriladi.
+ * Bir bitli rasmni ESC/POS buyruqlariga aylantiradi. Natija — BO'LAKLAR ro'yxati: arzon printerlarning qabul
+ * buferi kichik (bir necha KB) va USB orqali katta rasm bir yo'la yuborilsa baytlar yo'qolib, rasmning qolgani
+ * matn (xitoycha belgilar) bo'lib bosiladi. Shuning uchun har bir 24 qatorli bo'lak alohida yoziladi va orasida
+ * printerga bosib ulgurishi uchun qisqa tanaffus qilinadi (ReceiptPrinter.send).
  */
-export function encodeEscPosRaster(bits: Buffer, widthBytes: number, height: number, opts: { feedLines?: number; cut?: boolean; band?: number } = {}): Buffer {
+export function encodeEscPosRaster(bits: Buffer, widthBytes: number, height: number, opts: { feedLines?: number; cut?: boolean; method?: RasterMethod } = {}): Buffer[] {
   if (bits.length !== widthBytes * height) throw new Error("Rasm o'lchami noto'g'ri");
-  const band = opts.band ?? 96;
-  const parts: Buffer[] = [Buffer.from([ESC, 0x40])];
-  for (let y = 0; y < height; y += band) {
-    const rows = Math.min(band, height - y);
-    parts.push(Buffer.from([GS, 0x76, 0x30, 0x00, widthBytes & 0xff, widthBytes >> 8, rows & 0xff, rows >> 8]));
-    parts.push(bits.subarray(y * widthBytes, (y + rows) * widthBytes));
+  const method = opts.method ?? 'gsv0';
+  const parts: Buffer[] = [Buffer.from(method === 'escstar' ? [ESC, 0x40, ESC, 0x33, BAND_ROWS] : [ESC, 0x40])];
+  for (let y = 0; y < height; y += BAND_ROWS) {
+    if (method === 'gsv0') {
+      const rows = Math.min(BAND_ROWS, height - y);
+      parts.push(Buffer.concat([Buffer.from([GS, 0x76, 0x30, 0x00, widthBytes & 0xff, widthBytes >> 8, rows & 0xff, rows >> 8]), bits.subarray(y * widthBytes, (y + rows) * widthBytes)]));
+    } else {
+      // ESC * 33: 24 nuqtali ikki zichlikdagi ustunlar — har ustunga 3 bayt (yuqoridan pastga), keyin qator o'tkazish.
+      const width = widthBytes * 8;
+      const data = Buffer.alloc(width * 3);
+      for (let x = 0; x < width; x++) {
+        for (let k = 0; k < BAND_ROWS && y + k < height; k++) {
+          if (bits[(y + k) * widthBytes + (x >> 3)]! & (0x80 >> (x & 7))) data[x * 3 + (k >> 3)]! |= 0x80 >> (k & 7);
+        }
+      }
+      parts.push(Buffer.concat([Buffer.from([ESC, 0x2a, 33, width & 0xff, width >> 8]), data, Buffer.from([0x0a])]));
+    }
   }
-  parts.push(Buffer.from([ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))]));
-  if (opts.cut !== false) parts.push(Buffer.from([GS, 0x56, 0x01]));
-  return Buffer.concat(parts);
+  const tail = [...(method === 'escstar' ? [ESC, 0x32] : []), ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))];
+  if (opts.cut !== false) tail.push(GS, 0x56, 0x01);
+  parts.push(Buffer.from(tail));
+  return parts;
 }
 
 /* ================================================================ Windows yordamchisi */
@@ -242,6 +265,7 @@ export class ReceiptPrinter {
   private readonly font: 'A' | 'B';
   private readonly mode: PrintMode;
   private readonly widthDots: number;
+  private readonly raster: RasterMethod;
   private resolved: { target: Exclude<PrinterTarget, { kind: 'auto' }>; label: string } | null = null;
   private lastError: string | null = null;
   private helper: WindowsRawHelper | null = null;
@@ -249,8 +273,9 @@ export class ReceiptPrinter {
 
   constructor(
     private readonly target: PrinterTarget,
-    opts: { autoPrint?: boolean; font?: 'A' | 'B'; platform?: NodeJS.Platform; mode?: PrintMode; widthDots?: number } = {},
+    opts: { autoPrint?: boolean; font?: 'A' | 'B'; platform?: NodeJS.Platform; mode?: PrintMode; widthDots?: number; raster?: RasterMethod } = {},
   ) {
+    this.raster = opts.raster ?? 'gsv0';
     this.mode = opts.mode ?? 'auto';
     this.widthDots = opts.widthDots ?? 384;
     this.autoPrint = opts.autoPrint ?? true;
@@ -266,7 +291,9 @@ export class ReceiptPrinter {
     if (mode !== 'auto' && mode !== 'text' && mode !== 'image') throw new Error(`POS_PRINTER_MODE noto'g'ri: ${mode} (auto | text | image)`);
     const paper = env.POS_PRINTER_PAPER ?? '58';
     if (paper !== '58' && paper !== '80') throw new Error(`POS_PRINTER_PAPER noto'g'ri: ${paper} (58 yoki 80)`);
-    return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font, mode, widthDots: paper === '80' ? 576 : 384 });
+    const raster = (env.POS_PRINTER_RASTER ?? 'gsv0').toLowerCase();
+    if (raster !== 'gsv0' && raster !== 'escstar') throw new Error(`POS_PRINTER_RASTER noto'g'ri: ${raster} (gsv0 | escstar)`);
+    return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font, mode, raster, widthDots: paper === '80' ? 576 : 384 });
   }
 
   private winHelper(): WindowsRawHelper {
@@ -337,7 +364,7 @@ export class ReceiptPrinter {
    * rasmga chizilib yuboriladi — printerning kod sahifasiga bog'liq emas. Rasm chizib bo'lmasa (Windows emas,
    * yordamchi xatosi), lotinga o'girilgan matn chop etiladi: chek baribir chiqishi kerak.
    */
-  private async encode(text: string): Promise<Buffer> {
+  private async encode(text: string): Promise<Buffer[]> {
     const image = this.mode === 'image' || (this.mode === 'auto' && needsImage(text));
     if (image && this.platform === 'win32') {
       try {
@@ -345,26 +372,32 @@ export class ReceiptPrinter {
         const reply = await this.winHelper().request(`RENDER ${this.widthDots} ${RECEIPT_COLS} ${Buffer.from(body, 'utf8').toString('base64')}`);
         const m = /^OK (\d+) (\d+) (\S+)$/.exec(reply);
         if (!m) throw new Error(reply.replace(/^ERR\s*/, '') || 'rasm chizilmadi');
-        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]));
+        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]), { method: this.raster });
       } catch (err) {
         console.error("Chekni rasm qilib bo'lmadi, lotin matnda chop etiladi:", err instanceof Error ? err.message : err);
       }
     }
-    return encodeEscPos(text, { font: this.font });
+    return [encodeEscPos(text, { font: this.font })];
   }
 
-  private async send(target: Exclude<PrinterTarget, { kind: 'auto' }>, data: Buffer): Promise<void> {
+  private async send(target: Exclude<PrinterTarget, { kind: 'auto' }>, parts: Buffer[]): Promise<void> {
     if (target.kind === 'none') throw new Error('Chek printeri o\'chirilgan');
     if (target.kind === 'file') {
-      appendFileSync(target.path, data);
+      appendFileSync(target.path, Buffer.concat(parts));
       return;
     }
-    const b64 = data.toString('base64');
-    const line = target.kind === 'usb'
-      ? `USB ${target.path} ${b64}`
-      : `QUEUE ${Buffer.from(target.name, 'utf8').toString('base64')} ${b64}`;
-    const reply = await this.winHelper().request(line);
-    if (reply !== 'OK') throw new Error(`Chek printeri: ${reply.replace(/^ERR\s*/, '') || 'noma\'lum xato'}`);
+    // Windows navbati (spooler) oqimni o'zi boshqaradi — bitta hujjat qilib yuboriladi. USB ga to'g'ridan-to'g'ri
+    // yozishda esa rasm bo'laklari alohida-alohida, orasida tanaffus bilan ketadi (printer buferi to'lib ketmasin).
+    const chunks = target.kind === 'queue' ? [Buffer.concat(parts)] : parts;
+    for (const [i, chunk] of chunks.entries()) {
+      if (i > 0) await new Promise((r) => setTimeout(r, BAND_PAUSE_MS));
+      const b64 = chunk.toString('base64');
+      const line = target.kind === 'usb'
+        ? `USB ${target.path} ${b64}`
+        : `QUEUE ${Buffer.from(target.name, 'utf8').toString('base64')} ${b64}`;
+      const reply = await this.winHelper().request(line);
+      if (reply !== 'OK') throw new Error(`Chek printeri: ${reply.replace(/^ERR\s*/, '') || 'noma\'lum xato'}`);
+    }
   }
 
   close(): void {
