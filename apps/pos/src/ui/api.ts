@@ -1,5 +1,5 @@
 /** Kassir interfeysi uchun lokal API mijozi va turlar. */
-import type { OfflineState, Payment, PosSale, Prescription, RegisterConfig, SaleIssue } from '@pos-med/domain';
+import type { DrugCatalogItem, OfflineState, Payment, PosSale, Prescription, RegisterConfig, SaleIssue } from '@pos-med/domain';
 
 export class ApiError extends Error {
   constructor(
@@ -191,3 +191,6 @@ export interface RefundableLine {
 }
 
 export type { Payment, PosSale, Prescription };
+
+/** Dorilar ma'lumotnomasi qatori (tugundan, kassa qidiruviga qo'shimcha sifatida). */
+export type ReferenceItem = Pick<DrugCatalogItem, 'mxikCode' | 'name' | 'maker' | 'form' | 'inn' | 'regInn' | 'regMaker' | 'rx' | 'annulled'>;

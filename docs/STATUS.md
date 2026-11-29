@@ -56,7 +56,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Sxema, RLS (ko'p tashkilot), migratsiya | Tayyor |
 | Kirish (parol xeshi, blokirovka), rollar, foydalanuvchilar, filial/joy/kassa, faollashtirish kodi | Tayyor |
 | Tovar, shtrix-kod, kontragent ma'lumotnomalari | Tayyor. Kartochkalar har tashkilotniki |
-| Dorilar ma'lumotnomasi (umumiy, `drug_catalog`): 42 796 MXIK, shundan 16 527 tasi Davlat reyestri bilan tasdiqlangan, 19 380 tasida shtrix-kod | Tayyor (2026-11-29, haqiqiy fayl bilan test). Ishga tushishda fayldan yuklanadi; qidiruv `GET /drug-catalog`. Manbalar 2026-10-22 / 2026-11-29 holatida; narx, qadoq kodi va tibbiy buyumlar yo'q. Batafsil: `docs/DORILAR-MALUMOTNOMASI.md` |
+| Dorilar ma'lumotnomasi (umumiy, `drug_catalog`): 42 796 MXIK, shundan 16 527 tasi Davlat reyestri bilan tasdiqlangan, 19 380 tasida shtrix-kod | Tayyor (2026-11-29, haqiqiy fayl bilan test). Ishga tushishda fayldan yuklanadi; qidiruv `GET /drug-catalog` (lotin/kirill farqsiz); «Tovarlar» sahifasi qidiruvida kartochkasi yo'q dorilar ham chiqadi. Manbalar 2026-10-22 / 2026-11-29 holatida; narx, qadoq kodi va tibbiy buyumlar yo'q. Batafsil: `docs/DORILAR-MALUMOTNOMASI.md` |
 | Kirim: qo'lda, narx va markirovka tekshiruvi, o'tkazish, bekor qilish | Tayyor |
 | Ko'chirish, hisobdan chiqarish, yetkazib beruvchiga qaytarish | Tayyor. O'tkazilgan hujjatni bekor qilish faqat kirim uchun |
 | Inventarizatsiya (surat, to'liq / nazoratdagi dorilar) | Tayyor. Kod (DataMatrix) darajasida sanoq va telefon ilovasi yo'q |
@@ -84,6 +84,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 |---|---|
 | Lokal baza (SQLite), faollashtirish, sinxron, oflayn kassir kirishi | Tayyor |
 | Qidiruv (lotin/kirill), analoglar, skaner (DataMatrix / shtrix-kod) | Tayyor. Skaner (klaviatura rejimi) kursor qayerda bo'lmasin va klaviatura kirillda bo'lsa ham ushlanadi (`ui/scanner.ts`); skaner Windowsda HID klaviatura sifatida ishlashi tasdiqlangan; haqiqiy qadoqdan o'qilgan DataMatrix GS ajratuvchisiz keladi — tahlilchi buni tiklaydi (testda shu haqiqiy kod bor); skaner ketma-ketligi ichidagi Alt/Ctrl/F-tugmalar brauzerga o'tkazilmaydi (kod seriyadan keyin uzilib qolishi tuzatildi: Azizning skaneri GS ni F8 qilib yuboradi, u GS ga aylantiriladi; «Skaner sinovi» oynasida haqiqiy skaner bilan 83 belgili kod to'liq o'qilgani jurnalda tasdiqlangan, 2026-11-29); «Kassa → Skaner sinovi» oynasi xom hodisalarni `scanner-diag.jsonl` ga yozadi. COM rejimidagi skaner yo'q |
+| Kassa qidiruvida ma'lumotnomadagi, lekin kirim qilinmagan dorilarni ko'rsatish (`referenceSearch`, faqat ma'lumot) | Tayyor (test bilan); ajratilgan sinov muhitida brauzerda ko'rilgan (2026-11-29). Tugundan so'raladi, aloqa bo'lmasa chiqmaydi |
 | Noma'lum shtrix-kod skanerlanganda dori nomini ma'lumotnomadan ko'rsatish (`scanWithHint`) | Tayyor (test bilan). Tugundan so'raladi (1,5 s); aloqa bo'lmasa oddiy xabar. Kassir ekranida haqiqiy skaner bilan ko'rilmagan |
 | Guvohnomasi bekor qilingan dorini sotishni to'xtatish (`REG_ANNULLED`, ro'yxat sinxron bilan keladi, oflayn ishlaydi) | Tayyor (test bilan, 2026-11-29). Sozlama: to'xtatish / ogohlantirish / o'chirish. Manba 2026-10-22 holatidagi reyestr |
 | Savat hisobi, FEFO, barcha sotuv tekshiruvlari, qisman (bo'lib) sotuv | Tayyor |

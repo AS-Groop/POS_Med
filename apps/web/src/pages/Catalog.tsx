@@ -18,6 +18,10 @@ export function ProductsPage(props: { session: Session }) {
   const [picking, setPicking] = useState(false);
   const { data, reload } = useLoad<{ items: any[] }>(`/products${qs({ q, active: 'all', limit: 300 })}`);
   const canWrite = allowed(props.session, 'catalog.write');
+  // Qidiruv paytida dorilar ma'lumotnomasidan ham qidiriladi: kartochkasi yo'q dorilar ro'yxat ostida chiqadi.
+  const term = q.trim();
+  const { data: reference, reload: reloadReference } = useLoad<{ items: (DrugCatalogItem & { productId: string | null })[] }>(term.length >= 2 ? `/drug-catalog${qs({ q: term, limit: 30 })}` : null);
+  const referenceItems = term.length >= 2 ? (reference?.items ?? []).filter((it) => !it.productId) : [];
   return (
     <div>
       <div className="page-head">
@@ -48,10 +52,36 @@ export function ProductsPage(props: { session: Session }) {
             ))}
           </tbody>
         </table>
-        {data && data.items.length === 0 && <div className="empty">Tovar topilmadi.</div>}
+        {data && data.items.length === 0 && <div className="empty">{referenceItems.length > 0 ? 'Dorixonada bunday tovar kartochkasi yo\'q. Pastda — dorilar ma\'lumotnomasidan topilganlar.' : 'Tovar topilmadi.'}</div>}
       </div>
+      {term.length < 2 && <div className="muted small" style={{ marginTop: 10 }}>Bu ro'yxatda faqat dorixonaning o'z tovar kartochkalari. Umumiy dorilar bazasidan (42 796 ta dori) topish uchun qidiruvga nom, MNN yoki shtrix-kod yozing — natijalar shu yerda chiqadi.</div>}
+      {referenceItems.length > 0 && (
+        <div style={{ marginTop: 18 }}>
+          <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>Dorilar ma'lumotnomasidan <span className="muted small" style={{ fontWeight: 400 }}>· dorixonada kartochkasi yo'q · {referenceItems.length}{reference && reference.items.length >= 30 ? '+' : ''} ta</span></h2>
+          <div className="card flush table-wrap">
+            <table className="table">
+              <thead><tr><th>Nomi</th><th>MNN</th><th>MXIK / shtrix-kod</th><th>Belgilar</th><th></th></tr></thead>
+              <tbody>
+                {referenceItems.map((it) => (
+                  <tr key={it.mxikCode}>
+                    <td><b>{it.name}</b><div className="small muted">{[it.form, it.regMaker ?? it.maker, it.regCountry].filter(Boolean).join(' · ')}</div></td>
+                    <td className="small">{it.regInn ?? it.inn ?? '—'}</td>
+                    <td className="small">{it.mxikCode}<div className="muted">{it.gtin ?? 'shtrix-kod yo\'q'}</div></td>
+                    <td><div className="row wrap" style={{ gap: 4 }}>
+                      {it.rx === 'rx' && <span className="badge danger">Rx</span>}
+                      {it.regNumber ? <span className="badge info" title={it.regNumber}>Reyestrda</span> : <span className="badge warn" title="Davlat reyestri bilan tasdiqlangan bog'lanish yo'q">Reyestrsiz</span>}
+                      {it.annulled && <span className="badge danger">Bekor qilingan</span>}
+                    </div></td>
+                    <td className="num">{canWrite && <button className="btn" onClick={() => setEditing(productFromCatalog(it))}>Kartochka yaratish</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       {picking && <DrugCatalogDialog onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); setEditing(productFromCatalog(item)); }} onOpenProduct={async (id) => { setPicking(false); setEditing(await api('GET', `/products/${id}`)); }} />}
-      {editing && <ProductDialog product={editing} readOnly={!canWrite} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {editing && <ProductDialog product={editing} readOnly={!canWrite} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); reloadReference(); }} />}
     </div>
   );
 }

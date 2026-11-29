@@ -7,6 +7,10 @@ Oxirgi yangilanish: 2026-11-29. Aziz so'rovi: Milliy katalog va Davlat reyestrin
 `drug_catalog` — tugun bazasidagi **umumiy, faqat o'qiladigan** jadval: har bir MXIK (Milliy katalogdagi farm mahsulot) uchun bitta qator,
 jami **42 796** ta. U tovar kartochkasini (`products`) ALMASHTIRMAYDI. Vazifasi — kartochkani tez va xatosiz to'ldirish:
 
+- **Qidiruvda o'zi chiqadi (Aziz qarori, 2026-11-29):** «Tovarlar» sahifasida qidiruvga nom/MNN/shtrix-kod yozilsa, dorixona kartochkalari
+  ostida «Dorilar ma'lumotnomasidan» bo'limi chiqadi (kartochkasi yo'q dorilar, «Kartochka yaratish» tugmasi bilan). Kassada qidiruv natijalari
+  ostida «Dorilar ma'lumotnomasida bor · dorixonada kirim qilinmagan» bo'limi chiqadi (bosilmaydi, sotilmaydi). Qidiruv lotin/kirill farqsiz:
+  «plaviks» ham «Плавикс» ni topadi (`normalizeSearch`, `packages/domain/src/search.ts`).
 - **Ombor (boshqaruv paneli):** «Tovarlar → Ma'lumotnomadan qo'shish» va kirim hujjatidagi «Ma'lumotnomadan qo'shish» tugmasi.
   Nom, MNN, ishlab chiqaruvchi, MXIK yoki shtrix-kod (skaner) bo'yicha qidiriladi; tanlangan qator «Yangi tovar» formasini to'ldiradi.
   Foydalanuvchi ko'rib chiqib saqlaydi; kirimda kartochka saqlangach qator hujjatga qo'shiladi.
@@ -75,13 +79,14 @@ Olinmagan (dasturga kerak emas): katalog guruh/pozitsiya matnlari, reyestr farm 
 |---|---|
 | Jadval | `apps/server/migrations/005_drug_catalog.sql` (org_id yo'q; `pos_app` faqat `select`) |
 | Yuklash | `apps/server/src/drug-catalog.ts` → `loadDrugCatalog(db)`; `demo.ts`, `node-main.ts`, `main.ts` ishga tushishda chaqiradi |
-| Qidiruv API | `GET /drug-catalog?q=&limit=`, `GET /drug-catalog/status` (`catalog.read`); kassa uchun `GET /pos/drug-catalog?gtin=` — `modules/catalog.ts`, `modules/pos.ts` |
+| Qidiruv API | `GET /drug-catalog?q=&limit=`, `GET /drug-catalog/status` (`catalog.read`); kassa uchun `GET /pos/drug-catalog?gtin=` va `GET /pos/drug-catalog/search?q=` (faqat kartochkasi yo'qlar) — `modules/catalog.ts`, `modules/pos.ts`; umumiy so'rov `searchDrugCatalog()` (`drug-catalog.ts`) |
 | Kartochka qoralamasi va eslatmalar | `packages/domain/src/drugcatalog.ts` (`productDraftFromCatalog`, `catalogItemWarnings`) |
 | Panel | `apps/web/src/pages/Catalog.tsx` (`DrugCatalogDialog`, `productFromCatalog`), `Documents.tsx` (kirim) |
-| Kassa | `apps/pos/src/core/engine.ts` → `scanWithHint()` (1,5 s kutadi; javobsiz oddiy xabar) |
+| Kassa | `apps/pos/src/core/engine.ts` → `scanWithHint()` va `referenceSearch()` (1,5 s kutadi; javobsiz oddiy xabar / bo'sh ro'yxat); lokal API `/api/reference?q=`; ekran `ui/App.tsx` |
 | Testlar | `packages/domain/test/drugcatalog.test.ts`, `apps/server/test/drug-catalog.test.ts` (haqiqiy fayl bilan), `apps/pos/test/pos.test.ts` |
 
-Yuklash qoidalari: fayl versiyasi `app_meta.drug_catalog_version` bilan bir xil bo'lsa hech narsa qilinmaydi; farq qilsa jadval **bitta
+Yuklash qoidalari: bazadagi belgi `app_meta.drug_catalog_version` = fayl versiyasi + qidiruv ustuni formati (`+s2`; `SEARCH_FORMAT`,
+qidiruv qoidasi o'zgarsa oshiriladi). Belgi bir xil bo'lsa hech narsa qilinmaydi; farq qilsa jadval **bitta
 tranzaksiyada** to'liq almashtiriladi (PGlite da ~2 soniya). Fayl avval tekshiriladi (qatorlar soni, MXIK formati va takrori, GTIN nazorat
 raqami); buzilgan fayl rad etiladi va eski ma'lumotnoma qoladi. Tovar kartochkalari, qoldiq va hujjatlarga tegilmaydi.
 

@@ -114,6 +114,7 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
 
   app.get('/api/search', async (req) => ({ items: engine.search(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
+  app.get('/api/reference', async (req) => ({ items: await engine.referenceSearch(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
   app.get('/api/catalog', async (req) => {
     const q = z.object({ offset: z.coerce.number().int().min(0).default(0), limit: z.coerce.number().int().min(1).max(200).default(60) }).parse(req.query);
     return engine.catalog(q.offset, q.limit);

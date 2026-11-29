@@ -122,3 +122,8 @@
 .table.report td:first-child { width: 38%; }
 .table.report td.num { white-space: normal; overflow-wrap: anywhere; }
 .modal .table.report tr.section td { width: auto; }
+
+/* Qidiruvdagi ma'lumotnoma qatorlari: faqat ma'lumot, bosilmaydi. */
+.result.reference { cursor: default; opacity: 0.7; }
+.result.reference:hover { background: transparent; }
+.result.head.reference-head { position: static; border-top: 1px solid var(--border); }

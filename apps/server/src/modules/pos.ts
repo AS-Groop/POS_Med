@@ -24,7 +24,7 @@ import {
 } from '@pos-med/domain';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
-import { DRUG_CATALOG_COLUMNS } from '../drug-catalog.ts';
+import { DRUG_CATALOG_COLUMNS, searchDrugCatalog } from '../drug-catalog.ts';
 import { type App, type RegisterCtx, audit, parse, raiseAlert, requireRegister, zMoney, zUuid } from '../http.ts';
 import { aslSummary, loadAslChecks } from '../markirovka/service.ts';
 import { loadSettings } from '../settings.ts';
@@ -280,6 +280,13 @@ async function ingestEvent(q: Queryable, reg: RegisterCtx, event: PosEvent): Pro
 }
 
 export function registerPosRoutes({ http, db, license }: App): void {
+  // Kassa qidiruviga qo'shimcha: ma'lumotnomada bor, lekin dorixonada kartochkasi yo'q dorilar (faqat ma'lumot, sotilmaydi).
+  http.get('/pos/drug-catalog/search', async (req) => {
+    const reg = requireRegister(req);
+    const query = parse(z.object({ q: z.string().trim().min(2).max(100), limit: z.coerce.number().int().min(1).max(30).default(15) }), req.query);
+    return db.tenant(reg.orgId, async (q) => ({ items: await searchDrugCatalog(q, query.q, query.limit, true) }));
+  });
+
   // Kassada noma'lum shtrix-kod skanerlanganda: dori ma'lumotnomada bormi (kassirga aniq xabar berish uchun).
   // Faqat ma'lumot — sotuvga ta'sir qilmaydi; kassa javobni qisqa kutadi va javobsiz ham ishlayveradi.
   http.get('/pos/drug-catalog', async (req) => {

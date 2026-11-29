@@ -1,7 +1,7 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type CartLine, type CatalogPage, type ProductView, type Quote, type ScanResult, type Status, api } from './api.ts';
+import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api } from './api.ts';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
 import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ScannerTestDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
@@ -112,6 +112,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const [quote, setQuote] = useState<Quote | null>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ProductView[]>([]);
+  // Qidiruvga qo'shimcha: dorilar ma'lumotnomasida bor, lekin dorixonada kirim qilinmagan dorilar (faqat ma'lumot).
+  const [reference, setReference] = useState<ReferenceItem[]>([]);
   const [catalog, setCatalog] = useState<CatalogPage | null>(null);
   const [active, setActive] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -234,8 +236,10 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     const text = query.trim();
     if (text.length < 2 || looksLikeMarkingCode(text) || /^\d{8,}$/.test(text)) {
       setResults([]);
+      setReference([]);
       return;
     }
+    let cancelled = false;
     const timer = setTimeout(async () => {
       try {
         setResults((await api<{ items: ProductView[] }>('GET', `/search?q=${encodeURIComponent(text)}`)).items);
@@ -244,7 +248,16 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
         setResults([]);
       }
     }, 120);
-    return () => clearTimeout(timer);
+    // Ma'lumotnoma tugundan so'raladi: sekinroq va ixtiyoriy — lokal natijani kutdirmaydi, xato bo'lsa jim o'tadi.
+    const refTimer = setTimeout(async () => {
+      try {
+        const items = (await api<{ items: ReferenceItem[] }>('GET', `/reference?q=${encodeURIComponent(text)}`)).items;
+        if (!cancelled) setReference(items);
+      } catch {
+        if (!cancelled) setReference([]);
+      }
+    }, 350);
+    return () => { cancelled = true; clearTimeout(timer); clearTimeout(refTimer); };
   }, [query]);
 
   // Skaner: kursor qayerda bo'lmasin va klaviatura qaysi tilda bo'lmasin, kod savatga tushadi.
@@ -444,7 +457,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
             <div className="col-price">Narx</div>
           </div>
           {list.length === 0 ? (
-            <div className="empty">{searching ? 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.' : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}</div>
+            <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}</div>
           ) : list.map((p, i) => {
             const expiry = nearestExpiry(p);
             return (
@@ -459,6 +472,20 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
               </div>
             );
           })}
+          {searching && reference.length > 0 && (
+            <>
+              <div className="result head reference-head"><div className="grow">Dorilar ma'lumotnomasida bor · dorixonada kirim qilinmagan (sotib bo'lmaydi)</div></div>
+              {reference.map((r) => (
+                <div key={r.mxikCode} className="result reference" title="Sotish uchun boshqaruv panelida kirim qiling">
+                  <div className="grow">
+                    <div><span className="name">{r.name}</span> {r.rx === 'rx' && <span className="badge danger">Rx</span>} {r.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</div>
+                    <div className="small muted">{[r.regInn ?? r.inn, r.form, r.regMaker ?? r.maker].filter(Boolean).join(' · ')}</div>
+                  </div>
+                  <div className="col-qty small muted">Kirim qilinmagan</div>
+                </div>
+              ))}
+            </>
+          )}
           {!searching && catalog && catalog.items.length < catalog.total && <div className="empty small">Yana {catalog.total - catalog.items.length} ta tovar — pastga suring yoki qidiruvdan foydalaning.</div>}
         </div>
       </div>

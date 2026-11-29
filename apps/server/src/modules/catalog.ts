@@ -2,7 +2,7 @@
 import { isValidGtin, normalizeGtin } from '@pos-med/domain';
 import { z } from 'zod';
 import type { Queryable } from '../db.ts';
-import { DRUG_CATALOG_COLUMNS } from '../drug-catalog.ts';
+import { searchDrugCatalog } from '../drug-catalog.ts';
 import { type App, audit, badRequest, notFound, parse, requireUser, zMoney, zText, zUuid } from '../http.ts';
 
 export const PRODUCT_COLUMNS = `
@@ -182,41 +182,7 @@ export function registerCatalogRoutes({ http, db }: App): void {
   http.get('/drug-catalog', async (req) => {
     const ctx = requireUser(req, 'catalog.read');
     const query = parse(z.object({ q: z.string().trim().min(2).max(100), limit: z.coerce.number().int().min(1).max(50).default(20) }), req.query);
-    const digits = /^\d+$/.test(query.q) ? query.q : null;
-    const gtin = digits && digits.length >= 8 && digits.length <= 14 ? digits.padStart(14, '0') : null;
-    const words = digits ? [] : query.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-    // LIKE maxsus belgilari matn sifatida qidiriladi.
-    const escapeLike = (w: string): string => w.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-    return db.tenant(ctx.orgId, async (q) => {
-      const params: unknown[] = [];
-      let where: string;
-      let order = '';
-      if (digits) {
-        params.push(`${digits}%`, gtin);
-        where = '(c.mxik_code like $1 or ($2::text is not null and c.gtin = $2))';
-      } else {
-        where = words.map((w) => { params.push(`%${escapeLike(w)}%`); return `c.search like $${params.length}`; }).join(' and ');
-        // Nomi so'rov bilan boshlanadiganlar birinchi.
-        params.push(`${escapeLike(words[0]!)}%`);
-        order = `(lower(c.name) like $${params.length}) desc, `;
-      }
-      params.push(query.limit);
-      const rows = (
-        await q.query(
-          `select ${DRUG_CATALOG_COLUMNS},
-                  coalesce(
-                    (select p.id from products p where p.mxik_code = c.mxik_code order by p.active desc, p.created_at limit 1),
-                    (select b.product_id from product_barcodes b where c.gtin is not null and b.gtin = c.gtin and b.active limit 1)
-                  ) as "productId"
-           from drug_catalog c
-           where ${where}
-           order by ${order}(c.reg_number is not null) desc, lower(c.name), c.mxik_code
-           limit $${params.length}`,
-          params,
-        )
-      ).rows;
-      return { items: rows };
-    });
+    return db.tenant(ctx.orgId, async (q) => ({ items: await searchDrugCatalog(q, query.q, query.limit) }));
   });
 
   /* ------------------------------------------------------------ kontragentlar */

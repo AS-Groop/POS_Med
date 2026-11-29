@@ -35,6 +35,7 @@ import {
   tryParseMarkingCode,
   vatIncluded,
   type DrugCatalogItem,
+  normalizeSearch,
 } from '@pos-med/domain';
 import { verifyPassword } from '@pos-med/domain/node';
 import { type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, FiscalError } from '@pos-med/fiscal';
@@ -119,21 +120,8 @@ export interface Quote {
   blocking: boolean;
 }
 
-const CYR: Record<string, string> = {
-  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p',
-  р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya',
-  ў: 'o', қ: 'q', ғ: 'g', ҳ: 'h',
-};
-
-/** Qidiruv uchun matnni yagona ko'rinishga keltiradi: kichik harf, kirill → lotin, tinish belgilarisiz. */
-export function normalizeSearch(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[Ѐ-ӿ]/g, (ch) => CYR[ch] ?? ch)
-    .replace(/[‘’ʻʼ`']/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
+// Qidiruv normallashtirish qoidasi domen paketida (tugun ham shuni ishlatadi); eski import yo'li saqlanadi.
+export { normalizeSearch };
 
 const OFFLINE_LOCKS = new Set(['OFFLINE_LIMIT', 'CLOCK_ROLLBACK', 'NEVER_SYNCED']);
 
@@ -649,6 +637,20 @@ export class PosEngine {
         `Bu dori ma'lumotnomada bor: ${title}${item.maker ? ` (${item.maker})` : ''}. Lekin dorixonada kirim qilinmagan yoki tovar kartochkasiga shu shtrix-kod qo'shilmagan — boshqaruv panelida kirim qiling va kassani sinxronlang`,
         { catalog: { mxikCode: item.mxikCode, name: item.name, gtin } },
       );
+    }
+  }
+
+  /**
+   * Qidiruvga qo'shimcha: tugundagi dorilar ma'lumotnomasidan shu so'z bo'yicha KARTOCHKASI YO'Q dorilar. Kassir dori
+   * "umuman bormi" degan savolga javob oladi; ular sotilmaydi (kirim kerak). Kutish qisqa, aloqa bo'lmasa bo'sh ro'yxat.
+   */
+  async referenceSearch(query: string, limit = 15, timeoutMs = 1500): Promise<DrugCatalogItem[]> {
+    const q = normalizeSearch(query);
+    if (q.length < 2) return [];
+    try {
+      return (await this.api<{ items: DrugCatalogItem[] }>('GET', `/pos/drug-catalog/search?q=${encodeURIComponent(q)}&limit=${limit}`, undefined, timeoutMs)).items;
+    } catch {
+      return [];
     }
   }
 

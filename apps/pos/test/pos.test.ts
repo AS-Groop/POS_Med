@@ -136,6 +136,20 @@ describe('kassa yadrosi', () => {
       online = true;
     }
     await expect(engine.scanWithHint('abc')).rejects.toThrow(/tanilmadi/);
+
+    // Qidiruvga qo'shimcha: ma'lumotnomada bor, kartochkasi yo'q dori (lotin/kirill farqsiz); kartochkasi borlar chiqmaydi.
+    await db.query(`insert into drug_catalog (mxik_code, name, search) values ('03004002001000000', 'Парацетамол', 'paratsetamol')`);
+    expect((await engine.referenceSearch('Синовдори')).map((i) => i.name)).toEqual(['Sinovdori']);
+    expect((await engine.referenceSearch('sinov farm')).map((i) => i.mxikCode)).toEqual(['03004999999999001']);
+    expect(await engine.referenceSearch('paratsetamol')).toEqual([]); // shu MXIK bilan kartochka bor
+    expect(await engine.referenceSearch('s')).toEqual([]);
+    online = false;
+    try {
+      expect(await engine.referenceSearch('sinovdori')).toEqual([]);
+    } finally {
+      online = true;
+    }
+    await db.query(`delete from drug_catalog where mxik_code = '03004002001000000'`);
   });
 
   it('guvohnomasi bekor qilingan dori: kassa sotuvni to\'xtatadi; sozlama bilan ogohlantirish; ro\'yxatdan chiqsa yana sotiladi', async () => {

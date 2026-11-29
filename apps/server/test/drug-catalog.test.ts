@@ -63,7 +63,7 @@ describe('dorilar ma\'lumotnomasi', () => {
     expect(first.status).toBe('loaded');
     expect(first.rows).toBe(42_796);
     expect(await count()).toBe(42_796);
-    expect(await ok('GET', '/drug-catalog/status')).toEqual({ version: first.version, rows: 42_796 });
+    expect(await ok('GET', '/drug-catalog/status')).toEqual({ version: `${first.version}+s2`, rows: 42_796 });
     expect((await loadDrugCatalog(db)).status).toBe('current');
 
     // Fayl butunligi: har bir shtrix-kod 14 xonali, nazorat raqami to'g'ri va takrorlanmaydi; reyestr maydonlari faqat bog'langanlarda.
@@ -81,6 +81,9 @@ describe('dorilar ma\'lumotnomasi', () => {
     const byName = (await ok('GET', `/drug-catalog?q=${encodeURIComponent('плавикс')}`)).items as (DrugCatalogItem & { productId: string | null })[];
     expect(byName.length).toBeGreaterThan(0);
     expect(byName.every((i) => /плавикс/i.test(i.name))).toBe(true);
+    // Lotincha yozilsa ham kirillcha nom topiladi (qidiruv ustuni normallashtirilgan).
+    const latin = (await ok('GET', '/drug-catalog?q=plaviks')).items as DrugCatalogItem[];
+    expect(latin.map((i) => i.mxikCode).sort()).toEqual(byName.map((i) => i.mxikCode).sort());
     const item = byName.find((i) => i.gtin && i.packSize) ?? byName[0]!;
     expect(item.productId).toBeNull();
 
@@ -126,10 +129,12 @@ describe('dorilar ma\'lumotnomasi', () => {
     await expect(loadDrugCatalog(db, fixtureDir([ROW, ROW], { version: 'buzilgan-4', rows: 2 }))).rejects.toThrow(/takrorlangan/);
     expect(await count()).toBe(42_796);
     expect((await ok('GET', '/drug-catalog/status')).version).toBe(version);
+    expect(version).toMatch(/\+s2$/);
     expect((await loadDrugCatalog(db, mkdtempSync(join(tmpdir(), 'drug-catalog-empty-')))).status).toBe('missing');
 
     const next = await loadDrugCatalog(db, fixtureDir([ROW, { ...ROW, mxik: '03004999999999002', name: 'Boshqadori', gtin: '04601234567893', reg: 'DV/X 00001/01/26', regCheck: 'ok', regName: 'Boshqadori', regInn: 'Boshqin', rx: 'rx', regUntil: '2031-01-01' }], { version: 'sinov-1', rows: 2 }));
     expect(next).toEqual({ status: 'loaded', version: 'sinov-1', rows: 2 });
+    expect((await ok('GET', '/drug-catalog/status')).version).toBe('sinov-1+s2');
     expect(await count()).toBe(2);
     const found = (await ok('GET', '/drug-catalog?q=boshqin')).items;
     expect(found).toHaveLength(1);

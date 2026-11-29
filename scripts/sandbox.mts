@@ -13,6 +13,7 @@
  */
 import { buildApp } from '../apps/server/src/app.ts';
 import { createPgliteDb, migrate } from '../apps/server/src/db.ts';
+import { loadDrugCatalog } from '../apps/server/src/drug-catalog.ts';
 import { DEMO, seedDemo } from '../apps/server/src/seed.ts';
 
 const port = Number(process.env.PORT ?? 3019);
@@ -20,6 +21,7 @@ const db = await createPgliteDb();
 await migrate(db);
 const app = await buildApp(db, { jwtSecret: 'sandbox-secret-sandbox-secret-sandbox-1234', secretsKey: 'c'.repeat(64), tokenTtlSeconds: 12 * 3600, corsOrigins: true, logger: false, licenseMode: 'auto' });
 await seedDemo(app);
+await loadDrugCatalog(db); // dorilar ma'lumotnomasi (qidiruv va skaner izohi uchun)
 await app.http.listen({ port, host: '127.0.0.1' });
 
 const login = await app.http.inject({ method: 'POST', url: '/auth/login', payload: DEMO.owner });
