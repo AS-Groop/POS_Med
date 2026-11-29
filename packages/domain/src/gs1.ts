@@ -201,6 +201,20 @@ export function parseMarkingCode(input: string): ParsedMarkingCode {
   return result;
 }
 
+/**
+ * Qidiruv maydoniga skanerlangan satrdan GTIN ni oladi: markirovka kodi (DataMatrix) bo'lsa undagi GTIN,
+ * aks holda null (oddiy shtrix-kod va matn qidiruvi o'zgarishsiz qoladi). Kod to'liq tahlil qilinmasa ham
+ * (masalan, GS ajratuvchisi yo'qolgan, kripto-dum boshqacha) boshidagi "01 + 14 raqam" nazorat raqami to'g'ri bo'lsa olinadi.
+ */
+export function gtinFromScan(input: string): string | null {
+  const text = cleanScan(input.trim());
+  if (!looksLikeMarkingCode(text)) return null;
+  const parsed = tryParseMarkingCode(text);
+  if (parsed) return parsed.gtin;
+  const m = /^\(?01\)?(\d{14})/.exec(text);
+  return m && isValidGtin(m[1]!) ? m[1]! : null;
+}
+
 /** Xatoni tashlamaydigan variant: tanib bo'lmasa null. */
 export function tryParseMarkingCode(input: string): ParsedMarkingCode | null {
   try {

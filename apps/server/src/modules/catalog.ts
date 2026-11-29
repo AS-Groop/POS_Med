@@ -1,5 +1,5 @@
 /** Tovar ma'lumotnomasi, shtrix-kodlar, kontragentlar. */
-import { isValidGtin, normalizeGtin } from '@pos-med/domain';
+import { gtinFromScan, isValidGtin, normalizeGtin } from '@pos-med/domain';
 import { z } from 'zod';
 import type { Queryable } from '../db.ts';
 import { searchDrugCatalog } from '../drug-catalog.ts';
@@ -70,7 +70,7 @@ export function registerCatalogRoutes({ http, db }: App): void {
     const ctx = requireUser(req, 'catalog.read');
     const query = parse(
       z.object({
-        q: z.string().trim().max(100).optional(),
+        q: z.string().trim().max(200).optional(),
         rx: z.enum(['true', 'false']).optional(),
         active: z.enum(['true', 'false', 'all']).default('true'),
         limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -80,16 +80,19 @@ export function registerCatalogRoutes({ http, db }: App): void {
     );
     return db.tenant(ctx.orgId, async (q) => {
       // Qidiruv: savdo nomi, MNN, MXIK yoki shtrix-kod bo'yicha.
-      const term = query.q ? `%${query.q.toLowerCase()}%` : null;
-      const digits = query.q && /^\d{8,14}$/.test(query.q) ? query.q.padStart(14, '0') : null;
+      // Markirovka kodi skanerlansa undagi GTIN bo'yicha qidiriladi (tovar shtrix-kodi yoki ma'lumotnomadagi shu GTIN ning MXIK i).
+      const scanned = query.q ? gtinFromScan(query.q) : null;
+      const term = query.q && !scanned ? `%${query.q.toLowerCase()}%` : null;
+      const digits = scanned ?? (query.q && /^\d{8,14}$/.test(query.q) ? query.q.padStart(14, '0') : null);
       const rows = (
         await q.query(
           `select ${PRODUCT_COLUMNS},
                   coalesce((select jsonb_agg(b.gtin order by b.gtin) from product_barcodes b where b.product_id = p.id and b.active), '[]'::jsonb) as barcodes,
                   coalesce((select sum(s.units) from stock_balances s where s.product_id = p.id), 0)::int as "stockUnits"
            from products p
-           where ($1::text is null or lower(p.trade_name) like $1 or lower(coalesce(p.inn, '')) like $1 or p.mxik_code like $1
-                  or ($2::text is not null and exists (select 1 from product_barcodes b where b.product_id = p.id and b.gtin = $2 and b.active)))
+           where (($1::text is null and $2::text is null) or lower(p.trade_name) like $1 or lower(coalesce(p.inn, '')) like $1 or p.mxik_code like $1
+                  or ($2::text is not null and exists (select 1 from product_barcodes b where b.product_id = p.id and b.gtin = $2 and b.active))
+                  or ($2::text is not null and exists (select 1 from drug_catalog c where c.gtin = $2 and c.mxik_code = p.mxik_code)))
              and ($3::text is null or p.rx = ($3 = 'true'))
              and ($4 = 'all' or p.active = ($4 = 'true'))
            order by lower(p.trade_name) limit $5 offset $6`,
@@ -196,7 +199,7 @@ export function registerCatalogRoutes({ http, db }: App): void {
   // `productId` — shu tashkilotda shu MXIK yoki shtrix-kod bilan kartochka allaqachon bor bo'lsa.
   http.get('/drug-catalog', async (req) => {
     const ctx = requireUser(req, 'catalog.read');
-    const query = parse(z.object({ q: z.string().trim().min(2).max(100), limit: z.coerce.number().int().min(1).max(50).default(20) }), req.query);
+    const query = parse(z.object({ q: z.string().trim().min(2).max(200), limit: z.coerce.number().int().min(1).max(50).default(20) }), req.query);
     return db.tenant(ctx.orgId, async (q) => ({ items: await searchDrugCatalog(q, query.q, query.limit) }));
   });
 

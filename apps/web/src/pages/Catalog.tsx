@@ -1,4 +1,4 @@
-import { type DrugCatalogItem, catalogItemWarnings, formatUnits, productDraftFromCatalog, unitNameKey, unitNameOptions } from '@pos-med/domain';
+import { type DrugCatalogItem, catalogItemWarnings, formatUnits, gtinFromScan, productDraftFromCatalog, unitNameKey, unitNameOptions } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, money, useAction } from '@pos-med/ui';
 import { useEffect, useRef, useState } from 'react';
 import { type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
@@ -20,6 +20,7 @@ export function ProductsPage(props: { session: Session }) {
   const canWrite = allowed(props.session, 'catalog.write');
   // Qidiruv paytida dorilar ma'lumotnomasidan ham qidiriladi: kartochkasi yo'q dorilar ro'yxat ostida chiqadi.
   const term = q.trim();
+  const scannedGtin = gtinFromScan(q);
   const { data: reference, reload: reloadReference } = useLoad<{ items: (DrugCatalogItem & { productId: string | null })[] }>(term.length >= 2 ? `/drug-catalog${qs({ q: term, limit: 30 })}` : null);
   const referenceItems = term.length >= 2 ? (reference?.items ?? []).filter((it) => !it.productId) : [];
   return (
@@ -36,6 +37,7 @@ export function ProductsPage(props: { session: Session }) {
       <div className="filters">
         <Field label="Qidiruv"><input className="input" style={{ width: 340 }} placeholder="Nom, MNN, MXIK yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
       </div>
+      {scannedGtin && <div className="muted small" style={{ margin: '-4px 0 8px' }}>Markirovka kodi skanerlandi: shtrix-kod {scannedGtin} bo'yicha qidirildi.</div>}
       <div className="card flush table-wrap">
         <table className="table">
           <thead><tr><th>Nomi</th><th>MNN</th><th>MXIK</th><th>Qadoq</th><th>Belgilar</th><th className="num">Qoldiq</th></tr></thead>

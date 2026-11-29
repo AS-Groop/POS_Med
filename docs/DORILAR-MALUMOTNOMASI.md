@@ -7,7 +7,7 @@ Oxirgi yangilanish: 2026-11-29. Aziz so'rovi: Milliy katalog va Davlat reyestrin
 `drug_catalog` — tugun bazasidagi **umumiy, faqat o'qiladigan** jadval: har bir MXIK (Milliy katalogdagi farm mahsulot) uchun bitta qator,
 jami **42 796** ta. U tovar kartochkasini (`products`) ALMASHTIRMAYDI. Vazifasi — kartochkani tez va xatosiz to'ldirish:
 
-- **Qidiruvda o'zi chiqadi (Aziz qarori, 2026-11-29):** «Tovarlar» sahifasida qidiruvga nom/MNN/shtrix-kod yozilsa, dorixona kartochkalari
+- **Qidiruvda o'zi chiqadi (Aziz qarori, 2026-11-29):** «Tovarlar» sahifasida qidiruvga nom/MNN/shtrix-kod yozilsa yoki qadoqdagi markirovka kodi skanerlansa (undagi GTIN olinadi, `gtinFromScan`, `packages/domain/src/gs1.ts`), dorixona kartochkalari
   ostida «Dorilar ma'lumotnomasidan» bo'limi chiqadi (kartochkasi yo'q dorilar, «Kartochka yaratish» tugmasi bilan). Kassada qidiruv natijalari
   ostida «Dorilar ma'lumotnomasida bor · dorixonada kirim qilinmagan» bo'limi chiqadi (bosilmaydi, sotilmaydi). Qidiruv lotin/kirill farqsiz:
   «plaviks» ham «Плавикс» ni topadi (`normalizeSearch`, `packages/domain/src/search.ts`).

@@ -72,6 +72,9 @@ describe('server', () => {
     const found = await ok('GET', `/products?q=${GTIN_RX.slice(1)}`);
     expect(found.items).toHaveLength(1);
     expect(found.items[0].barcodes).toEqual([GTIN_RX]);
+    // Qidiruvga markirovka kodi skanerlansa undagi GTIN bo'yicha topiladi (GS siz kelgan satr ham).
+    const scanned = await ok('GET', `/products?q=${encodeURIComponent(code(GTIN_RX, 'QIDIRUV0000001').replaceAll(GS, ''))}`);
+    expect(scanned.items.map((p: { id: string }) => p.id)).toEqual([state.rx]);
     // Birlik tanlovi: dorixonada ishlatilgan birliklar (standart 'dona' — Vitamin C da birlik berilmagan).
     expect((await ok('GET', '/products/unit-names')).items).toEqual(['dona', 'tabletka']);
     state.partner = (await ok('POST', '/partners', { name: 'Grand Pharm Trade', tin: '305555555' })).id;

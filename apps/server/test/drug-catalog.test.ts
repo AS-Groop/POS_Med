@@ -93,6 +93,9 @@ describe('dorilar ma\'lumotnomasi', () => {
     if (item.gtin) {
       const byGtin = (await ok('GET', `/drug-catalog?q=${item.gtin.replace(/^0+/, '')}`)).items;
       expect(byGtin.map((i: DrugCatalogItem) => i.mxikCode)).toContain(item.mxikCode);
+      // Qadoqdagi markirovka kodi skanerlansa ham shu dori topiladi.
+      const byScan = (await ok('GET', `/drug-catalog?q=${encodeURIComponent(`01${item.gtin}21SKANER0000001` + '91UZF092' + 'A'.repeat(44))}`)).items;
+      expect(byScan.map((i: DrugCatalogItem) => i.mxikCode)).toContain(item.mxikCode);
     }
     // Ikki so'z: ikkalasi ham uchrashi kerak.
     const two = (await ok('GET', `/drug-catalog?q=${encodeURIComponent('плавикс sanofi')}`)).items as DrugCatalogItem[];

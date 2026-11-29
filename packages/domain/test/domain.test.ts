@@ -15,6 +15,7 @@ import {
   isValidGtin,
   isValidMxik,
   lineGross,
+  gtinFromScan,
   looksLikeMarkingCode,
   mulDivRound,
   parseMarkingCode,
@@ -91,6 +92,17 @@ describe('gs1', () => {
     expect(code.serial).toBe('XYZ');
     expect(looksLikeMarkingCode(`01${GTIN}17270200` + '21XYZ')).toBe(true);
     expect(looksLikeMarkingCode(`01${GTIN}`)).toBe(false);
+  });
+  it('qidiruvga skanerlangan markirovka kodidan GTIN olinadi', () => {
+    // Haqiqiy skaner satri (GS siz, F8 brauzerda belgi bermaydi).
+    expect(gtinFromScan('010460327601310921UW536O1UKO44D91UZF092MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg=')).toBe('04603276013109');
+    expect(gtinFromScan(`01${GTIN}21ABC1234567890${GS}91EE06${GS}92dGVzdA==\r\n`)).toBe(GTIN);
+    // Tuzilmaga tushmasa ham boshidagi GTIN olinadi; nazorat raqami noto'g'ri bo'lsa yo'q.
+    expect(gtinFromScan(`01${GTIN}21UW536O1UKO44D91UZF092qisqa`)).toBe(GTIN);
+    expect(gtinFromScan('0104601234567890' + '21ABCDEFG')).toBeNull();
+    // Oddiy shtrix-kod va matn qidiruvi o'zgarmaydi.
+    expect(gtinFromScan('4601234567893')).toBeNull();
+    expect(gtinFromScan('paratsetamol')).toBeNull();
   });
   it('buzilgan kodni rad etadi', () => {
     expect(() => parseMarkingCode('0104601234567890' + '21A')).toThrow(/nazorat/);

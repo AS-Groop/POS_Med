@@ -29,7 +29,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `GET/POST /users` · `PATCH /users/:id` | `org.manage` | Foydalanuvchilar |
 | `GET/POST /registers` · `PATCH /registers/:id` | `org.manage` | Kassalar |
 | `POST /registers/:id/activation-code` | `org.manage` | Bir martalik kod (30 daqiqa); eski token bekor bo'ladi |
-| `GET /products?q=&rx=&active=` · `GET /products/:id` | `catalog.read` | Tovarlar (nom, MNN, MXIK, shtrix-kod bo'yicha qidiruv) |
+| `GET /products?q=&rx=&active=` · `GET /products/:id` | `catalog.read` | Tovarlar (nom, MNN, MXIK, shtrix-kod bo'yicha qidiruv; `q` ga markirovka kodi berilsa undagi GTIN bo'yicha — tovar shtrix-kodi yoki ma'lumotnomada shu GTIN ga tegishli MXIK; `gtinFromScan`) |
 | `GET /products/unit-names` | `catalog.read` | Dorixonada ishlatilgan birlik nomlari (kartochkadagi «Birlik nomi» tanlovi uchun; standart ro'yxat — domen `STANDARD_UNIT_NAMES`) |
 | `POST /products` · `PUT /products/:id` | `catalog.write` | Tovar kartochkasi (shtrix-kodlar bilan) |
 | `GET /drug-catalog?q=&limit=` · `GET /drug-catalog/status` | `catalog.read` | Dorilar ma'lumotnomasi (umumiy, faqat o'qiladi): nom/MNN/ishlab chiqaruvchi so'zlari, MXIK yoki shtrix-kod bo'yicha qidiruv; `productId` — tashkilotda shu MXIK/shtrix-kodli kartochka bor bo'lsa. Kassa uchun: `GET /pos/drug-catalog?gtin=` va `GET /pos/drug-catalog/search?q=` (kassa tokeni; faqat kartochkasi yo'q dorilar) |

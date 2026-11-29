@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { isValidGtin, normalizeSearch } from '@pos-med/domain';
+import { gtinFromScan, isValidGtin, normalizeSearch } from '@pos-med/domain';
 import { type Db, type Queryable, json } from './db.ts';
 
 export const DRUG_CATALOG_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'reference');
@@ -115,7 +115,8 @@ export const DRUG_CATALOG_COLUMNS = `
  * `productId` — shu tashkilotda shu MXIK yoki shtrix-kod bilan kartochka bor bo'lsa. `onlyWithoutProduct` — faqat kartochkasi yo'qlar.
  */
 export async function searchDrugCatalog(q: Queryable, term: string, limit: number, onlyWithoutProduct = false): Promise<Record<string, unknown>[]> {
-  const raw = term.trim();
+  // Markirovka kodi skanerlansa undagi GTIN bo'yicha qidiriladi.
+  const raw = gtinFromScan(term) ?? term.trim();
   const digits = /^\d+$/.test(raw) ? raw : null;
   const gtin = digits && digits.length >= 8 && digits.length <= 14 ? digits.padStart(14, '0') : null;
   const words = digits ? [] : normalizeSearch(raw).split(' ').filter(Boolean).slice(0, 6);
