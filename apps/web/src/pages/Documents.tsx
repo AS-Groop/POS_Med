@@ -267,6 +267,15 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
   const onPost = () => run(async () => {
     const id = await save();
     try {
+      // Kirimda kodlar bo'lsa, o'tkazishdan oldin Asl Belgisida o'zi tekshiriladi. Ulanmagan yoki internet yo'q bo'lsa — jim davom etadi.
+      if (isReceipt && doc.lines.some((l: any) => (l.codes?.length ?? 0) > 0)) {
+        const check = await api<any>('POST', `/documents/${id}/asl-check`).catch(() => null);
+        if (check?.error) toast(`Asl Belgisi tekshiruvi bajarilmadi: ${check.error}`, true);
+        else if (check && check.summary.negative > 0) {
+          setAslResult(check);
+          if (check.policy === 'block' || !confirm(`Asl Belgisi: ${check.summary.negative} ta kod tekshiruvdan o'tmadi (sabablari jadvalda). Baribir o'tkazilsinmi?`)) return;
+        } else if (check) toast(`Asl Belgisi: ${check.summary.ok} ta kod tasdiqlandi`);
+      }
       await api('POST', `/documents/${id}/post`);
       toast('Hujjat o\'tkazildi');
     } finally {

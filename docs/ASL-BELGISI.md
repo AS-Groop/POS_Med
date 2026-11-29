@@ -299,6 +299,22 @@ kalitsiz so'rovga `[{"code":"unauthorized","service":"sec-party",...}]` qaytadi 
   (muomalaga kiritilmagan), boshqa egada (`forbiddenCodes`), `WAIT_SHIPMENT`, `verified:false`, muddati o'tgan, sotuvda quti kodi.
   Muddat yoki seriya kirim qatoridan farq qilsa — faqat ma'lumot (to'xtatmaydi).
 
+### 13.2a Haqiqiy tizimdagi birinchi natija (2026-11-29, ishchi muhit)
+Aziz o'z kabinetida (STIR 308574024, «Asl Belgisidagi STIR» maydoni orqali) ishchi muhit kalitini kiritdi va dorixonadan chakana
+sotib olingan Furatsilin qadog'ini kirim qildi (K-2026-000008). Tekshirildi:
+- §2.1.4 kalit tekshiruvi ishladi: `isTinCorrect: true`, `expiresOn` keldi. Xuddi shu kalit **sinov** muhitida `401 invalid-token` —
+  kalit faqat o'zi yaratilgan muhitda ishlaydi (dastlab kalit «Sinov» ga saqlangani uchun hamma so'rov jim xato bilan qaytgan).
+- §9.3 owner-check biz yuborgan **31 belgilik identifikatsiya kodini** qabul qiladi; boshqa egadagi kod `forbiddenCodes` ga tushdi →
+  `ASL_OTHER_OWNER` to'g'ri chiqdi. To'qilgan namoyish kodlari `missingCodes` → `ASL_NOT_FOUND`.
+- §9.1 holat (`INTRODUCED`), `expirationDate` va `productSeries` keldi va kirim qatori bilan solishtirildi.
+- Kuzatuv: chakana sotib olingan qadoq kodi hali `INTRODUCED` — sotgan dorixona chekda `label` uzatmagan.
+- Skanerdan GS siz kelgan haqiqiy kod (`restoreSeparators`) to'g'ri ajratildi.
+Hali sinalmagan: kassadagi tekshiruv (qadoq savdo zalida emas edi), §9.4, §10.2, quti kodini ochish.
+
+O'shandan keyin ko'rinadiganlik yaxshilandi: kirimni «O'tkazish» da kodlar o'zi tekshiriladi (salbiy bo'lsa jadval va tasdiq so'rovi);
+kassada tekshiruv umuman ishlamasa (kalit xato, internet yo'q) 10 daqiqada bir marta ogohlantiriladi; salbiy javob kod kassada
+topilmagan holatda ham ko'rsatiladi.
+
 ### 13.3 Sinov muhitida birinchi navbatda tekshiriladiganlar
 1. Kalit tekshiruvi (`api-keys/check`) va `expiresOn` formati.
 2. §9.3 owner-check: `forbiddenCodes`/`missingCodes` haqiqatan shunday keladimi; biz yuborgan **identifikatsiya kodi** (31 belgi) qabul qilinadimi.

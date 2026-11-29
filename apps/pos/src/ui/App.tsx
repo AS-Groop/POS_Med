@@ -127,6 +127,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   // oxirgi so'rov javobi qo'llanadi; xato bo'lsa savat oldingi holatiga qaytadi.
   const cartRef = useRef<CartLine[]>([]);
   const quoteSeq = useRef(0);
+  const aslErrorShownAt = useRef(0);
   const applyCart = useCallback(async (next: CartLine[]) => {
     const previous = cartRef.current;
     const seq = (quoteSeq.current += 1);
@@ -213,9 +214,14 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
               : 'Bu kod kirim qilinmagan',
             true,
           );
-        } else if (result.asl?.verdict === 'negative') {
-          // Faqat aniq salbiy javob ko'rsatiladi; javob kelmagani kassirni chalg'itmaydi (savat ichki tekshiruv bilan davom etadi).
+        }
+        if (result.asl?.verdict === 'negative') {
+          // Aniq salbiy javob har doim ko'rsatiladi (kod kassada topilmagan bo'lsa ham — sababini bilish foydali).
           toast(`Asl Belgisi: ${result.asl.message}${result.asl.mode === 'block' ? " — sotib bo'lmaydi" : ''}`, true);
+        } else if (result.asl?.error && Date.now() - aslErrorShownAt.current > 10 * 60_000) {
+          // Tekshiruv umuman ishlamayapti (kalit xato, internet yo'q): kassir bilsin, lekin har skanerda emas — 10 daqiqada bir marta.
+          aslErrorShownAt.current = Date.now();
+          toast(`Asl Belgisi tekshiruvi ishlamayapti: ${result.asl.error}. Sotuv ichki tekshiruv bilan davom etadi`, true);
         }
         addProduct(result.product, result.code ?? undefined);
       }
