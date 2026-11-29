@@ -1,5 +1,5 @@
 /** Kirish, tashkilot, filiallar, joylar, foydalanuvchilar, kassalar. */
-import { ROLES, type Role, validatePassword } from '@pos-med/domain';
+import { ROLES, type Role, registerSerial, validatePassword } from '@pos-med/domain';
 import { hashPassword, verifyPassword } from '@pos-med/domain/node';
 import { z } from 'zod';
 import { json } from '../db.ts';
@@ -252,7 +252,7 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
                   last_seen_at as "lastSeenAt", app_version as "appVersion", active
            from registers order by name`,
         )
-      ).rows,
+      ).rows.map((r) => ({ ...r, serial: registerSerial(String(r.id)) })),
     }));
   });
 

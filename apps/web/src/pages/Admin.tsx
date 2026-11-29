@@ -82,10 +82,10 @@ function Registers(props: { session: Session }) {
       <div><button className="btn primary" onClick={open}>Yangi kassa</button></div>
       <div className="card flush table-wrap">
         <table className="table">
-          <thead><tr><th>Kassa</th><th>Filial</th><th>Holat</th><th>Oxirgi aloqa</th><th>Versiya</th><th /></tr></thead>
+          <thead><tr><th>Kassa</th><th>Seriya raqami</th><th>Filial</th><th>Holat</th><th>Oxirgi aloqa</th><th>Versiya</th><th /></tr></thead>
           <tbody>{(data?.items ?? []).map((r) => (
             <tr key={r.id}>
-              <td><b>{r.name}</b></td><td className="small">{session.branches.find((b) => b.id === r.branchId)?.name}</td>
+              <td><b>{r.name}</b></td><td className="small mono">{r.serial}</td><td className="small">{session.branches.find((b) => b.id === r.branchId)?.name}</td>
               <td>{!r.active ? <span className="badge">O'chirilgan</span> : r.activatedAt ? <span className="badge ok">Faollashtirilgan</span> : <span className="badge warn">Faollashtirilmagan</span>}</td>
               <td className="small">{dateTimeUz(r.lastSeenAt)}</td><td className="small">{r.appVersion ?? '—'}</td>
               <td className="num">

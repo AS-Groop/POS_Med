@@ -31,6 +31,8 @@ export interface HubConfig {
   corsOrigins: (string | RegExp)[] | true;
   logger?: boolean;
   now?: () => Date;
+  /** HTTPS: sertifikat va maxfiy kalit (PEM). Berilmasa HTTP — u holda markaz teskari proksi (HTTPS) ortida ishlashi shart. */
+  https?: { cert: Buffer; key: Buffer };
 }
 
 export interface Hub {
@@ -121,6 +123,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   }
 
   const http = Fastify({
+    ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
     bodyLimit: 30 * 1024 * 1024,
     // Operator paneli API ga /api prefiksi bilan murojaat qiladi.

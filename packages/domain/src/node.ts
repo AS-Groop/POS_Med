@@ -75,3 +75,5 @@ export function verifyLicense(token: string, publicKeyPem: string): LicensePaylo
     return null;
   }
 }
+
+export * from './keystore.ts';

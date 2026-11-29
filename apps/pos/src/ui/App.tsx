@@ -72,7 +72,7 @@ function Login(props: { status: Status; onDone: () => void }) {
   });
   return (
     <Centered title="Kassaga kirish">
-      <p className="muted">{props.status.config?.orgName} · {props.status.config?.branchName} · {props.status.config?.registerName}</p>
+      <p className="muted">{props.status.config?.orgName} · {props.status.config?.branchName} · {props.status.config?.registerName}{props.status.registerSerial ? ` (${props.status.registerSerial})` : ''} · POS_Med {props.status.appVersion}</p>
       <Field label="Login"><input className="input" value={login} autoFocus autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
       <Field label="Parol"><input className="input" type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
       <button className="btn primary lg" disabled={busy || !login || !password} onClick={submit}>Kirish</button>
@@ -368,7 +368,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const strips = (
     <div>
       {status.lock && <div className="strip lock">{status.lock.message}</div>}
-      {!status.fiscal.ready && <div className="strip lock">{status.fiscal.reason}</div>}
+      {!status.fiscal.ready && status.lock?.message !== status.fiscal.reason && <div className="strip lock">{status.fiscal.reason}</div>}
+      {status.clockNotice && <div className="strip warn">{status.clockNotice}</div>}
       {status.fiscal.ready && status.fiscal.mode === 'test' && <div className="strip test">SINOV REJIMI — fiskal modul ulanmagan. Bu kassada urilgan cheklar FISKAL CHEK EMAS va haqiqiy savdoda ishlatilmaydi.</div>}
       {!status.lock && status.license?.warning && <div className="strip warn">{status.license.message}</div>}
       {status.offline.status === 'offline' && status.offline.warning && <div className="strip warn">Internet uzilgan. Kassa bloklanishiga oz vaqt qoldi — aloqani tiklang.</div>}

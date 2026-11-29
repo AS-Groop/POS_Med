@@ -56,6 +56,21 @@ export interface UplinkOptions {
   secretsKey: string;
   fetchImpl?: typeof fetch;
   now?: () => Date;
+  /** Ishchi rejim: markaziy server manzili faqat https:// (lokal 127.0.0.1/localhost bundan mustasno). */
+  requireHttps?: boolean;
+}
+
+/** Markaziy server manzili xavfsizmi: https, yoki shu kompyuterning o'zi (sinov). */
+export function hubUrlProblem(hubUrl: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(hubUrl);
+  } catch {
+    return "Markaziy server manzili noto'g'ri";
+  }
+  if (url.protocol === 'https:') return null;
+  if (url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return null;
+  return "Markaziy server manzili https:// bilan boshlanishi kerak: litsenziya va ma'lumot nusxasi internet orqali faqat shifrlangan kanalda yuboriladi";
 }
 
 export class Uplink {
@@ -88,6 +103,8 @@ export class Uplink {
   /** Tugunni markaziy serverga ulaydi: bir martalik kod → doimiy token va birinchi litsenziya. */
   async enroll(hubUrl: string, code: string, tin: string): Promise<{ tenantName: string }> {
     const base = hubUrl.replace(/\/+$/, '');
+    const problem = this.o.requireHttps ? hubUrlProblem(base) : null;
+    if (problem) throw new Error(problem);
     const res = await this.post<{ token: string; nodeId: string; tenantName: string; licenseToken: string; publicKey: string }>(base, '/api/node/enroll', { code, tin, appVersion: NODE_VERSION });
     // QORALAMA: ochiq kalit birinchi ulanishda qabul qilinadi (trust-on-first-use). O'rnatuvchi paydo bo'lgach kalit dastur bilan birga beriladi.
     if (!verifyLicense(res.licenseToken, res.publicKey)) throw new Error('Markaziy server bergan litsenziya imzosi tekshiruvdan o\'tmadi');

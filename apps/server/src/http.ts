@@ -23,6 +23,10 @@ export interface AppConfig {
   hubFetch?: typeof fetch;
   /** Testlarda Asl Belgisi API ga so'rovlarni soxta serverga yo'naltirish uchun. */
   aslFetch?: typeof fetch;
+  /** HTTPS: sertifikat va maxfiy kalit (PEM). Berilmasa HTTP (namoyish, testlar yoki teskari proksi ortida). */
+  https?: { cert: Buffer; key: Buffer };
+  /** Markaziy server manzili faqat https:// bo'lsin (ishchi rejim, `node-main.ts`). */
+  requireHubHttps?: boolean;
 }
 
 export interface UserCtx {
@@ -144,6 +148,7 @@ const LICENSE_FREE = ['/auth/', '/setup', '/node/', '/pos/', '/export/', '/healt
 
 export async function buildHttp(db: Db, config: AppConfig, license: LicenseService): Promise<FastifyInstance> {
   const http = Fastify({
+    ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
     bodyLimit: 20 * 1024 * 1024,
     // Veb-panel va kassa API ga /api prefiksi bilan ham murojaat qila oladi (panel shu serverdan berilganda).

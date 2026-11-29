@@ -19,7 +19,7 @@ export interface BuildOptions {
 
 export async function buildApp(db: Db, config: AppConfig, options: BuildOptions = {}): Promise<App> {
   const license = new LicenseService(db, config.licenseMode ?? 'off', config.now);
-  const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now });
+  const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now, requireHttps: config.requireHubHttps });
   const http = await buildHttp(db, config, license);
   const app: App = { db, config, http, license, uplink };
   registerNodeRoutes(app);

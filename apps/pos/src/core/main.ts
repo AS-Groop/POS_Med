@@ -13,11 +13,13 @@
  *   POS_PRINTER_MODE — `auto` (standart: kirill bor chek rasm qilib chop etiladi), `text`, `image`
  *   POS_PRINTER_PAPER — `58` (standart) yoki `80` (rasm rejimidagi qog'oz kengligi)
  *   POS_AUTO_PRINT   — `1` (standart: chek urilganda o'zi chiqadi) yoki `0`
+ *   POS_KEY_PROTECTION — qurilma kalitini saqlash: `auto` (standart: Windowsda DPAPI), `dpapi`, `dpapi-machine`, `file`
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keyProtectionFromEnv, loadProtectedSecret } from '@pos-med/domain/node';
 import { type FiscalMode, createFiscalModule } from '@pos-med/fiscal';
 import { PosEngine } from './engine.ts';
 import { buildLocalApi } from './http.ts';
@@ -31,10 +33,16 @@ const fiscalMode = (fiscalArg ?? process.env.POS_FISCAL_MODE ?? 'unconfigured') 
 if (fiscalMode !== 'unconfigured' && fiscalMode !== 'test') throw new Error(`POS_FISCAL_MODE noto'g'ri: ${fiscalMode}`);
 
 mkdirSync(dataDir, { recursive: true });
-// QORALAMA: qurilma kaliti oddiy faylda. Desktop qobig'ida u OS himoyasiga (Windows DPAPI) o'tkaziladi.
-const keyFile = join(dataDir, 'device.key');
-if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32).toString('hex'), { mode: 0o600 });
-const integrityKey = Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex');
+// Qurilma kaliti (jurnal imzosi va token shifri shundan): Windowsda DPAPI bilan himoyalangan `device.key.dpapi` faylida.
+// Eski ochiq `device.key` birinchi ishga tushishda xavfsiz ko'chiriladi (keystore.ts). Rejim: POS_KEY_PROTECTION.
+const deviceKey = loadProtectedSecret({
+  plainFile: join(dataDir, 'device.key'),
+  protectedFile: join(dataDir, 'device.key.dpapi'),
+  create: () => randomBytes(32).toString('hex'),
+  protection: keyProtectionFromEnv(process.env.POS_KEY_PROTECTION),
+});
+if (deviceKey.migrated) console.log("Qurilma kaliti Windows DPAPI himoyasiga o'tkazildi (device.key.dpapi)");
+const integrityKey = Buffer.from(deviceKey.value, 'hex');
 
 const store = new Store({ path: join(dataDir, 'pos.sqlite'), integrityKey, headFile: join(dataDir, 'journal.head') });
 const engine = new PosEngine({ store, fiscal: createFiscalModule(fiscalMode) });
