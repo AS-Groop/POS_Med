@@ -485,6 +485,13 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') return; // oynani yopish
+      // Natijadan nusxa olish (Ctrl+C / Ctrl+A) va oynalar orasida o'tish skaner emas — ularga tegilmaydi.
+      if (!decoder.pending && ((e.ctrlKey && ['c', 'a', 'Control'].includes(e.key)) || e.key === 'Tab' || e.key === 'Alt' || e.key === 'Meta')) return;
+      // Skaner Enter'ining qo'yib yuborilishi (keyup) yangi o'qish emas.
+      if (e.type === 'keyup' && events.length === 0) {
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       const now = performance.now();
@@ -501,6 +508,12 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
       idle = setTimeout(() => {
         const pending = decoder.pending || pendingBefore;
         decoder.reset();
+        // Bir-ikki tasodifiy tugma (kassir klaviaturaga tegib ketgan) oldingi natijani o'chirib yubormasin.
+        if (!pending && events.filter((x) => x.type === 'keydown').length < 4) {
+          events = [];
+          setCount(0);
+          return;
+        }
         void finish(pending || null, false);
       }, 600);
     };
@@ -538,7 +551,7 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
                 </tbody>
               </table>
             )}
-            <div className="small muted">Yana skanerlashingiz mumkin. Skaner yuborgan xom ma'lumot kassa papkasidagi <code>scanner-diag.jsonl</code> fayliga yozildi.</div>
+            <div className="small muted">Yana skanerlashingiz mumkin. Kodni sichqoncha bilan belgilab, Ctrl+C bilan nusxa olsa bo'ladi. Skaner yuborgan xom ma'lumot kassa papkasidagi <code>scanner-diag.jsonl</code> fayliga yozildi.</div>
           </>
         )}
       </div>

@@ -179,11 +179,16 @@ describe('skaner ketma-ketligi (WedgeDecoder)', () => {
     expect(blocked.some((e) => e.code === 'BracketRight')).toBe(true);
   });
 
-  it('kod ichida funksional tugma kelsa (ba\'zi skanerlar GS ni F8 qilib yuboradi): e\'tiborsiz qoldiriladi, hisobot oynasi ochilmaydi', () => {
+  it('GS F8 bo\'lib kelsa (Azizning skaneri shunday yuboradi): GS ga aylanadi, smena hisoboti oynasi ochilmaydi', () => {
     const f8 = ev({ key: 'F8', code: 'F8' });
     const { scan, blocked } = run([...typed(REAL[0]!), f8, ...typed(REAL[1]!), f8, ...typed(REAL[2]!), enter]);
-    expect(scan).toBe(REAL.join(''));
+    expect(scan).toBe(REAL.join(GS));
     expect(blocked.filter((e) => e.key === 'F8')).toHaveLength(2);
+    // Boshqa funksional tugma kod ichida e'tiborsiz qoldiriladi (lekin baribir to'siladi).
+    const f7 = ev({ key: 'F7', code: 'F7' });
+    const other = run([...typed(REAL[0]!), f7, ...typed(REAL[1]!), enter]);
+    expect(other.scan).toBe(REAL[0]! + REAL[1]!);
+    expect(other.blocked).toContain(f7);
   });
 
   it('kirill tartibida ham bir xil kod (fizik tugma bo\'yicha)', () => {

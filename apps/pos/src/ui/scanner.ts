@@ -6,14 +6,15 @@
  *  2. Windows klaviaturasi rus/o'zbek kirill tartibida bo'lsa, DataMatrix dagi harflar kirillga aylanib qoladi
  *     (raqamlar o'zgarmaydi, shuning uchun oddiy EAN-13 ishlaydi-yu, markirovka kodi buziladi).
  *  3. DataMatrix ichidagi GS ajratuvchisi (ASCII 29) bosma belgi emas. Skanerlar uni har xil yuboradi:
- *     Ctrl+], Alt+0029 (raqamli klaviaturada), yoki umuman yubormaydi. Brauzer esa bularni o'z buyrug'i deb
- *     qabul qiladi: yolg'iz Alt menyuga fokus beradi va kodning qolgan qismi (hatto Enter ham) sahifaga yetib
- *     kelmaydi — kod seriya raqamidan keyin "uzilib qoladi" (Azizning skanerida aynan shunday bo'lgan, 2026-11-28).
+ *     F8 tugmasi, Ctrl+], Alt+0029 (raqamli klaviaturada), yoki umuman yubormaydi. Bu tugmalar esa brauzerda yoki
+ *     kassada o'z buyrug'iga ega: F8 smena hisobotini ochadi, yolg'iz Alt menyuga fokus beradi — va kodning qolgan
+ *     qismi (hatto Enter ham) qidiruv maydoniga yetib kelmaydi, kod seriya raqamidan keyin "uzilib qoladi".
+ *     Azizning skaneri (VID_AC90 PID_3002) GS ni aynan F8 qilib yuboradi — «Skaner sinovi» jurnalidan aniqlangan (2026-11-29).
  *
  * Yechim: barcha tugma hodisalarini ushlash bosqichida (capture) kuzatamiz va FIZIK tugmadan (`KeyboardEvent.code`)
  * AQSh tartibidagi belgini tiklaymiz. Belgilar odam yoza olmaydigan tezlikda (har biri < MAX_GAP_MS) kelib, Enter bilan
  * tugasa — bu skaner. Shunday ketma-ketlik ichidagi Ctrl/Alt birikmalari va funksional tugmalar brauzerga
- * O'TKAZILMAYDI (preventDefault): Ctrl+] va Alt+0029 GS ga aylanadi, qolganlari e'tiborsiz qoldiriladi.
+ * O'TKAZILMAYDI (preventDefault): F8, Ctrl+] va Alt+0029 GS ga aylanadi, qolganlari e'tiborsiz qoldiriladi.
  *
  * Mantiq `WedgeDecoder` da — React'dan mustaqil, shuning uchun testlanadi va "Skaner sinovi" oynasida ham ishlatiladi.
  */
@@ -157,9 +158,11 @@ export class WedgeDecoder {
 
     const ch = usChar(e);
     if (ch === null) {
-      // Belgi bermaydigan tugma (F8, Tab, Ctrl+birikma...). Skaner ketma-ketligi ichida — e'tiborsiz qoldiriladi va
-      // brauzerga o'tkazilmaydi (aks holda F8 hisobot oynasini ochib yuborar yoki Ctrl+birikma brauzer buyrug'i bo'lardi).
+      // Belgi bermaydigan tugma (F8, Tab, Ctrl+birikma...). Skaner ketma-ketligi ichida brauzerga o'tkazilmaydi
+      // (aks holda F8 hisobot oynasini ochib yuborar yoki Ctrl+birikma brauzer buyrug'i bo'lardi).
+      // F8 — ko'p 2D skanerlarda GS ajratuvchisining klaviaturadagi o'rnini bosuvchisi; qolganlari e'tiborsiz qoldiriladi.
       if (burst) {
+        if (e.key === 'F8' && !e.ctrlKey && !e.altKey) this.buffer += GS;
         this.last = now;
         return { block: true };
       }

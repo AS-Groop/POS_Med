@@ -121,11 +121,13 @@ Skaner klaviatura rejimida (USB HID Keyboard) kodni juda tez "yozadi" va Enter b
 - kursor qidiruv maydonida bo'lmasa ham (kassir sichqoncha bilan boshqa joyni bosgan) kodni savatga qo'shadi;
 - belgini **fizik tugmadan** (`KeyboardEvent.code`) AQSh tartibida tiklaydi, shuning uchun Windows klaviaturasi rus yoki
   o'zbek (kirill) tartibida bo'lsa ham DataMatrix harflari buzilmaydi;
-- GS1 ajratuvchisini (GS, ASCII 29) skaner qanday yuborsa ham qabul qiladi: `Ctrl+]`, `Alt+0029` (raqamli klaviatura), yoki umuman
+- GS1 ajratuvchisini (GS, ASCII 29) skaner qanday yuborsa ham qabul qiladi: **`F8`** (Azizning skaneri VID_AC90 PID_3002 aynan
+  shunday yuboradi — «Skaner sinovi» jurnalidan aniqlangan, 2026-11-29), `Ctrl+]`, `Alt+0029` (raqamli klaviatura), yoki umuman
   yubormasa ham (pastdagi bo'limga qarang);
 - skaner ketma-ketligi ichidagi Ctrl/Alt birikmalari va funksional tugmalarni **brauzerga o'tkazmaydi**. Aks holda brauzer ularni
   o'z buyrug'i deb bajaradi: yolg'iz `Alt` menyuga fokus beradi va kodning qolgani (Enter ham) sahifaga yetib kelmaydi — kod seriya
-  raqamidan keyin uzilib qoladi (2026-11-28 da Azizning skanerida kuzatilgan); `F8` esa smena hisobotini ochib yuborardi;
+  raqamidan keyin uzilib qoladi; `F8` esa kassada smena hisobotini ochib yuborardi (2026-11-28 da kodning uzilib qolishiga aynan shu sabab bo'lgan).
+  Kassir o'zi bosgan F8 (sekin, kod ichida emas) avvalgidek hisobotni ochadi;
 - boshqa kiritish maydonida (retsept raqami, summa) skaner oddiy klaviatura kabi ishlaydi; oyna ochiq paytda kuzatilmaydi.
 
 Odam qo'lda yozganda (sekin) hech narsa o'zgarmaydi: qidiruv odatdagidek ishlaydi.
