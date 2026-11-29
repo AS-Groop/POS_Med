@@ -50,11 +50,16 @@ async function setBarcodes(q: Queryable, orgId: string, productId: string, barco
   const gtins = [...new Set(barcodes.map(toGtin))];
   await q.query('update product_barcodes set active = false where product_id = $1 and active', [productId]);
   for (const gtin of gtins) {
-    const taken = (await q.query<{ product_id: string }>('select product_id from product_barcodes where gtin = $1', [gtin])).rows[0];
-    if (taken && taken.product_id !== productId) throw badRequest('BARCODE_TAKEN', `Shtrix-kod boshqa tovarga biriktirilgan: ${gtin}`);
+    // Faqat FAOL biriktirish band hisoblanadi. Boshqa tovardan olib tashlangan (active = false) kodni yangi tovarga
+    // berish mumkin: qator o'chirilmaydi (kassalar sinxron orqali o'zgarishni ko'rishi kerak), egasi almashtiriladi.
+    const taken = (await q.query<{ product_id: string; trade_name: string }>(
+      'select b.product_id, p.trade_name from product_barcodes b join products p on p.id = b.product_id where b.gtin = $1 and b.active',
+      [gtin],
+    )).rows[0];
+    if (taken && taken.product_id !== productId) throw badRequest('BARCODE_TAKEN', `Shtrix-kod ${gtin} boshqa tovarga biriktirilgan: ${taken.trade_name}. Avval o'sha tovar kartochkasidan olib tashlang`);
     await q.query(
       `insert into product_barcodes (org_id, product_id, gtin) values ($1, $2, $3)
-       on conflict (org_id, gtin) do update set active = true`,
+       on conflict (org_id, gtin) do update set active = true, product_id = excluded.product_id`,
       [orgId, productId, gtin],
     );
   }
@@ -92,6 +97,16 @@ export function registerCatalogRoutes({ http, db }: App): void {
         )
       ).rows;
       return { items: rows };
+    });
+  });
+
+  // Tovar kartochkasidagi "Birlik nomi" tanlovi uchun: dorixonada ishlatilgan birliklar (standart ro'yxat domen
+  // paketida — STANDARD_UNIT_NAMES; ikkalasini panel `unitNameOptions` bilan birlashtiradi).
+  http.get('/products/unit-names', async (req) => {
+    const ctx = requireUser(req, 'catalog.read');
+    return db.tenant(ctx.orgId, async (q) => {
+      const rows = (await q.query<{ name: string }>('select distinct unit_name as name from products order by 1 limit 200')).rows;
+      return { items: rows.map((r) => r.name) };
     });
   });
 

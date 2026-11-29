@@ -72,6 +72,8 @@ describe('server', () => {
     const found = await ok('GET', `/products?q=${GTIN_RX.slice(1)}`);
     expect(found.items).toHaveLength(1);
     expect(found.items[0].barcodes).toEqual([GTIN_RX]);
+    // Birlik tanlovi: dorixonada ishlatilgan birliklar (standart 'dona' — Vitamin C da birlik berilmagan).
+    expect((await ok('GET', '/products/unit-names')).items).toEqual(['dona', 'tabletka']);
     state.partner = (await ok('POST', '/partners', { name: 'Grand Pharm Trade', tin: '305555555' })).id;
   });
 
@@ -306,5 +308,21 @@ describe('server', () => {
     const cashierToken = (await ok('POST', '/auth/login', { login: 'kassir1', password: 'kassir-1' })).token;
     expect((await call('POST', '/users', {}, `Bearer ${cashierToken}`)).status).toBe(403);
     expect((await call('PATCH', `/batches/${state.batchOtc}/price`, { retailPrice: 12_000_00 }, `Bearer ${cashierToken}`)).status).toBe(403);
+  });
+
+  it('shtrix-kodni bir tovardan olib boshqasiga berish mumkin', async () => {
+    // Faol biriktirish band; olib tashlangan kod bo'sh — uni boshqa tovarga berish mumkin.
+    const SPARE = '04603276013109';
+    const base = { packSize: 1, vatRateBp: 1200, mxikCode: '03004002001000000', packageCode: '1500002' };
+    const first = (await ok('POST', '/products', { ...base, tradeName: 'Kod egasi 1', barcodes: [SPARE] })).id;
+    const second = (await ok('POST', '/products', { ...base, tradeName: 'Kod egasi 2' })).id;
+    const takenRes = await call('PUT', `/products/${second}`, { ...base, tradeName: 'Kod egasi 2', barcodes: [SPARE] });
+    expect(takenRes.status).toBe(400);
+    expect(JSON.stringify(takenRes.body)).toContain('Kod egasi 1');
+    await ok('PUT', `/products/${first}`, { ...base, tradeName: 'Kod egasi 1', barcodes: [] });
+    await ok('PUT', `/products/${second}`, { ...base, tradeName: 'Kod egasi 2', barcodes: [SPARE] });
+    expect((await ok('GET', `/products/${second}`)).barcodes).toEqual([SPARE]);
+    expect((await ok('GET', `/products/${first}`)).barcodes).toEqual([]);
+    expect((await ok('GET', `/products?q=${SPARE}`)).items.map((p: any) => p.tradeName)).toEqual(['Kod egasi 2']);
   });
 });
