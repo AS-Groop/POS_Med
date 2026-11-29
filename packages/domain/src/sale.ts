@@ -173,6 +173,8 @@ export type MarkingStatus =
   | 'unknown';
 
 export type RxPolicy = 'require' | 'warn' | 'off';
+/** Ro'yxatdan o'tkazish guvohnomasi bekor qilingan dori: sotuvni to'xtatish / ogohlantirish / tekshirmaslik. */
+export type AnnulledRegPolicy = 'block' | 'warn' | 'off';
 
 export interface SalePolicy {
   /** Retsept dorisini retsept ma'lumotisiz sotish: taqiqlash / ogohlantirish / tekshirmaslik. */
@@ -183,6 +185,11 @@ export interface SalePolicy {
   maxDiscountBp: BasisPoints;
   /** Muddati shuncha kundan kam qolgan partiya haqida ogohlantirish. */
   expiryWarnDays: number;
+  /**
+   * Davlat reyestrida guvohnomasi bekor qilingan dori (dorilar ma'lumotnomasi bo'yicha, MXIK orqali).
+   * Eski tugun sozlamasida bo'lmasligi mumkin — u holda standart (`block`).
+   */
+  annulledRegPolicy?: AnnulledRegPolicy;
 }
 
 export const DEFAULT_SALE_POLICY: SalePolicy = {
@@ -192,6 +199,8 @@ export const DEFAULT_SALE_POLICY: SalePolicy = {
   requireMarkingCodes: true,
   maxDiscountBp: 1000,
   expiryWarnDays: 30,
+  // Aziz qarori (2026-11-29): guvohnomasi bekor qilingan dori kassada sotilmaydi.
+  annulledRegPolicy: 'block',
 };
 
 export type SaleIssueCode =
@@ -207,6 +216,7 @@ export type SaleIssueCode =
   | 'MARKING_UNKNOWN'
   | 'MARKING_ASL'
   | 'RX_PRESCRIPTION_REQUIRED'
+  | 'REG_ANNULLED'
   | 'PRICE_OVER_LIMIT'
   | 'DISCOUNT_OVER_LIMIT';
 
@@ -218,7 +228,8 @@ export interface SaleIssue {
 
 export interface LineCheckInput {
   line: ReceiptLineInput;
-  product: { rx: boolean; marked: boolean; divisible: boolean; packSize: number };
+  /** `regAnnulled` — tovar MXIK kodi dorilar ma'lumotnomasida "guvohnoma bekor qilingan" deb belgilangan. */
+  product: { rx: boolean; marked: boolean; divisible: boolean; packSize: number; regAnnulled?: boolean };
   batch: {
     expiryDate: string;
     blocked: boolean;
@@ -249,6 +260,13 @@ export function checkSaleLine(
   else if (daysLeft <= policy.expiryWarnDays) warn('EXPIRING_SOON', `Yaroqlilik muddati ${daysLeft} kundan keyin tugaydi`);
 
   if (batch.blocked) block('SERIES_BLOCKED', 'Seriya bloklangan (chaqirib olingan yoki karantinda)');
+
+  if (product.regAnnulled) {
+    const mode = policy.annulledRegPolicy ?? DEFAULT_SALE_POLICY.annulledRegPolicy;
+    const message = "Davlat reyestrida bu dorining ro'yxatdan o'tkazish guvohnomasi bekor qilingan";
+    if (mode === 'block') block('REG_ANNULLED', `${message}: sotib bo'lmaydi`);
+    else if (mode === 'warn') warn('REG_ANNULLED', message);
+  }
 
   if (line.units > batch.unitsAvailable) {
     // Bir nechta kassa bitta partiyadan sotishi mumkin: lokal qoldiq aniq emas,

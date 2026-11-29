@@ -41,6 +41,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    Davlat reyestrining tasdiqlangan ma'lumoti) `apps/server/reference/drug-catalog.jsonl.gz` dan ishga tushishda yuklanadi. Kartochka undan
    panelda bir bosishda to'ldiriladi va odam tasdiqlaydi; ommaviy ravishda `products` ga yozilmaydi (sababi va yangilash tartibi:
    `docs/DORILAR-MALUMOTNOMASI.md`). Jadvalda `org_id` yo'q — bu 5-qoidadan ataylab qilingan istisno (`pos_app` faqat `select`).
+   Guvohnomasi bekor qilingan dori (MXIK bo'yicha) kassada sotilmaydi: `salePolicy.annulledRegPolicy` (standart `block`, Aziz qarori 2026-11-29).
 
 ## Tuzilma
 

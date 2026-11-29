@@ -115,6 +115,11 @@ export interface SyncPullResponse {
   balances: SyncBalance[];
   markingCodes: SyncMarkingCode[];
   cashiers: SyncCashier[];
+  /**
+   * Dorilar ma'lumotnomasida guvohnomasi bekor qilingan MXIK kodlari — har sinxronda TO'LIQ ro'yxat (kichik: o'nlab qator).
+   * Eski tugun yubormaydi: u holda kassa o'zidagi ro'yxatni o'zgartirmaydi.
+   */
+  annulledMxik?: string[];
 }
 
 /* ---------------- Kassadan serverga yuboriladigan hodisalar ---------------- */

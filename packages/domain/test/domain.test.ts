@@ -234,6 +234,14 @@ describe('sale checks', () => {
     const noRx = { ...base, line: { ...base.line, prescription: null } };
     const rxIssue = (rxPolicy: 'require' | 'warn' | 'off') => checkSaleLine(noRx, { ...DEFAULT_SALE_POLICY, rxPolicy }).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED');
     expect(DEFAULT_SALE_POLICY.rxPolicy).toBe('warn');
+    // Guvohnomasi bekor qilingan dori: standart — sotilmaydi; sozlama bilan ogohlantirish yoki o'chirish.
+    const annulled = { ...noRx, product: { ...noRx.product, regAnnulled: true } };
+    const regIssue = (annulledRegPolicy?: 'block' | 'warn' | 'off') => checkSaleLine(annulled, { ...DEFAULT_SALE_POLICY, annulledRegPolicy }).find((i) => i.code === 'REG_ANNULLED');
+    expect(checkSaleLine(annulled).find((i) => i.code === 'REG_ANNULLED')).toMatchObject({ blocking: true });
+    expect(regIssue(undefined)).toMatchObject({ blocking: true });
+    expect(regIssue('warn')).toMatchObject({ blocking: false });
+    expect(regIssue('off')).toBeUndefined();
+    expect(checkSaleLine(noRx).find((i) => i.code === 'REG_ANNULLED')).toBeUndefined();
     expect(checkSaleLine(noRx).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: false });
     expect(rxIssue('require')).toMatchObject({ blocking: true });
     expect(rxIssue('off')).toBeUndefined();

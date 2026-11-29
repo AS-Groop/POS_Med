@@ -69,10 +69,12 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     markirovka, saqlash sharoiti, qadoq kodi ma'lumotnomada yo'q; qadoq hajmi harakatdan keyin o'zgarmaydi; kassa sinxroni sahifalanmagan.
 29. **Reyestr ma'lumoti faqat tasdiqlangan bog'lanishda** (guvohnoma → MXIK kaliti + savdo nomi aynan mos). O'xshash nomlar va rad etilganlar
     bazaga kirmaydi, alohida fayllarda. Nazorat raqami xato shtrix-kodlar (164) olinmaydi.
+30. **Guvohnomasi bekor qilingan dori kassada sotilmaydi** (Aziz qarori, 2026-11-29: «ha to'xtat»). Tovar kartochkasining MXIK kodi
+    ma'lumotnomada `annulled` bo'lsa, kassa savatda to'siq qo'yadi (`REG_ANNULLED`). Ro'yxat (33 MXIK) har sinxronda kassaga to'liq keladi va
+    oflayn ham ishlaydi. Sozlama `salePolicy.annulledRegPolicy` (`block` standart / `warn` / `off`) — panelda «Sozlamalar». Tugun sotuvni rad
+    etmaydi (7-qoida), lekin shunday sotuv kelsa `REG_ANNULLED_SOLD` ogohlantirishini yaratadi.
 
 ## Azizdan kutilayotgan qarorlar
-
-- Guvohnomasi bekor qilingan dori (ma'lumotnomada 33 MXIK) kassada bloklansinmi yoki faqat ogohlantirish bo'lsinmi. Hozir panelda eslatma.
 
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
 

@@ -185,6 +185,7 @@ function Rules(props: { session: Session }) {
         <h2>Kassa</h2>
         <div className="grid3">
           <Field label="Retsept dorisini retseptsiz sotish"><select className="input" value={s.salePolicy.rxPolicy} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, rxPolicy: e.target.value } })}><option value="require">Taqiqlash (retsept ma'lumoti majburiy)</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
+          <Field label="Guvohnomasi bekor qilingan dori"><select className="input" value={s.salePolicy.annulledRegPolicy ?? 'block'} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, annulledRegPolicy: e.target.value } })}><option value="block">Sotishni to'xtatish</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
           {num('salePolicy', 'maxDiscountBp', 'Kassir bera oladigan chegirma, %', 100)}
           {num('salePolicy', 'expiryWarnDays', 'Muddat ogohlantirishi, kun')}
           {num('offline', 'limitHours', 'Oflayn ish chegarasi, soat', 1, 'Operator talabi: 24 soat')}

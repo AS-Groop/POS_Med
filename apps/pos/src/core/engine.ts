@@ -356,6 +356,10 @@ export class PosEngine {
         );
       }
       for (const s of data.balances) this.store.run('update batches set server_units = ? where id = ?', s.units, s.batchId);
+      if (data.annulledMxik) {
+        this.store.run('delete from reg_annulled');
+        for (const mxik of data.annulledMxik) this.store.run('insert or ignore into reg_annulled (mxik_code) values (?)', mxik);
+      }
       for (const m of data.markingCodes) {
         // Hali serverga yetib bormagan lokal sotuvda ishlatilgan kodni serverdagi eski holat bilan ustidan yozmaymiz.
         const local = this.store.get('select 1 from sale_line_codes c join sales s on s.id = c.sale_id where c.identity = ? and s.synced = 0 and s.state <> ?', m.identity, 'void');
@@ -742,7 +746,10 @@ export class PosEngine {
         const issues = checkSaleLine(
           {
             line: input,
-            product: { rx: Boolean(product.rx), marked: Boolean(product.marked), divisible: Boolean(product.divisible), packSize: product.pack_size },
+            product: {
+              rx: Boolean(product.rx), marked: Boolean(product.marked), divisible: Boolean(product.divisible), packSize: product.pack_size,
+              regAnnulled: Boolean(product.mxik_code && this.store.get('select 1 from reg_annulled where mxik_code = ?', product.mxik_code)),
+            },
             batch: { expiryDate: batch.expiry_date, blocked: Boolean(batch.blocked), unitsAvailable: batch.available, price: { rx: Boolean(product.rx), basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: product.vat_rate_bp, referentPrice: product.referent_price } },
             codes: codeStates,
             todayIso: today,

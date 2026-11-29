@@ -172,10 +172,11 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
     const batch = (
       await q.query<{
         product_id: string; expiry_date: string; blocked: boolean; base_price: number | null; purchase_price: number;
-        trade_name: string; rx: boolean; marked: boolean; pack_size: number; vat_rate_bp: number; referent_price: number | null;
+        trade_name: string; rx: boolean; marked: boolean; pack_size: number; vat_rate_bp: number; referent_price: number | null; reg_annulled: boolean;
       }>(
         `select b.product_id, b.expiry_date, b.blocked, b.base_price, b.purchase_price,
-                p.trade_name, p.rx, p.marked, p.pack_size, p.vat_rate_bp, p.referent_price
+                p.trade_name, p.rx, p.marked, p.pack_size, p.vat_rate_bp, p.referent_price,
+                exists (select 1 from drug_catalog c where c.mxik_code = p.mxik_code and c.annulled) as reg_annulled
          from batches b join products p on p.id = b.product_id where b.id = $1`,
         [l.batchId],
       )
@@ -197,6 +198,8 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
       if (after < 0) await alert('NEGATIVE_STOCK', 'critical', `${batch.trade_name}: qoldiq manfiy bo'ldi (${after})`, { batchId: l.batchId });
       if (daysBetween(saleDate, batch.expiry_date) < 0) await alert('EXPIRED_SOLD', 'critical', `${batch.trade_name}: yaroqlilik muddati o'tgan partiya sotilgan`, { batchId: l.batchId });
       if (batch.blocked) await alert('BLOCKED_SOLD', 'critical', `${batch.trade_name}: bloklangan seriya sotilgan`, { batchId: l.batchId });
+      // Kassa buni o'zi to'xtatadi; bu yerga yetib kelgan bo'lsa (eski kassa, sinxronlanmagan ro'yxat) — qayd qilinadi (7-qoida).
+      if (batch.reg_annulled && (settings.salePolicy.annulledRegPolicy ?? 'block') !== 'off') await alert('REG_ANNULLED_SOLD', 'critical', `${batch.trade_name}: ro'yxatdan o'tkazish guvohnomasi bekor qilingan dori sotilgan`, { batchId: l.batchId });
       if (batch.rx && !l.prescription && settings.salePolicy.rxPolicy === 'require') await alert('RX_WITHOUT_PRESCRIPTION', 'warning', `${batch.trade_name}: retsept ma'lumotisiz sotilgan`);
       const limits = computePriceLimits({ rx: batch.rx, basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: batch.vat_rate_bp, referentPrice: batch.referent_price }, settings.pricing);
       if (limits.max !== null && l.packPrice > limits.max) await alert('PRICE_OVER_LIMIT', 'critical', `${batch.trade_name}: narx ruxsat etilgan chegaradan yuqori`, { batchId: l.batchId });
@@ -361,7 +364,8 @@ export function registerPosRoutes({ http, db, license }: App): void {
       ).rows;
 
       await q.query('update registers set last_seen_at = now(), app_version = coalesce($2, app_version) where id = $1', [reg.registerId, query.appVersion ?? null]);
-      return { cursor: `${epoch}:${xmin}`, serverTime: new Date().toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers };
+      const annulledMxik = (await q.query<{ mxik_code: string }>('select mxik_code from drug_catalog where annulled order by mxik_code')).rows.map((r) => r.mxik_code);
+      return { cursor: `${epoch}:${xmin}`, serverTime: new Date().toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers, annulledMxik };
     });
   });
 

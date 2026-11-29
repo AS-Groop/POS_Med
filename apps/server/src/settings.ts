@@ -58,6 +58,7 @@ export const settingsPatchSchema = z
         requireMarkingCodes: z.boolean(),
         maxDiscountBp: z.number().int().min(0).max(10000),
         expiryWarnDays: z.number().int().min(0).max(365),
+        annulledRegPolicy: z.enum(['block', 'warn', 'off']),
       })
       .partial(),
     offline: z

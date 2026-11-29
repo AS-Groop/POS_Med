@@ -107,4 +107,17 @@ Skriptlar: `scripts/dorilar-malumotnomasi/` (`norm.py`, `build_v2.py`, `app_expo
 - Tibbiy buyumlar (reyestrda 5 492) va in vitro (1 119) bog'lanmagan — ularda boshqa yondashuv kerak.
 - `imtiyoz ID` (102870) saqlangan, lekin QQS stavkasi undan avtomatik chiqarilmaydi — soliq maslahatchisi tasdig'i kerak.
 - Ma'lumotnoma kassaga sinxronlanmaydi (kassa tugundan so'raydi): tugun bilan aloqa yo'q paytda kassir oddiy «topilmadi» xabarini ko'radi.
-- Bekor qilingan guvohnoma hozir faqat eslatma; sotuvni avtomatik bloklash — Aziz qarori kerak (noto'g'ri bog'lanish sotuvni to'xtatib qo'ymasligi uchun).
+- Bog'lanish MXIK orqali: kartochkada MXIK kodi yo'q yoki boshqacha bo'lsa, bekor qilingan dori tanilmaydi.
+
+## Guvohnomasi bekor qilingan dorilar (33 MXIK) — kassada sotilmaydi
+
+Aziz qarori (2026-11-29). Tovar kartochkasidagi MXIK ma'lumotnomada `annulled` bo'lsa:
+
+- **Kassa:** savatda to'siq — «Davlat reyestrida bu dorining ro'yxatdan o'tkazish guvohnomasi bekor qilingan: sotib bo'lmaydi» (`REG_ANNULLED`,
+  `checkSaleLine`). Ro'yxat `/pos/sync` javobida `annulledMxik` bo'lib har safar to'liq keladi, kassada `reg_annulled` jadvalida saqlanadi —
+  oflayn ham ishlaydi. Ma'lumotnoma yangilanib dori ro'yxatdan chiqsa, keyingi sinxronda to'siq olinadi.
+- **Sozlama:** `salePolicy.annulledRegPolicy` — `block` (standart), `warn`, `off`; panelda «Sozlamalar → Guvohnomasi bekor qilingan dori».
+- **Tugun:** sotuvni rad etmaydi; shunday sotuv kelsa `REG_ANNULLED_SOLD` (critical) ogohlantirishi.
+- **Panel:** ma'lumotnoma qidiruvida «Bekor qilingan» belgisi va kartochka formasida eslatma. Kirimni to'xtatmaydi.
+- Manba: reyestr N30 dagi «bekor qilinganlar» ro'yxati (2026-10-22). Xato bog'lanish sotuvni to'xtatib qo'ysa — sozlamani `warn` ga o'tkazing
+  va `tekshirish` uchun `reestr_bekor_qilingan = ha` qatorlarini bazadan ko'ring.

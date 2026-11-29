@@ -138,6 +138,38 @@ describe('kassa yadrosi', () => {
     await expect(engine.scanWithHint('abc')).rejects.toThrow(/tanilmadi/);
   });
 
+  it('guvohnomasi bekor qilingan dori: kassa sotuvni to\'xtatadi; sozlama bilan ogohlantirish; ro\'yxatdan chiqsa yana sotiladi', async () => {
+    const cart = { lines: [{ productId: ids.otc!, units: 1 }] };
+    const regIssue = () => engine.quote(cart).lines[0]!.issues.find((i) => i.code === 'REG_ANNULLED');
+    expect(regIssue()).toBeUndefined();
+
+    // Ma'lumotnomada shu MXIK "bekor qilingan" deb belgilanadi; kassa buni keyingi sinxronda biladi.
+    await db.query(
+      `insert into drug_catalog (mxik_code, name, reg_number, reg_check, annulled, search) values ('03004002001000000', 'Paratsetamol', 'DV/X 00002/01/20', 'ok', true, 'paratsetamol')`,
+    );
+    expect(regIssue()).toBeUndefined();
+    await engine.sync();
+    expect(regIssue()).toMatchObject({ blocking: true });
+    expect(engine.quote(cart).blocking).toBe(true);
+    await expect(engine.checkout(cart, [{ method: 'cash', amount: 10_000_00 }])).rejects.toThrow(/guvohnomasi bekor qilingan/);
+    // Boshqa dorilarga ta'sir qilmaydi.
+    expect(engine.quote({ lines: [{ productId: ids.rx!, units: 10 }] }).lines[0]!.issues.some((i) => i.code === 'REG_ANNULLED')).toBe(false);
+
+    // Tashkilot sozlamasi: faqat ogohlantirish.
+    await admin('PATCH', '/org/settings', { salePolicy: { annulledRegPolicy: 'warn' } });
+    await engine.sync();
+    expect(regIssue()).toMatchObject({ blocking: false });
+    expect(engine.quote(cart).blocking).toBe(false);
+    await admin('PATCH', '/org/settings', { salePolicy: { annulledRegPolicy: 'block' } });
+    await engine.sync();
+    expect(regIssue()).toMatchObject({ blocking: true });
+
+    // Ma'lumotnoma yangilanib, dori ro'yxatdan chiqsa — to'siq olinadi.
+    await db.query(`delete from drug_catalog where mxik_code = '03004002001000000'`);
+    await engine.sync();
+    expect(regIssue()).toBeUndefined();
+  });
+
   it('savat hisobi: FEFO bo\'linishi va tekshiruvlar', async () => {
     const quote = engine.quote({ lines: [{ productId: ids.otc!, units: 7 }] });
     expect(quote.lines.map((l) => [l.series, l.units, l.total])).toEqual([['OLD', 5, 20_000_00], ['NEW', 2, 9_000_00]]);

@@ -74,6 +74,8 @@ create table if not exists outbox (
 );
 -- Asl Belgisi tekshiruvining oxirgi aniq natijasi (kesh, pul hodisasi emas): savat hisobi tarmoqqa chiqmasdan shundan o'qiydi.
 create table if not exists asl_checks (identity text primary key, verdict text not null, message text not null, checked_at text not null);
+-- Guvohnomasi bekor qilingan dorilar (MXIK): har sinxronda tugundan to'liq ro'yxat keladi.
+create table if not exists reg_annulled (mxik_code text primary key);
 create table if not exists held (id text primary key, created_at text not null, label text not null, cart text not null);
 
 create table if not exists journal (
