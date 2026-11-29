@@ -121,7 +121,7 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   app.get('/api/analogs/:id', async (req) => ({ items: engine.analogs(z.object({ id: z.string().uuid() }).parse(req.params).id) }));
   // Markirovka kodi skanerlanganda Asl Belgisi tekshiruvi ham shu so'rovda (qisqa kutish bilan) bajariladi.
   app.post('/api/scan', async (req) => {
-    const result = engine.scan(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input);
+    const result = await engine.scanWithHint(z.object({ input: z.string().min(1).max(500) }).parse(req.body).input);
     if (result.kind !== 'marking' || !result.code) return { ...result, asl: null };
     const check = await engine.aslCheck([result.code.raw]);
     const r = check.results[0];

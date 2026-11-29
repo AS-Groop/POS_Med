@@ -8,3 +8,4 @@ export * from './roles.ts';
 export * from './sale.ts';
 export * from './wire.ts';
 export * from './license.ts';
+export * from './drugcatalog.ts';

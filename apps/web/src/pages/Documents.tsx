@@ -3,6 +3,7 @@ import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@p
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../App.tsx';
 import { LOCATION_KIND, type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
+import { DrugCatalogDialog, ProductDialog, productFromCatalog } from './Catalog.tsx';
 
 export type DocKind = 'receipt' | 'transfer' | 'write_off' | 'supplier_return' | 'inventory';
 
@@ -217,6 +218,9 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
   const [doc, setDoc] = useState<any | null>(null);
   const [codesFor, setCodesFor] = useState<number | null>(null);
   const [aslResult, setAslResult] = useState<any | null>(null);
+  // Kirimda kartochkasi yo'q dori: ma'lumotnomadan topiladi, kartochka tasdiqlanadi va qatorga qo'shiladi.
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [newProduct, setNewProduct] = useState<any | null>(null);
   const partners = useLoad<{ items: any[] }>(kind === 'receipt' || kind === 'supplier_return' ? '/partners' : null);
   const settings = session.org.settings;
 
@@ -333,7 +337,12 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
 
       {!readOnly && !isInventory && (
         isReceipt
-          ? <Picker placeholder="Tovar qo'shish: nom, MNN yoki shtrix-kod" search={async (q) => (await api('GET', `/products${qs({ q, limit: 20 })}`)).items} onPick={addProduct} render={(p) => <><b>{p.tradeName}</b> {p.rx && <span className="badge danger">Rx</span>} <span className="small muted">{[p.inn, p.manufacturer].filter(Boolean).join(' · ')}</span></>} />
+          ? (
+            <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
+              <div className="grow" style={{ maxWidth: 560 }}><Picker placeholder="Tovar qo'shish: nom, MNN yoki shtrix-kod" search={async (q) => (await api('GET', `/products${qs({ q, limit: 20 })}`)).items} onPick={addProduct} render={(p) => <><b>{p.tradeName}</b> {p.rx && <span className="badge danger">Rx</span>} <span className="small muted">{[p.inn, p.manufacturer].filter(Boolean).join(' · ')}</span></>} /></div>
+              {allowed(session, 'catalog.write') && <button className="btn" title="Tovar ro'yxatda bo'lmasa: dorilar ma'lumotnomasidan topib, kartochka yarating" onClick={() => setCatalogOpen(true)}>Ma'lumotnomadan qo'shish</button>}
+            </div>
+          )
           : doc.locationId
             ? <Picker placeholder="Partiya qo'shish: tovar nomi yoki seriya" search={async (q) => (await api('GET', `/stock${qs({ q, locationId: doc.locationId, limit: 30 })}`)).items} onPick={addBatch} render={(s) => <><b>{s.productName}</b> <span className="small muted">seriya {s.series} · {dateUz(s.expiryDate)} · qoldiq {formatUnits(s.units, s.packSize, s.unitName)}</span></>} />
             : <div className="alert info small">Avval joyni tanlang.</div>
@@ -400,6 +409,8 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
 
       {isReceipt && <div className="row spread"><span className="muted small">EHFda yaroqlilik muddati bo'lmaydi: uni har bir qatorda kiriting yoki DataMatrix koddan olinganini tekshiring.</span><span>Kirim summasi: <b>{money(Math.round(totalPurchase))}</b> so'm</span></div>}
       {aslResult && <AslResultDialog result={aslResult} onClose={() => setAslResult(null)} />}
+      {catalogOpen && <DrugCatalogDialog onClose={() => setCatalogOpen(false)} onPick={(item) => { setCatalogOpen(false); setNewProduct(productFromCatalog(item)); }} onOpenProduct={async (id) => { setCatalogOpen(false); addProduct(await api('GET', `/products/${id}`)); }} />}
+      {newProduct && <ProductDialog product={newProduct} readOnly={false} onClose={() => setNewProduct(null)} onSaved={async (id) => { setNewProduct(null); addProduct(await api('GET', `/products/${id}`)); }} />}
       {codesFor !== null && doc.lines[codesFor] && <CodesDialog line={doc.lines[codesFor]} readOnly={readOnly} onClose={() => setCodesFor(null)} onSave={(codes) => {
         // Koddagi yaroqlilik muddati (AI 17) qatorda hali kiritilmagan bo'lsa, avtomatik to'ldiriladi.
         const expiry = codes.map((c) => tryParseMarkingCode(c)?.expiry).find(Boolean);

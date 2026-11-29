@@ -24,6 +24,7 @@ import {
 } from '@pos-med/domain';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
+import { DRUG_CATALOG_COLUMNS } from '../drug-catalog.ts';
 import { type App, type RegisterCtx, audit, parse, raiseAlert, requireRegister, zMoney, zUuid } from '../http.ts';
 import { aslSummary, loadAslChecks } from '../markirovka/service.ts';
 import { loadSettings } from '../settings.ts';
@@ -276,6 +277,17 @@ async function ingestEvent(q: Queryable, reg: RegisterCtx, event: PosEvent): Pro
 }
 
 export function registerPosRoutes({ http, db, license }: App): void {
+  // Kassada noma'lum shtrix-kod skanerlanganda: dori ma'lumotnomada bormi (kassirga aniq xabar berish uchun).
+  // Faqat ma'lumot — sotuvga ta'sir qilmaydi; kassa javobni qisqa kutadi va javobsiz ham ishlayveradi.
+  http.get('/pos/drug-catalog', async (req) => {
+    const reg = requireRegister(req);
+    const { gtin } = parse(z.object({ gtin: z.string().regex(/^\d{8,14}$/) }), req.query);
+    return db.tenant(reg.orgId, async (q) => {
+      const item = (await q.query(`select ${DRUG_CATALOG_COLUMNS} from drug_catalog c where c.gtin = $1`, [gtin.padStart(14, '0')])).rows[0] ?? null;
+      return { item };
+    });
+  });
+
   http.get('/pos/sync', async (req): Promise<SyncPullResponse> => {
     const reg = requireRegister(req);
     const query = parse(z.object({ cursor: z.string().max(100).optional(), appVersion: z.string().max(40).optional() }), req.query);

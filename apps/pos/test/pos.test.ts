@@ -115,6 +115,29 @@ describe('kassa yadrosi', () => {
     expect(() => engine.scan('abc')).toThrow(/tanilmadi/);
   });
 
+  it('noma\'lum shtrix-kod: dori ma\'lumotnomada bo\'lsa kassir nomini ko\'radi, aloqa bo\'lmasa oddiy xabar', async () => {
+    const UNKNOWN = '04607001234562'; // nazorat raqami to'g'ri, kartochkasi yo'q
+    await db.query(
+      `insert into drug_catalog (mxik_code, name, maker, form, gtin, search) values ('03004999999999001', 'Sinovdori', 'Sinov Farm', 'Tabletkalar 10 mg №20', $1, 'sinovdori sinov farm')`,
+      [UNKNOWN],
+    );
+    // Kartochkasi bor tovar avvalgidek topiladi.
+    await expect(engine.scanWithHint('4780000000014')).resolves.toMatchObject({ kind: 'barcode', product: { id: ids.otc } });
+    await expect(engine.scanWithHint(UNKNOWN.slice(1))).rejects.toThrow(/ma'lumotnomada bor: Sinovdori, Tabletkalar 10 mg №20 \(Sinov Farm\)/);
+    // Markirovka kodi ichidagi GTIN bo'yicha ham.
+    await expect(engine.scanWithHint(`01${UNKNOWN}21SER0000000099${GS}91EE06${GS}92dGVzdA==`)).rejects.toThrow(/ma'lumotnomada bor: Sinovdori/);
+    // Ma'lumotnomada ham yo'q: oddiy xabar.
+    await expect(engine.scanWithHint('4607001234579')).rejects.toThrow(/tovar topilmadi/);
+    // Tugun bilan aloqa yo'q: kassa kutib qolmaydi, oddiy xabar.
+    online = false;
+    try {
+      await expect(engine.scanWithHint(UNKNOWN)).rejects.toThrow(/tovar topilmadi\. Boshqaruv panelida/);
+    } finally {
+      online = true;
+    }
+    await expect(engine.scanWithHint('abc')).rejects.toThrow(/tanilmadi/);
+  });
+
   it('savat hisobi: FEFO bo\'linishi va tekshiruvlar', async () => {
     const quote = engine.quote({ lines: [{ productId: ids.otc!, units: 7 }] });
     expect(quote.lines.map((l) => [l.series, l.units, l.total])).toEqual([['OLD', 5, 20_000_00], ['NEW', 2, 9_000_00]]);

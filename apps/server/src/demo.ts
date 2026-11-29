@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from './app.ts';
 import { createPgliteDb, migrate } from './db.ts';
+import { loadDrugCatalog } from './drug-catalog.ts';
 import { DEMO, seedDemo } from './seed.ts';
 import { servePanel } from './static.ts';
 
@@ -24,6 +25,10 @@ const secrets = JSON.parse(readFileSync(secretsFile, 'utf8')) as { jwtSecret: st
 
 const db = await createPgliteDb(join(dataDir, 'pglite'));
 await migrate(db);
+// Dorilar ma'lumotnomasi (umumiy jadval): fayl versiyasi o'zgargan bo'lsagina qayta yuklanadi.
+const drugCatalog = await loadDrugCatalog(db);
+if (drugCatalog.status === 'loaded') console.log(`Dorilar ma'lumotnomasi yuklandi: ${drugCatalog.rows} ta MXIK (${drugCatalog.version})`);
+if (drugCatalog.status === 'missing') console.log("Dorilar ma'lumotnomasi fayli topilmadi (apps/server/reference): ma'lumotnoma bo'sh");
 // Litsenziya nazorati 'auto': tugun markaziy serverga ulangandagina qo'llanadi (namoyishni ulanmasdan ham ko'rish mumkin).
 const app = await buildApp(db, { ...secrets, tokenTtlSeconds: 12 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/], logger: false, licenseMode: 'auto' });
 const panelServed = await servePanel(app.http);

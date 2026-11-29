@@ -37,6 +37,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 11. **Asl Belgisi tekshiruvi kassani kutdirmaydi.** Tarmoq faqat tugunda va tranzaksiyadan tashqarida; kassa `saleTimeoutMs` dan ortiq kutmaydi;
    javob yo'q — ichki tekshiruv bilan davom etiladi. Kirimni o'tkazish va sotuvni qayd qilish faqat keshga (`asl_code_checks`) qaraydi.
    API kaliti hech qachon javobda, jurnalda yoki kassada bo'lmaydi. Haqiqiy tizimda sinalmagan — `docs/ASL-BELGISI.md` 13-bo'lim.
+12. **Dorilar ma'lumotnomasi (`drug_catalog`) — umumiy, faqat o'qiladi; tovar kartochkasini almashtirmaydi.** 42 796 MXIK (Milliy katalog +
+   Davlat reyestrining tasdiqlangan ma'lumoti) `apps/server/reference/drug-catalog.jsonl.gz` dan ishga tushishda yuklanadi. Kartochka undan
+   panelda bir bosishda to'ldiriladi va odam tasdiqlaydi; ommaviy ravishda `products` ga yozilmaydi (sababi va yangilash tartibi:
+   `docs/DORILAR-MALUMOTNOMASI.md`). Jadvalda `org_id` yo'q — bu 5-qoidadan ataylab qilingan istisno (`pos_app` faqat `select`).
 
 ## Tuzilma
 
@@ -55,9 +59,11 @@ apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tu
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner),
+                  DORILAR-MALUMOTNOMASI (umumiy dorilar bazasi: manbalar, ustunlar, yangilash tartibi),
                   ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
+                  dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
                   screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
 
@@ -102,4 +108,4 @@ To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi
 tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
 uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), HTTPS va joylashtirish, Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
-to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**.
+to'lov tizimlari, xabarnomalar, lokal bazani shifrlash. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

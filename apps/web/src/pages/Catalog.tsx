@@ -1,7 +1,7 @@
-import { formatUnits } from '@pos-med/domain';
+import { type DrugCatalogItem, catalogItemWarnings, formatUnits, productDraftFromCatalog } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, money, useAction } from '@pos-med/ui';
-import { useState } from 'react';
-import { type Session, allowed, api, qs, useLoad } from '../api.ts';
+import { useEffect, useRef, useState } from 'react';
+import { type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
 
 const CONTROLLED: Record<string, string> = { none: 'Yo\'q', narcotic: 'Giyohvandlik vositasi', psychotropic: 'Psixotrop', potent: 'Kuchli ta\'sir qiluvchi' };
 const STORAGE: Record<string, string> = { room: 'Xona harorati', cool: 'Salqin joy (8–15 °C)', fridge: 'Sovutgich (2–8 °C)', freezer: 'Muzlatgich' };
@@ -15,13 +15,19 @@ const EMPTY_PRODUCT = {
 export function ProductsPage(props: { session: Session }) {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<any | null>(null);
+  const [picking, setPicking] = useState(false);
   const { data, reload } = useLoad<{ items: any[] }>(`/products${qs({ q, active: 'all', limit: 300 })}`);
   const canWrite = allowed(props.session, 'catalog.write');
   return (
     <div>
       <div className="page-head">
         <h1>Tovarlar</h1>
-        {canWrite && <button className="btn primary" onClick={() => setEditing({ ...EMPTY_PRODUCT })}>Yangi tovar</button>}
+        {canWrite && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn" onClick={() => setPicking(true)}>Ma'lumotnomadan qo'shish</button>
+            <button className="btn primary" onClick={() => setEditing({ ...EMPTY_PRODUCT })}>Yangi tovar</button>
+          </div>
+        )}
       </div>
       <div className="filters">
         <Field label="Qidiruv"><input className="input" style={{ width: 340 }} placeholder="Nom, MNN, MXIK yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
@@ -44,12 +50,79 @@ export function ProductsPage(props: { session: Session }) {
         </table>
         {data && data.items.length === 0 && <div className="empty">Tovar topilmadi.</div>}
       </div>
+      {picking && <DrugCatalogDialog onClose={() => setPicking(false)} onPick={(item) => { setPicking(false); setEditing(productFromCatalog(item)); }} onOpenProduct={async (id) => { setPicking(false); setEditing(await api('GET', `/products/${id}`)); }} />}
       {editing && <ProductDialog product={editing} readOnly={!canWrite} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }
 
-function ProductDialog(props: { product: any; readOnly: boolean; onClose: () => void; onSaved: () => void }) {
+/** Ma'lumotnoma qatoridan yangi kartochka formasi: bo'sh shablon + ma'lumotnoma qiymatlari + tekshirish eslatmalari. */
+export function productFromCatalog(item: DrugCatalogItem): any {
+  return { ...EMPTY_PRODUCT, ...productDraftFromCatalog(item), catalogNotes: catalogItemWarnings(item, todayIso()), catalogSource: item };
+}
+
+/**
+ * Dorilar ma'lumotnomasidan qidirish (umumiy baza: Milliy katalog + Davlat reyestri). Skaner bilan ham ishlaydi:
+ * shtrix-kod o'qilsa Enter bilan birga keladi va qidiruvga tushadi. Tanlangan qator tovar kartochkasi formasini to'ldiradi —
+ * saqlashdan oldin foydalanuvchi ko'rib chiqadi.
+ */
+export function DrugCatalogDialog(props: { onClose: () => void; onPick: (item: DrugCatalogItem) => void; onOpenProduct?: (productId: string) => void; initialQuery?: string }) {
+  const [q, setQ] = useState(props.initialQuery ?? '');
+  const [items, setItems] = useState<(DrugCatalogItem & { productId: string | null })[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { data: status } = useLoad<{ version: string | null; rows: number }>('/drug-catalog/status');
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setItems(null); setError(null); return; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api('GET', `/drug-catalog${qs({ q: term, limit: 30 })}`)
+        .then((r) => { if (!cancelled) { setItems(r.items); setError(null); } })
+        .catch((e) => { if (!cancelled) { setItems([]); setError(e instanceof Error ? e.message : 'Qidiruvda xato'); } });
+    }, 200);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [q]);
+  return (
+    <Modal title="Dorilar ma'lumotnomasi" wide onClose={props.onClose} footer={<><span className="grow muted small">{status ? (status.rows > 0 ? `Ma'lumotnomada ${status.rows.toLocaleString('ru-RU')} ta dori (MXIK). Manba: Milliy katalog va Davlat reyestri.` : 'Ma\'lumotnoma yuklanmagan.') : ''}</span><button className="btn" onClick={props.onClose}>Yopish</button></>}>
+      <div className="stack">
+        <input ref={input} className="input" placeholder="Savdo nomi, MNN, ishlab chiqaruvchi, MXIK yoki shtrix-kod (skanerlash mumkin)" value={q} onChange={(e) => setQ(e.target.value)} />
+        {error && <div className="alert danger small">{error}</div>}
+        {items && items.length === 0 && !error && <div className="empty">Ma'lumotnomada topilmadi. Tovarni "Yangi tovar" orqali qo'lda kiritish mumkin.</div>}
+        {items && items.length > 0 && (
+          <div className="table-wrap" style={{ maxHeight: 420, overflowY: 'auto' }}>
+            <table className="table">
+              <thead><tr><th>Dori</th><th>MNN</th><th>MXIK / shtrix-kod</th><th>Belgilar</th><th></th></tr></thead>
+              <tbody>
+                {items.map((it) => (
+                  <tr key={it.mxikCode}>
+                    <td><b>{it.name}</b><div className="small muted">{[it.form, it.regMaker ?? it.maker, it.regCountry].filter(Boolean).join(' · ')}</div></td>
+                    <td className="small">{it.regInn ?? it.inn ?? '—'}</td>
+                    <td className="small">{it.mxikCode}<div className="muted">{it.gtin ?? 'shtrix-kod yo\'q'}</div></td>
+                    <td><div className="row wrap" style={{ gap: 4 }}>
+                      {it.rx === 'rx' && <span className="badge danger">Rx</span>}
+                      {it.rx === 'otc' && <span className="badge">Retseptsiz</span>}
+                      {it.regNumber ? <span className="badge info" title={it.regNumber}>Reyestrda</span> : <span className="badge warn" title="Davlat reyestri bilan tasdiqlangan bog'lanish yo'q">Reyestrsiz</span>}
+                      {it.annulled && <span className="badge danger">Bekor qilingan</span>}
+                    </div></td>
+                    <td className="num">
+                      {it.productId
+                        ? <button className="btn" disabled={!props.onOpenProduct} onClick={() => props.onOpenProduct?.(it.productId!)}>Kartochka bor</button>
+                        : <button className="btn primary" onClick={() => props.onPick(it)}>Tanlash</button>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+export function ProductDialog(props: { product: any; readOnly: boolean; onClose: () => void; onSaved: (id: string) => void }) {
   const [p, setP] = useState(props.product);
   const [barcodes, setBarcodes] = useState<string>((props.product.barcodes ?? []).join('\n'));
   const [busy, run] = useAction();
@@ -58,20 +131,28 @@ function ProductDialog(props: { product: any; readOnly: boolean; onClose: () => 
     <Field label={label}><input className="input" value={p[key] ?? ''} disabled={props.readOnly} onChange={(e) => set({ [key]: e.target.value })} {...extra} /></Field>
   );
   const save = () => run(async () => {
+    const { catalogNotes: _notes, catalogSource: _source, ...fields } = p;
     const body = {
-      ...p,
+      ...fields,
       inn: p.inn || null, form: p.form || null, dosage: p.dosage || null, manufacturer: p.manufacturer || null, country: p.country || null,
       mxikCode: p.mxikCode || null, packageCode: p.packageCode || null, packSize: Number(p.packSize), minStockUnits: Number(p.minStockUnits),
       barcodes: barcodes.split(/[\s,;]+/).filter(Boolean),
     };
+    let id: string = p.id;
     if (p.id) await api('PUT', `/products/${p.id}`, body);
-    else await api('POST', '/products', body);
-    props.onSaved();
+    else id = (await api('POST', '/products', body)).id;
+    props.onSaved(id);
   }, 'Saqlandi');
 
   return (
     <Modal title={p.id ? 'Tovar kartochkasi' : 'Yangi tovar'} wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button>{!props.readOnly && <button className="btn primary" disabled={busy || !p.tradeName.trim()} onClick={save}>Saqlash</button>}</>}>
       <div className="stack">
+        {!p.id && p.catalogSource && (
+          <div className="alert warn small">
+            <b>Ma'lumotnomadan to'ldirildi{p.catalogSource.regNumber ? ` (guvohnoma ${p.catalogSource.regNumber})` : ''}. Saqlashdan oldin qadoq bilan solishtiring:</b>
+            <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>{(p.catalogNotes as string[]).map((n, i) => <li key={i}>{n}</li>)}<li>QQS stavkasi, markirovka, saqlash sharoiti va predmet-miqdoriy hisob ma'lumotnomada yo'q: o'zingiz belgilang.</li></ul>
+          </div>
+        )}
         <div className="grid2">{text('tradeName', 'Savdo nomi')}{text('inn', 'Xalqaro nom (MNN)')}</div>
         <div className="grid4">{text('form', 'Dori shakli')}{text('dosage', 'Doza')}{text('manufacturer', 'Ishlab chiqaruvchi')}{text('country', 'Mamlakat')}</div>
         <div className="grid4">

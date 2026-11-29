@@ -31,6 +31,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /registers/:id/activation-code` | `org.manage` | Bir martalik kod (30 daqiqa); eski token bekor bo'ladi |
 | `GET /products?q=&rx=&active=` · `GET /products/:id` | `catalog.read` | Tovarlar (nom, MNN, MXIK, shtrix-kod bo'yicha qidiruv) |
 | `POST /products` · `PUT /products/:id` | `catalog.write` | Tovar kartochkasi (shtrix-kodlar bilan) |
+| `GET /drug-catalog?q=&limit=` · `GET /drug-catalog/status` | `catalog.read` | Dorilar ma'lumotnomasi (umumiy, faqat o'qiladi): nom/MNN/ishlab chiqaruvchi so'zlari, MXIK yoki shtrix-kod bo'yicha qidiruv; `productId` — tashkilotda shu MXIK/shtrix-kodli kartochka bor bo'lsa. Kassa uchun: `GET /pos/drug-catalog?gtin=` (kassa tokeni) |
 | `GET/POST /partners` · `PUT /partners/:id` | `catalog.read` / `catalog.write` | Kontragentlar |
 | `GET /documents?kind=&status=&branchId=` · `GET /documents/:id` | `stock.read` | Ombor hujjatlari |
 | `POST /documents` · `PUT /documents/:id` | turiga qarab | Qoralama yaratish / tahrirlash |

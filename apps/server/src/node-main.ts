@@ -19,6 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildApp } from './app.ts';
 import { createPgDb, createPgliteDb, migrate } from './db.ts';
+import { loadDrugCatalog } from './drug-catalog.ts';
 import type { LicenseMode } from './license.ts';
 import { servePanel } from './static.ts';
 
@@ -35,6 +36,10 @@ const secrets = JSON.parse(readFileSync(secretsFile, 'utf8')) as { jwtSecret: st
 const db = process.env.DATABASE_URL ? await createPgDb(process.env.DATABASE_URL) : await createPgliteDb(join(dataDir, 'pglite'));
 const ran = await migrate(db);
 if (ran.length) console.log(`Migratsiyalar qo'llandi: ${ran.join(', ')}`);
+// Dorilar ma'lumotnomasi (umumiy jadval): fayl versiyasi o'zgargan bo'lsagina qayta yuklanadi.
+const drugCatalog = await loadDrugCatalog(db);
+if (drugCatalog.status === 'loaded') console.log(`Dorilar ma'lumotnomasi yuklandi: ${drugCatalog.rows} ta MXIK (${drugCatalog.version})`);
+if (drugCatalog.status === 'missing') console.log("Dorilar ma'lumotnomasi fayli topilmadi (apps/server/reference): ma'lumotnoma bo'sh");
 
 const mode = (process.env.LICENSE_MODE ?? 'enforce') as LicenseMode;
 if (!['enforce', 'auto', 'off'].includes(mode)) throw new Error(`LICENSE_MODE noto'g'ri: ${mode}`);

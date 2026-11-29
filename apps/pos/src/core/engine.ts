@@ -34,6 +34,7 @@ import {
   settlePayments,
   tryParseMarkingCode,
   vatIncluded,
+  type DrugCatalogItem,
 } from '@pos-med/domain';
 import { verifyPassword } from '@pos-med/domain/node';
 import { type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, FiscalError } from '@pos-med/fiscal';
@@ -615,6 +616,36 @@ export class PosEngine {
       return { kind: 'barcode' as const, product: this.productView(product), code: null };
     }
     throw new PosError('BAD_CODE', 'Kod tanilmadi');
+  }
+
+  /**
+   * `scan()` + noma'lum shtrix-kod uchun izoh: tovar kassada topilmasa, tugundagi dorilar ma'lumotnomasidan
+   * so'raladi va kassirga dori nomi bilan aniq xabar beriladi ("ma'lumotnomada bor, lekin kirim qilinmagan").
+   * Bu faqat xabar matni: sotuv qoidalari o'zgarmaydi. Kutish qisqa; tugun javob bermasa oddiy xabar qoladi
+   * (kassa internetga bog'liq emas).
+   */
+  async scanWithHint(input: string, timeoutMs = 1500): Promise<ReturnType<PosEngine['scan']>> {
+    try {
+      return this.scan(input);
+    } catch (err) {
+      if (!(err instanceof PosError) || err.code !== 'UNKNOWN_PRODUCT') throw err;
+      const text = cleanScan(input);
+      const gtin = looksLikeMarkingCode(text) ? tryParseMarkingCode(text)?.gtin : /^\d{8,14}$/.test(text) ? normalizeGtin(text) : undefined;
+      if (!gtin) throw err;
+      let item: DrugCatalogItem | null = null;
+      try {
+        item = (await this.api<{ item: DrugCatalogItem | null }>('GET', `/pos/drug-catalog?gtin=${gtin}`, undefined, timeoutMs)).item;
+      } catch {
+        throw err;
+      }
+      if (!item) throw err;
+      const title = [item.name, item.form].filter(Boolean).join(', ');
+      throw new PosError(
+        'UNKNOWN_PRODUCT',
+        `Bu dori ma'lumotnomada bor: ${title}${item.maker ? ` (${item.maker})` : ''}. Lekin dorixonada kirim qilinmagan yoki tovar kartochkasiga shu shtrix-kod qo'shilmagan — boshqaruv panelida kirim qiling va kassani sinxronlang`,
+        { catalog: { mxikCode: item.mxikCode, name: item.name, gtin } },
+      );
+    }
   }
 
   /* ================================================================ Asl Belgisi */

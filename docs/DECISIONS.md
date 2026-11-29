@@ -64,7 +64,15 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
 27. **Sotuvda faqat egalik/holat (§9.3) so'raladi** — tezlik uchun; muddat va seriya (§9.1) kirimda solishtiriladi va faqat ma'lumot
     sifatida ko'rsatiladi (kirim qatoridagi yozuv formati Asl Belgisidagidan farq qilishi mumkin).
 
+28. **Dorilar bazasi — alohida umumiy ma'lumotnoma, kartochkalarga ommaviy yozilmaydi** (2026-11-29). Aziz «kerakli narsalarni olib, kassa va
+    omborga yukla» degan; 42 796 MXIK `drug_catalog` ga yuklandi, kartochka undan bir bosishda to'ldiriladi va odam tasdiqlaydi. Sabab: QQS,
+    markirovka, saqlash sharoiti, qadoq kodi ma'lumotnomada yo'q; qadoq hajmi harakatdan keyin o'zgarmaydi; kassa sinxroni sahifalanmagan.
+29. **Reyestr ma'lumoti faqat tasdiqlangan bog'lanishda** (guvohnoma → MXIK kaliti + savdo nomi aynan mos). O'xshash nomlar va rad etilganlar
+    bazaga kirmaydi, alohida fayllarda. Nazorat raqami xato shtrix-kodlar (164) olinmaydi.
+
 ## Azizdan kutilayotgan qarorlar
+
+- Guvohnomasi bekor qilingan dori (ma'lumotnomada 33 MXIK) kassada bloklansinmi yoki faqat ogohlantirish bo'lsinmi. Hozir panelda eslatma.
 
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
 
