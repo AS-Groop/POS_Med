@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-11-29 (dorilar ma'lumotnomasi qo'shilgandan keyin). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-11-29 (xavfsizlik talablari yopilgandan keyin; batafsil `docs/XAVFSIZLIK.md`). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 117 ta test (12 fayl; 2026-11-29 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 144 ta test (16 fayl; 2026-11-29 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -74,9 +74,10 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
 | Markaziy serverga ulanish, holat yuborish, ma'lumot nusxasini yuborish | Tayyor |
 | Boshqaruv panelini tugunning o'zidan berish; CSV eksport (tovar, qoldiq, cheklar) | Tayyor |
-| Tugunni dorixonada ishga tushirish (`node-main.ts`: PostgreSQL yoki o'rnatilgan PGlite) | **Qoralama** — o'rnatuvchi, Windows xizmati, HTTPS, avtoyangilanish yo'q; PGlite rejimi yuk ostida sinalmagan |
+| Tugunni dorixonada ishga tushirish (`node-main.ts`: PostgreSQL yoki o'rnatilgan PGlite) | **Qoralama** — o'rnatuvchi, Windows xizmati, avtoyangilanish yo'q; PGlite rejimi yuk ostida sinalmagan. HTTPS (`TLS_CERT_FILE`/`TLS_KEY_FILE`) va kalitlarni Windows DPAPI da saqlash bor — o'z-o'zidan imzolangan sertifikat bilan sinalgan (2026-11-29) |
+| Xavfsizlik (tugun): markazga faqat `https://`, kassa xavfsizlik hodisasi → `POS_SECURITY` ogohlantirishi, «Kassalar» jadvalida seriya raqami | Tayyor (test bilan). Talablar jadvali: `docs/XAVFSIZLIK.md` |
 | Bir tashkilotda bir nechta tugun (har filialda o'z oflayn tuguni) | **Yo'q** — hozir bitta tashkilot = bitta tugun |
-| Ishchi muhit: zaxira nusxa, monitoring, HTTPS, deploy skriptlari | **Yo'q** (RUNBOOK.md da talablar yozilgan) |
+| Ishchi muhit: zaxira nusxa, monitoring, deploy skriptlari, markaz uchun domen va sertifikat | **Yo'q** (RUNBOOK.md da talablar yozilgan; HTTPS ni dastur qo'llaydi) |
 
 ## 4. Kassa (`apps/pos`)
 
@@ -96,7 +97,9 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Dorilar ro'yxati kassir ekranida (bo'sh savat o'rnida, sahifalab) | Tayyor (`engine.catalog`, `/api/catalog`) |
 | Savdo zalidan boshqa joydagi qoldiq (zaxira ombor, sovutgich) kassada ko'rinadi | Tayyor: `/pos/sync` → `elsewhere`, kassada `stock_elsewhere`. Kassa uni sotmaydi; ro'yxatda "Zaxira ombor: N" deb, savatga qo'shishda va kod skanerlanganda "savdo zalida emas — ko'chirish kerak" deb aytadi (2026-11-29, Azizda Furatsilin bilan chiqqan chalkashlikdan keyin) |
 | Navbat, takroriy yuborish, 24 soat bloklash, soat orqaga surilishi | Tayyor |
-| Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor, lekin **qisman himoya**: baza shifrlanmagan, qurilma kaliti oddiy faylda |
+| Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor. 2026-11-29 dan: imzoli sozlamalar (oflayn muddat, oxirgi aloqa, soat farqi, chek raqami...), ma'lumotnoma muhri (narx, kassirlar parol xeshi), imzoli navbat, shifrlangan token; buzilsa sotuv va kirish yopiladi, tugunga `POS_SECURITY` ketadi. Qurilma kaliti Windowsda DPAPI da (`device.key.dpapi`, eski ochiq kalit xavfsiz ko'chiriladi). **Qoldiq xavf:** baza faylining o'zi shifrlanmagan (BitLocker talab), shu Windows foydalanuvchisi huquqidagi hujumchi kalitni ocha oladi — `docs/XAVFSIZLIK.md` 3-bo'lim |
+| Virtual kassa texnik talablari: seriya raqami (`PM-XXXX-XXXX-XXXX`, chekda va ekranda), versiya, 5 xato paroldan keyin kirish 15 daqiqaga yopiladi, tugunda o'chirilgan/qayta faollashtirilgan kassa bloklanadi, vaqt tugundan olinadi | Tayyor (test bilan, `apps/pos/test/security.test.ts`) |
+| Fiskal modul nosoz / xotirasi to'lgan / 24 soat operatorga yubora olmagan holatda blok (`fiscalLock`) | Interfeys tayyor (soxta modul bilan test). Haqiqiy modul holatni shu kodlarda berishi kerak — OFD protokolidan keyin |
 | Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek. 2026-11-28: yuqori menyular (Cheklar / Kassa / Smena), dorilar ro'yxati, jurnal, naqd pul chiqarish, X-hisobot, smenani yopish, smenalar tarixi ajratilgan sinov muhitida (`scripts/sandbox.mts`) brauzerda ochib ko'rilgan. Qo'llanma suratlari 2026-11-28 da yangi ko'rinishda qayta olingan (115 ta, xatosiz); shundan keyin savat va dorilar ro'yxati ranglari o'zgardi, «Sinxronlash» tugmasi yuqori yo'lakka qaytdi — kassa qo'llanmasi shu ikki o'zgarish va retsept siyosati (`warn`) bo'yicha ortda. Aziz qarori bilan qo'llanma faqat u so'raganda yangilanadi |
 | Chek matni (rekvizitlar, sinov belgisi) | Tayyor |
 | Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). Haqiqiy POS58 (58 mm) printerda sinalgan: chek chiqadi, 42 belgili qator bitta qatorga sig'adi (2026-11-28, Aziz tasdiqlagan). Kirill harfli chek rasm qilib chop etiladi (rasm 24 qatorli bo'laklarda tanaffus bilan yuboriladi; POS58 da `GS v 0` va `ESC * 33` usullari sinalgan, 2026-11-28 Aziz tasdiqlagan; to'liq sotuv cheki bilan tasdiq kutilmoqda). Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
@@ -138,11 +141,12 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 ## Ma'lum cheklovlar va texnik qarz
 
 - Litsenziya ochiq kaliti tugunga birinchi ulanishda qabul qilinadi (trust-on-first-use); o'rnatuvchi paydo bo'lgach dastur bilan birga beriladi.
-- Tugun ↔ markaz va kassa ↔ tugun aloqasi kodda HTTP; ishchi muhitda HTTPS (teskari proksi yoki sertifikat) shart.
+- HTTPS dasturda bor, lekin sertifikat berilmasa tugun HTTP da ishlaydi (ogohlantiradi); markaz uchun domen va sertifikat, dorixona LAN sertifikatini chiqarish — o'rnatuvchi/joylashtirish bosqichida. Tugun ishchi rejimda markazga faqat `https://` bilan ulanadi.
 - Nusxada o'chirilgan qatorlar (masalan bekor qilingan kirimning markirovka kodlari) o'chirilmaydi.
 - Obuna cheklovi dasturiy: tugun kompyuteriga to'liq kirish huquqi bor odam uni aylanib o'tishi mumkin (kod ochiq ishlaydi). Haqiqiy himoya shartnoma va yangilanishlar orqali.
 
-- Kassa tokeni va qurilma kaliti lokal faylda ochiq saqlanadi (desktop qobig'ida OS himoyasiga o'tkaziladi).
+- Kassa va tugun bazasi fayllarining o'zi shifrlanmagan (kalitlar DPAPI da, token shifrlangan); o'rnatishda BitLocker talab qilinadi. To'liq baza shifrlash — SQLCipher qo'llaydigan drayver bilan, desktop qobig'i bosqichida (DECISIONS.md 31).
+- Kassa ma'lumotlar papkasi yangi versiyada ochilgach (u bazani imzolaydi) eski versiya bilan ishlatilsa, keyingi yangi versiya `TAMPERED` beradi.
 - Fiskal modul bekor qilgan chekda bazada bo'lmagan (noma'lum) markirovka kodi "omborda" holatiga qaytishi mumkin (`revertCodes`).
 - Veb-panel tokeni `sessionStorage` da; ikki bosqichli kirish yo'q.
 - `pnpm demo:server` faqat namoyish uchun: PGlite bitta ulanishli, ishchi yuk uchun emas.
@@ -151,7 +155,8 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 ## Keyingi qadamlar (tavsiya etilgan tartib)
 
 1. Operatorga integratsiya xati, parallel ravishda reyestrdagi kassa egasi bilan muzokara → `FiscalModule` ning haqiqiy amalga oshirilishi.
-2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), kalitlarni OS himoyasida saqlash, HTTPS.
+2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), LAN sertifikatini yaratish va kassaga ishonchli qilib o'rnatish, BitLocker tekshiruvi, SQLCipher.
+   Ekspertiza uchun hujjatlar (texnik pasport, o'rnatish qo'llanmasi, soliq inspektori yo'riqnomasi) — `docs/XAVFSIZLIK.md` ga tayanib.
 3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
 4. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.

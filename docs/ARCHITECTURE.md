@@ -85,6 +85,10 @@ Miqdorlar baza birlikda: qadoq = `pack_size` ta birlik. 1 qadoq va 3 tabletka = 
 - Kassa: bir martalik faollashtirish kodi (30 daqiqa) → doimiy token; bazada faqat xeshi. Yangi kod berilsa eski token bekor bo'ladi.
 - Parollar: scrypt. Tashqi tokenlar: AES-256-GCM (`SECRETS_KEY`).
 - Kassaning lokal API si: faqat 127.0.0.1, `Host` tekshiruvi, `SameSite=Strict` sessiya cookie si — boshqa sayt brauzer orqali kassaga buyruq bera olmaydi.
+- Kassa lokal bazasi: jurnal zanjiri, imzoli sozlamalar, ma'lumotnoma muhri, imzoli navbat, shifrlangan token; qurilma kaliti Windows DPAPI da.
+  Buzilish → `TAMPERED` (sotuv va kirish yopiq) + tugunda `POS_SECURITY`. Kassada 5 xato paroldan keyin kirish 15 daqiqaga yopiladi.
+- HTTPS: tugun (`TLS_CERT_FILE`/`TLS_KEY_FILE`) va markaz; tugun markazga faqat `https://` bilan ulanadi.
+- Virtual kassaga qo'yiladigan texnik talablarning har biri qanday bajarilgani: `docs/XAVFSIZLIK.md`.
 
 ## Kassa ↔ server sinxroni
 
@@ -123,6 +127,8 @@ Haqiqiy integratsiya — shu interfeysning yangi amalga oshirilishi; kassaning q
 - Oflayn ish chegarasi sozlanadi, standart 24 soat (operator talabi); 4 soat qolganda ogohlantirish.
 - "Oxirgi aloqa" = server bilan oxirgi muvaffaqiyatli sinxron. Fiskal modul o'z navbatini o'zi yuritadi — haqiqiy modul ulangach uning holati ham hisobga olinadi.
 - Kompyuter soati orqaga surilsa kassa bloklanadi (chegarani aylanib o'tishga qarshi).
+- Kassa vaqti tugundan olinadi: har sinxronda soat farqi saqlanadi, chek vaqti `kompyuter soati + farq` (Toshkent vaqti).
+- Fiskal modul nosoz, xotirasi to'lgan yoki cheklarni 24 soatdan beri operatorga yubora olmayotgan bo'lsa — blok (`fiscalLock`, modul holatidan).
 - Lokal baza yaxlitligi buzilsa (jurnal zanjiri, o'zgartirilgan yoki o'chirilgan chek) kassa bloklanadi.
 
 ## Obuna va litsenziya

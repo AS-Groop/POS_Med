@@ -27,7 +27,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `PATCH /org/settings` | `org.manage` | Qoidalar (narx, kassa, oflayn, kirim) |
 | `GET /branches` · `POST /branches` · `POST /locations` | kirgan · `org.manage` | Filiallar va joylar |
 | `GET/POST /users` · `PATCH /users/:id` | `org.manage` | Foydalanuvchilar |
-| `GET/POST /registers` · `PATCH /registers/:id` | `org.manage` | Kassalar |
+| `GET/POST /registers` · `PATCH /registers/:id` | `org.manage` | Kassalar (ro'yxatda `serial` — virtual kassa seriya raqami `PM-XXXX-XXXX-XXXX`) |
 | `POST /registers/:id/activation-code` | `org.manage` | Bir martalik kod (30 daqiqa); eski token bekor bo'ladi |
 | `GET /products?q=&rx=&active=` · `GET /products/:id` | `catalog.read` | Tovarlar (nom, MNN, MXIK, shtrix-kod bo'yicha qidiruv; `q` ga markirovka kodi berilsa undagi GTIN bo'yicha — tovar shtrix-kodi yoki ma'lumotnomada shu GTIN ga tegishli MXIK; `gtinFromScan`) |
 | `GET /products/unit-names` | `catalog.read` | Dorixonada ishlatilgan birlik nomlari (kartochkadagi «Birlik nomi» tanlovi uchun; standart ro'yxat — domen `STANDARD_UNIT_NAMES`) |
@@ -79,7 +79,7 @@ Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_o
 |---|---|
 | `POST /pos/activate` `{ code, appVersion? }` | Faollashtirish kodini doimiy tokenga almashtiradi (ochiq) |
 | `GET /pos/sync?cursor=&appVersion=` | `SyncPullResponse`: sozlamalar, tovarlar, shtrix-kodlar, partiyalar, qoldiq, kodlar, kassirlar, yangi kursor |
-| `POST /pos/push` `{ events: PosEvent[] }` | `PosPushResult`: har bir hodisa uchun `accepted` / `duplicate` / `retry` / `rejected` va ogohlantirishlar |
+| `POST /pos/push` `{ events: PosEvent[] }` | `PosPushResult`: har bir hodisa uchun `accepted` / `duplicate` / `retry` / `rejected` va ogohlantirishlar. Hodisa turlari: `shift_opened`, `shift_closed`, `cash_operation`, `sale`, `security` (`code`: `TAMPERED` / `LOGIN_LOCKED` → `POS_SECURITY` ogohlantirishi va audit). `serverTime` — kassa soatini moslash uchun (sinxron javobida ham) |
 | `POST /pos/asl-check` `{ codes }` | `PosAslCheckResponse`: har bir kod uchun `verdict` (`ok`/`negative`/`unknown`), sabablar, `source` (`api`/`cache`/`none`). Tugun Asl Belgisini `saleTimeoutMs` dan ortiq kutmaydi |
 
 Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING`, `MARKING_UNKNOWN`, `MARKING_UNREADABLE`, `TOTAL_MISMATCH`,

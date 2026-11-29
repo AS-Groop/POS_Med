@@ -51,7 +51,22 @@ pnpm --filter @pos-med/server node     # NODE_DATA_DIR, PORT (3000), HOST (0.0.0
 4. Baza: `DATABASE_URL` berilsa PostgreSQL (tavsiya), berilmasa o'rnatilgan PGlite (`NODE_DATA_DIR/pglite`).
 5. Zaxira: `NODE_DATA_DIR` ni muntazam nusxalang. Markazdagi nusxa hozircha faqat ko'rish uchun (avtomatik tiklash yo'q).
 
-Hali yo'q: o'rnatuvchi, Windows xizmati sifatida ishga tushirish, HTTPS, birinchi sozlash ekrani, avtoyangilanish.
+6. Maxfiy kalitlar (`jwtSecret`, `secretsKey`) Windowsda `NODE_DATA_DIR/secrets.dpapi` da (DPAPI, tugunni ishga tushirgan Windows
+   foydalanuvchisi doirasi). Eski `secrets.json` birinchi ishga tushishda o'zi ko'chiriladi. Tugun boshqa foydalanuvchi nomidan (masalan Windows
+   xizmati sifatida) ishga tushirilsa kalit ochilmaydi — oldindan `NODE_KEY_PROTECTION=dpapi-machine` tanlang yoki o'sha foydalanuvchi nomidan
+   ko'chiring. Rejimlar: `auto` (standart), `dpapi`, `dpapi-machine`, `file`.
+7. **HTTPS** (lokal tarmoq): `TLS_CERT_FILE` va `TLS_KEY_FILE` (PEM). Sertifikatda tugunning LAN manzili bo'lishi kerak (`subjectAltName=IP:...`).
+   O'z-o'zidan imzolangan sertifikat namunasi:
+   ```
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 825 -subj "/CN=posmed-tugun" -addext "subjectAltName=IP:192.168.1.10"
+   ```
+   Kassa kompyuterida kassa yadrosini `NODE_EXTRA_CA_CERTS=<cert.pem yo'li>` bilan ishga tushiring va faollashtirishda `https://192.168.1.10:3000`
+   kiriting; panel brauzerida sertifikatni ishonchli deb o'rnating. Sertifikat berilmasa tugun HTTP da ishlaydi va ogohlantiradi.
+8. Markazga ulanish manzili `https://` bo'lishi shart (sinov uchun `HUB_ALLOW_HTTP=1`; `127.0.0.1`/`localhost` har doim ruxsat).
+9. Kompyuter talablari: **BitLocker** yoqilgan (baza fayli shifrlanmagan — `docs/XAVFSIZLIK.md` 3-bo'lim), Windows vaqt sinxroni yoqilgan
+   (kassalar vaqtni tugundan oladi), kassirlarning Windows hisobida administrator huquqi yo'q.
+
+Hali yo'q: o'rnatuvchi, Windows xizmati sifatida ishga tushirish, sertifikatni avtomatik yaratish, birinchi sozlash ekrani, avtoyangilanish.
 
 ## Markaziy serverni joylashtirish (operator)
 
@@ -63,7 +78,9 @@ pnpm --filter @pos-med/operator build
 pnpm --filter @pos-med/hub start       # migratsiyalar avtomatik; operator paneli shu manzilda
 ```
 
-Birinchi administrator: `POST /setup`. Server oldiga HTTPS qo'ying — tugunlar internet orqali ulanadi. Bazani kunlik zaxiralang:
+Birinchi administrator: `POST /setup`. HTTPS shart — tugunlar internet orqali ulanadi va `https://` dan boshqa manzilga ulanmaydi:
+yoki `TLS_CERT_FILE` + `TLS_KEY_FILE` (PEM) bering (server o'zi HTTPS), yoki standart `HOST=127.0.0.1` da qoldirib oldiga teskari proksi
+(nginx/Caddy, Let's Encrypt) qo'ying. HTTPS siz tashqi manzilda tinglasa server ogohlantiradi. Bazani kunlik zaxiralang:
 unda to'lovlar tarixi, litsenziya kaliti va barcha dorixonalar nusxasi bor.
 
 ## Tugunni PostgreSQL bilan ishga tushirish (ilgari "ishchi server")
@@ -93,15 +110,26 @@ pnpm --filter @pos-med/pos start          # yig'adi va yadroni ishga tushiradi (
 pnpm --filter @pos-med/pos demo           # sinov rejimi (--fiscal=test)
 ```
 
-Muhit: `POS_DATA_DIR` (standart `./data`), `POS_PORT` (4310), `POS_FISCAL_MODE` (`unconfigured` | `test`).
+Muhit: `POS_DATA_DIR` (standart `./data`), `POS_PORT` (4310), `POS_FISCAL_MODE` (`unconfigured` | `test`),
+`POS_KEY_PROTECTION` (`auto` — Windowsda DPAPI | `dpapi` | `dpapi-machine` | `file`), tugun HTTPS bo'lsa `NODE_EXTRA_CA_CERTS`.
+Qurilma kaliti `data/device.key.dpapi` da: kassa yadrosini doim bir xil Windows foydalanuvchisi nomidan ishga tushiring, aks holda kalit
+ochilmaydi (kassa ishga tushmaydi, xabar aniq aytadi). `data/` papkasini boshqa kompyuterga ko'chirib bo'lmaydi — u yerda kassa qayta faollashtiriladi.
 Hozircha kassa lokal xizmat + brauzer oynasi sifatida ishlaydi (masalan Edge'ning ilova rejimi: `msedge --app=http://127.0.0.1:4310`).
 O'rnatuvchi va desktop qobig'i hali yo'q (STATUS.md).
 
 Kassa bloklansa:
 - **Oflayn chegara** — internetni tiklang; sinxron muvaffaqiyatli bo'lgach blok o'zi ochiladi.
 - **Soat orqaga surilgan** — kompyuter vaqtini to'g'rilang va sinxronlang.
-- **Yaxlitlik buzilgan** — blok o'zi ochilmaydi. Navbatdagi yuborilmagan cheklarni saqlab qolish uchun `data/` papkasidan nusxa oling, sababini aniqlang,
-  keyin kassani qayta faollashtiring. (Tiklash tartibi hali avtomatlashtirilmagan.)
+- **Yaxlitlik buzilgan** (`TAMPERED`: jurnal, imzoli sozlama, narx/kassir ma'lumotnomasi yoki navbat tashqaridan o'zgartirilgan) — blok o'zi
+  ochilmaydi, kassir ham kira olmaydi. Bloklangan kassa imzosi to'g'ri navbatdagi cheklarni tugunga yuborishda davom etadi: «Kassa bloklangan»
+  ekranidagi «Tugunga hali yuborilmagan hodisalar» 0 bo'lguncha tarmoqni uzmang. Tugunda `POS_SECURITY` ogohlantirishi va audit yozuvi bor — sababini aniqlang. Keyin `data/`
+  papkasidan nusxa olib (tahlil uchun), panelda kassaga yangi faollashtirish kodi bering, kassa yadrosini to'xtatib `data/` ni boshqa nomga
+  o'zgartiring va kassani qayta faollashtiring.
+- **Kassa tugunda bekor qilingan** (`REGISTER_REVOKED`: kassa o'chirilgan yoki unga yangi faollashtirish kodi berilgan) — shu kompyuterni
+  kassa sifatida ishlatish kerak bo'lsa, yuqoridagidek qayta faollashtiring.
+- **Kirish yopilgan** (`LOGIN_LOCKED`: ketma-ket 5 ta xato parol) — 15 daqiqa kuting; tugunda `POS_SECURITY` ogohlantirishi paydo bo'ladi.
+- **Fiskal modul** (`FISCAL_FAULT`, `FISCAL_MEMORY_FULL`, `FISCAL_OFFLINE_LIMIT`) — modul ulangandan keyin amal qiladi: modulni/internetni
+  tekshiring; cheklar operatorga yetib borgach blok o'zi ochiladi.
 
 ## Zaxira nusxa va tiklash (ishchi muhit uchun talab — hali sozlanmagan)
 

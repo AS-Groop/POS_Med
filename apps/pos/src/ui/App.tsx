@@ -27,7 +27,7 @@ export function App() {
 
   if (fatal && !status) return <Centered title="Kassa ishga tushmadi"><div className="alert danger">{fatal}</div></Centered>;
   if (!status) return <Centered title="Yuklanmoqda…" />;
-  if (status.lock?.code === 'TAMPERED') return <Centered title="Kassa bloklangan"><div className="alert danger">{status.lock.message}</div></Centered>;
+  if (status.lock?.code === 'TAMPERED') return <Centered title="Kassa bloklangan"><div className="alert danger">{status.lock.message}</div><p className="muted">Tugunga hali yuborilmagan hodisalar: {status.pendingEvents}{status.registerSerial ? ` · Kassa ${status.registerSerial}` : ''}</p></Centered>;
   if (!status.activated) return <Activation onDone={refresh} />;
   if (!status.cashier) return <Login status={status} onDone={refresh} />;
   return <Workplace status={status} refresh={refresh} />;

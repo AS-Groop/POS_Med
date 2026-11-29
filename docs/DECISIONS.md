@@ -74,6 +74,19 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     oflayn ham ishlaydi. Sozlama `salePolicy.annulledRegPolicy` (`block` standart / `warn` / `off`) — panelda «Sozlamalar». Tugun sotuvni rad
     etmaydi (7-qoida), lekin shunday sotuv kelsa `REG_ANNULLED_SOLD` ogohlantirishini yaratadi.
 
+31. **Kassa bazasi: to'liq shifrlash emas, "sezdirmasdan o'zgartirib bo'lmaslik"** (2026-11-29). Virtual kassa talabi — tashqi dastur
+    bazani o'zgartirsa avtomatik blok. `node:sqlite` SQLCipher ni qo'llamaydi, drayverni almashtirish (native modul) butun kassa yadrosiga
+    tegadi. Shuning uchun: jurnal zanjiri + imzoli sozlamalar + ma'lumotnoma muhri + imzoli navbat (har qanday o'zgartirish → `TAMPERED`),
+    token AES-256-GCM, qurilma kaliti Windows DPAPI da; disk — BitLocker (o'rnatish talabi). To'liq fayl shifrlash — desktop qobig'i
+    bosqichida SQLCipher drayveri bilan. Bloklangan kassani dasturning o'zidan ochish yo'li ataylab yo'q — qayta faollashtiriladi.
+32. **Kassa seriya raqami kassa identifikatoridan hosil qilinadi** (`PM-XXXX-XXXX-XXXX`, 2026-11-29): alohida ustun va migratsiya kerak
+    emas, o'zgarmaydi, kassa oflayn ham biladi. Reyestr boshqa format talab qilsa — faqat `registerSerial` o'zgaradi.
+33. **Kassa vaqti tugundan olinadi** (2026-11-29): har sinxronda soat farqi saqlanadi (imzo bilan), chek vaqti `kompyuter soati + farq`.
+    5 soniyagacha farq e'tiborsiz. Tugun Windows vaqt sinxroniga tayanadi; fiskal operator vaqti — fiskal modul orqali (keyin).
+34. **Kalitlar Windows DPAPI da, joriy foydalanuvchi doirasida** (2026-11-29): faylni boshqa kompyuter yoki boshqa foydalanuvchi ocholmaydi.
+    Eski ochiq kalit tekshirib ko'chiriladi; DPAPI ishlamasa dastur to'xtamaydi (ogohlantiradi). Windows xizmati sifatida ishlaganda
+    `dpapi-machine` tanlanishi mumkin.
+
 ## Azizdan kutilayotgan qarorlar
 
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
