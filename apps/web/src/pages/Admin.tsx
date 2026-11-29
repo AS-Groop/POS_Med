@@ -1,6 +1,6 @@
 import { ROLES, ROLE_LABELS_UZ } from '@pos-med/domain';
-import { Field, Modal, dateTimeUz, useAction } from '@pos-med/ui';
-import { useState } from 'react';
+import { Field, Modal, dateTimeUz, dateUz, useAction } from '@pos-med/ui';
+import { useRef, useState } from 'react';
 import { LOCATION_KIND, type Session, api, download, todayIso, useLoad } from '../api.ts';
 
 export function AdminPage(props: { session: Session }) {
@@ -209,6 +209,102 @@ const ASL_MODE: [string, string][] = [['warn', 'Faqat ogohlantirish'], ['block',
  * Asl Belgisi (milliy markirovka) ulanishi: dorixonaning API kaliti va tekshiruv qoidalari.
  * Kalit faqat shifrlangan holda tugunda saqlanadi, qayta ko'rsatilmaydi va kassaga tushmaydi.
  */
+const ASL_STATUS: Record<string, string> = {
+  RECEIVED: 'Buyurtma qilingan (hali qo\'llanmagan)', APPLIED: 'Qadoqqa surilgan, muomalaga kiritilmagan', INTRODUCED: 'Muomalada (sotish mumkin)',
+  WITHDRAWN: 'Muomaladan chiqarilgan (sotilgan)', WRITTEN_OFF: 'Hisobdan chiqarilgan',
+};
+const ASL_EXT: Record<string, string> = { WAIT_SHIPMENT: 'Qabulni kutmoqda (EHF tasdiqlanmagan)', CONNECTED: 'Bog\'langan kod bor', INSERT_INTO_ACC: 'Agregat kodga kiritilgan' };
+const MARK_STATUS: Record<string, string> = { in_stock: 'Omborda', opened: 'Qadoq ochilgan', sold: 'Sotilgan', returned: 'Qaytarilgan', written_off: 'Hisobdan chiqarilgan', supplier_returned: 'Yetkazib beruvchiga qaytarilgan' };
+
+/**
+ * «Kodni sinash»: hech qanday hujjat yaratmasdan bitta markirovka kodini skanerlab, Asl Belgisidan nima kelayotganini ko'rish.
+ * Skaner kodni Enter bilan yuboradi; GS ajratuvchisi yo'qolgan bo'lsa ham kod tiklanadi (cleanScan).
+ */
+function AslInspect(props: { configured: boolean }) {
+  const [code, setCode] = useState('');
+  const [result, setResult] = useState<any | null>(null);
+  const [busy, run] = useAction();
+  const ref = useRef<HTMLInputElement>(null);
+  const inspect = (text: string) => run(async () => {
+    if (!text.trim()) return;
+    setResult(await api('POST', '/asl/inspect', { code: text }));
+    setCode('');
+    ref.current?.focus();
+  });
+  const row = (label: string, value: React.ReactNode) => (
+    <tr><td className="muted" style={{ width: 230 }}>{label}</td><td style={{ wordBreak: 'break-all' }}>{value ?? '—'}</td></tr>
+  );
+  const r = result;
+  const info = r?.evaluation?.info;
+  const verdict = r?.evaluation?.verdict as string | undefined;
+  return (
+    <div className="card stack">
+      <h2>Kodni sinash</h2>
+      <p className="muted small">Qadoqdagi DataMatrix kodni skanerlang: Asl Belgisidan kelgan ma'lumot shu yerda ko'rinadi. Hech qanday hujjat yaratilmaydi, qoldiq o'zgarmaydi.</p>
+      {!props.configured && <div className="alert warn small">Asl Belgisi ulanmagan: koddan o'qilgan ma'lumot va bizning bazamiz ko'rinadi, Asl Belgisi javobi uchun yuqorida API kalitini kiriting.</div>}
+      <div className="row" style={{ alignItems: 'flex-end' }}>
+        <div className="grow">
+          <Field label="Markirovka kodi">
+            <input ref={ref} className="input" autoFocus value={code} placeholder="Skanerlang yoki kodni joylang va Enter bosing" style={{ fontFamily: 'Consolas, monospace' }}
+              onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void inspect(code); } }} />
+          </Field>
+        </div>
+        <button className="btn primary" disabled={busy || !code.trim()} onClick={() => inspect(code)}>Tekshirish</button>
+      </div>
+      {r && (
+        <div className="stack">
+          {!r.decoded.recognized ? (
+            <div className="alert danger small">Kod markirovka kodi sifatida tanilmadi. Skaner DataMatrix kodni to'liq o'qiganini tekshiring (Kassa → Skaner sinovi).</div>
+          ) : r.evaluation && (
+            <div className={`alert ${verdict === 'ok' ? 'ok' : verdict === 'negative' ? 'danger' : 'warn'} small`}>
+              <b>{verdict === 'ok' ? 'Asl Belgisi: kod tasdiqlandi' : verdict === 'negative' ? 'Asl Belgisi: salbiy natija' : 'Asl Belgisidan javob olinmadi'}</b>
+              {r.evaluation.error && <div>{r.evaluation.error}</div>}
+              {(r.evaluation.issues ?? []).map((i: any, n: number) => <div key={n}>{i.severity === 'negative' ? '• ' : 'ⓘ '}{i.message}</div>)}
+            </div>
+          )}
+          <div className="grid2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
+            <div>
+              <h3>Asl Belgisida</h3>
+              <table className="table"><tbody>
+                {row('Holati', info?.status ? `${ASL_STATUS[info.status] ?? info.status} (${info.status})` : null)}
+                {info?.extendedStatus && row('Qo\'shimcha holat', `${ASL_EXT[info.extendedStatus] ?? info.extendedStatus} (${info.extendedStatus})`)}
+                {row('Egasi', !info ? null : !info.found ? 'Asl Belgisida bunday kod yo\'q' : info.ownedByUs === true ? `Siz (STIR ${r.tin})` : info.ownedByUs === false ? `Boshqa tashkilot (sizning STIRingiz ${r.tin} emas)` : 'Ma\'lum emas')}
+                {row('Qadoq turi', info?.packageType)}
+                {row('Yaroqlilik muddati', info?.expirationDate ? dateUz(info.expirationDate) : null)}
+                {row('Seriya (partiya)', info?.productSeries)}
+                {row('Himoya qismi (kripto)', info?.verified === true ? 'Haqiqiy' : info?.verified === false ? 'Haqiqiy EMAS' : 'Tekshirilmadi')}
+                {row('Tovar (Asl Belgisi kartochkasi)', r.product?.error ? <span className="muted">{r.product.error}</span> : r.product ? `${r.product.name ?? '—'}${r.product.productGroup ? ` · ${r.product.productGroup}` : ''}${r.product.status ? ` · ${r.product.status}` : ''}` : null)}
+                {info?.children?.length > 0 && row('Ichidagi kodlar', `${info.children.length} ta`)}
+              </tbody></table>
+            </div>
+            <div>
+              <h3>Koddan o'qildi</h3>
+              <table className="table"><tbody>
+                {row('GTIN', r.decoded.gtin)}
+                {row('Seriya raqami (21)', r.decoded.serial)}
+                {row('Muddat (17)', r.decoded.expiry ? dateUz(r.decoded.expiry) : null)}
+                {row('Chek uchun kod (label)', r.decoded.fiscalLabel)}
+                {row('Himoya qismi (91/92)', r.decoded.hasCrypto ? 'Bor' : 'Yo\'q')}
+              </tbody></table>
+              <h3 style={{ marginTop: 12 }}>Bizning bazada</h3>
+              <table className="table"><tbody>
+                {row('Tovar kartochkasi', r.local.product ? `${r.local.product.name}${r.local.product.marked ? '' : ' (markirovkali deb belgilanmagan!)'}` : 'Bu GTIN bilan tovar yo\'q')}
+                {row('Kod', r.local.marking ? `${MARK_STATUS[r.local.marking.status] ?? r.local.marking.status}${r.local.marking.location ? ` · ${r.local.marking.location}` : ''} · seriya ${r.local.marking.series} · ${dateUz(r.local.marking.expiry_date)}` : 'Kirim qilinmagan')}
+              </tbody></table>
+            </div>
+          </div>
+          {r.raw && (
+            <details>
+              <summary className="small">Asl Belgisi javoblari (ishlovsiz, mutaxassis uchun)</summary>
+              <pre style={{ fontSize: 11, maxHeight: 420, overflow: 'auto', background: 'var(--bg-soft, #f5f6f7)', padding: 10, borderRadius: 6, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{JSON.stringify(r.raw, null, 2)}</pre>
+            </details>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AslPanel() {
   const { data, reload } = useLoad<any>('/asl/connection');
   const [env, setEnv] = useState<string | null>(null);
@@ -274,6 +370,8 @@ function AslPanel() {
           {data.configured && <button className="btn danger" disabled={busy} onClick={() => confirm("Asl Belgisi kaliti o'chirilsinmi? Tekshiruv to'xtaydi, kassa ichki tekshiruv bilan ishlaydi.") && run(async () => { await api('DELETE', '/asl/connection'); reload(); }, "O'chirildi")}>O'chirish</button>}
         </div>
       </div>
+
+      <AslInspect configured={Boolean(data.configured)} />
 
       <div className="card stack">
         <h2>Tekshiruv qoidalari</h2>

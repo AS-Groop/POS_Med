@@ -14,7 +14,7 @@
  *
  * HOLATI: QORALAMA — haqiqiy Asl Belgisi bilan sinalmagan (API kaliti va sinov muhiti yo'q). docs/ASL-BELGISI.md.
  */
-import { type PosAslCheckResponse, isAggregateCode, tashkentDate } from '@pos-med/domain';
+import { type PosAslCheckResponse, fiscalLabel, fullMarkingCode, isAggregateCode, tashkentDate, tryParseMarkingCode } from '@pos-med/domain';
 import { z } from 'zod';
 import { type App, ApiError, audit, badRequest, conflict, notFound, parse, requireRegister, requireUser, zUuid } from '../http.ts';
 import { ASL_ENVIRONMENTS, AslApiError } from '../markirovka/aslbelgisi.ts';
@@ -191,6 +191,62 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       if (err instanceof AslApiError) throw new ApiError(502, 'ASL_API', err.message);
       throw err;
     }
+  });
+
+  // «Kodni sinash» (panel → Sozlamalar → Asl Belgisi): bitta kod bo'yicha hamma narsa — koddan o'qilgani, bizning bazamiz,
+  // Asl Belgisi xulosasi va API ning ishlovsiz javoblari. Hech narsa yaratmaydi; xulosa keshga yoziladi (keyingi kirim/sotuv uchun).
+  http.post('/asl/inspect', async (req) => {
+    const ctx = requireUser(req, 'stock.read');
+    const body = parse(z.object({ code: z.string().trim().min(8).max(400) }), req.body);
+    const raw = body.code;
+    const key = aslIdentity(raw);
+    const parsed = tryParseMarkingCode(raw);
+    const local = await db.tenant(ctx.orgId, async (q) => {
+      const gtin = parsed?.gtin ?? null;
+      const product = gtin
+        ? (await q.query<{ id: string; trade_name: string; marked: boolean }>('select p.id, p.trade_name, p.marked from product_barcodes b join products p on p.id = b.product_id where b.gtin = $1 and b.active limit 1', [gtin])).rows[0] ?? null
+        : null;
+      const marking = key
+        ? (await q.query<{ status: string; units_left: number; series: string; expiry_date: string; location: string | null }>(
+            `select m.status, m.units_left, b.series, b.expiry_date, l.name as location
+             from marking_codes m join batches b on b.id = m.batch_id left join locations l on l.id = m.location_id where m.identity = $1`,
+            [key.identity],
+          )).rows[0] ?? null
+        : null;
+      return { product: product ? { id: product.id, name: product.trade_name, marked: product.marked } : null, marking };
+    });
+    const decoded = {
+      recognized: Boolean(parsed) || Boolean(key),
+      aggregate: key ? isAggregateCode(raw) : false,
+      gtin: parsed?.gtin ?? null,
+      serial: parsed?.serial ?? null,
+      identificationCode: key?.code ?? null,
+      fiscalLabel: parsed ? fiscalLabel(raw) : null,
+      expiry: parsed?.expiry ?? null,
+      batch: parsed?.batch ?? null,
+      hasCrypto: Boolean(fullMarkingCode(raw)),
+    };
+    const asl = await db.tenant(ctx.orgId, (q) => loadAslContext(q, ctx.orgId, config));
+    if (!key || !asl) return { decoded, local, connected: Boolean(asl), evaluation: null, product: null, raw: null };
+
+    const result = await checkCodes(db, config, ctx.orgId, [raw], { context: 'manual', todayIso: today(), force: true, expected: local.marking ? new Map([[key.identity, { expiry: local.marking.expiry_date, series: local.marking.series }]]) : undefined });
+    const outcome = result.outcomes[0]!;
+    let product: unknown = null;
+    if (decoded.gtin) product = await asl.client.productsByGtin(decoded.gtin).then((items) => items[0] ?? null).catch((err) => (err instanceof AslApiError ? { error: err.message } : null));
+    const rawResponses = await asl.client.inspectRaw(key.code, asl.tin, fullMarkingCode(raw));
+    // Sinash oynasida kripto-tekshiruv sozlamadan qat'i nazar bajariladi — natijasini xulosaga ham qo'shamiz.
+    const verifyRows = rawResponses.verify?.ok && Array.isArray(rawResponses.verify.data) ? (rawResponses.verify.data as { verified?: boolean }[]) : [];
+    if (outcome.info && verifyRows[0] && outcome.info.verified === null) outcome.info.verified = verifyRows[0].verified === true;
+    await db.tenant(ctx.orgId, (q) => audit(q, ctx, 'asl_inspect', 'marking_code', key.identity, { verdict: outcome.verdict }));
+    return {
+      decoded,
+      local,
+      connected: true,
+      tin: asl.tin,
+      evaluation: { verdict: outcome.verdict, issues: outcome.issues, info: outcome.info, error: result.error ?? null },
+      product,
+      raw: rawResponses,
+    };
   });
 
   http.get('/asl/party/:tin', async (req) => {

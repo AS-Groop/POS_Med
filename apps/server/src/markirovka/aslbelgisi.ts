@@ -173,6 +173,28 @@ export class AslBelgisiClient {
     return out;
   }
 
+  /**
+   * Diagnostika (panelning «Kodni sinash» oynasi): bitta kod bo'yicha API javoblarini ISHLOVSIZ qaytaradi — §9.3 egalik,
+   * §9.1 ommaviy ma'lumot (hodisalar tarixi bilan), §9.2 batafsil (faqat egasi bo'lsak), §9.4 haqiqiylik (to'liq kod bo'lsa).
+   * Har bir so'rov alohida: bittasining xatosi qolganlarini to'xtatmaydi.
+   */
+  async inspectRaw(code: string, ownerTin: string, fullCode: string | null): Promise<Record<string, { ok: boolean; data?: unknown; error?: string; status?: number }>> {
+    const call = async (method: 'GET' | 'POST', path: string, body?: unknown) => {
+      try {
+        return { ok: true, data: await this.request(method, path, body) };
+      } catch (err) {
+        if (err instanceof AslApiError) return { ok: false, error: err.message, status: err.status };
+        throw err;
+      }
+    };
+    return {
+      ownerCheck: await call('POST', '/public/api/cod/nested-codes/owner-check', { codes: [code], ownerTin }),
+      publicInfo: await call('POST', '/public/api/cod/public/codes', { codes: [code], addCodeHistory: true }),
+      privateInfo: await call('POST', '/public/api/cod/private/codes', { codes: [code], addCodeHistory: true, addChildCodes: false }),
+      ...(fullCode ? { verify: await call('POST', '/public/api/v1/code-verification/verify', [fullCode]) } : {}),
+    };
+  }
+
   /** §10.2: GTIN bo'yicha tovar tavsifi (nomi, tovar guruhi, holati). Yo'l hujjatda ikki xil yozilgan — `search-by-gtin` olindi. */
   async productsByGtin(gtin: string): Promise<{ id: string; gtin: string; name: string | null; productGroup: string | null; status: string | null; tnved: string | null }[]> {
     const data = (await this.request('GET', `/public/api/v1/product-registry/product/search-by-gtin?gtin=${encodeURIComponent(gtin)}&limit=10`)) as { products?: Record<string, any>[] } | null;

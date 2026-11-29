@@ -201,6 +201,28 @@ describe('Asl Belgisi', () => {
     await ok('PATCH', '/org/settings', { aslBelgisi: { sale: 'warn', saleTimeoutMs: 2000 } });
   });
 
+  it('«Kodni sinash»: koddan o\'qilgani, bizning baza, Asl Belgisi xulosasi va ishlovsiz javoblar', async () => {
+    // GS siz skanerlangan (haqiqiy skanerdagidek) kod.
+    const scanned = full('OWN0000000001').replaceAll(GS, '');
+    const res = await ok('POST', '/asl/inspect', { code: scanned });
+    expect(res.decoded).toMatchObject({ recognized: true, gtin: GTIN, serial: 'OWN0000000001', fiscalLabel: ic('OWN0000000001'), hasCrypto: true });
+    expect(res.local.product.name).toBe('Amoksiklav 625 mg');
+    expect(res.local.marking.status).toBe('in_stock');
+    expect(res.evaluation.verdict).toBe('ok');
+    expect(res.evaluation.info).toMatchObject({ status: 'INTRODUCED', ownedByUs: true, expirationDate: '2028-01-31' });
+    expect(res.product.name).toBe('Amoksiklav 625 mg');
+    expect(res.raw.ownerCheck.ok).toBe(true);
+    expect(res.raw.publicInfo.data[0].code).toBe(ic('OWN0000000001'));
+    expect(res.raw.verify.data[0].verified).toBe(true);
+    // Javoblarning birortasida kalit yo'q.
+    expect(JSON.stringify(res)).not.toContain(KEY);
+
+    const other = await ok('POST', '/asl/inspect', { code: full('SUP0000000001') });
+    expect(other.evaluation.issues[0].code).toBe('ASL_OTHER_OWNER');
+    expect(other.local.marking.status).toBe('in_stock'); // "ogohlantirish" rejimida kirim qilingan edi
+    expect((await ok('POST', '/asl/inspect', { code: 'salom dunyo' })).decoded.recognized).toBe(false);
+  });
+
   it('kalitni o\'chirish: kassa va kirim ichki tekshiruvga qaytadi', async () => {
     clock += 3600_000;
     const off = await ok('DELETE', '/asl/connection');

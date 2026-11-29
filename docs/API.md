@@ -59,6 +59,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /asl/connection/check` | `org.manage` | Kalitni qayta tekshirish |
 | `POST /asl/codes/check` `{ codes }` | `stock.receive` | Ixtiyoriy kodlarni tekshirish (keshsiz) |
 | `POST /asl/expand` `{ code }` | `stock.receive` | Quti (SSCC/AIC) kodidan ichidagi qadoq kodlari: `{ codes, forbidden, missing }` |
+| `POST /asl/inspect` `{ code }` | `stock.read` | «Kodni sinash»: koddan o'qilgani (`decoded`), bizning baza (`local`), Asl Belgisi xulosasi (`evaluation`), tovar tavsifi va §9.3/§9.1/§9.2/§9.4 ning ishlovsiz javoblari (`raw`). Hech narsa yaratmaydi |
 | `GET /asl/product?gtin=` · `GET /asl/party/:tin` | `catalog.read` · `stock.read` | Asl Belgisidagi tovar tavsifi (§10.2) · kontragent holati (§12.1) |
 | `POST /documents/:id/asl-check` | `stock.receive` | Kirim kodlarini tekshirish: `{ lines[{ lineNo, results[{ code, verdict, issues }] }], summary, policy, error? }`; natija keshga yoziladi va o'tkazishda ishlatiladi |
 

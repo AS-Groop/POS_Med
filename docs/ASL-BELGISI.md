@@ -282,7 +282,7 @@ tavsif va misollardan; testlar soxta API bilan (`apps/server/test/fake-asl.ts`).
 | Kassadan kelgan sotuv | `pos.ts` → `ingestSale` | keshda salbiy natijali kod sotilgan bo'lsa `ASL_SOLD_NEGATIVE` ogohlantirishi (sotuv rad etilmaydi — 7-qoida) |
 | Kassa yadrosi | `apps/pos/src/core/engine.ts` → `aslCheck`, `aslPolicy` | tugundan so'raydi (`saleTimeoutMs` + 1,5 s), aniq javobni lokal `asl_checks` ga yozadi; `quote()` shundan o'qiydi. `/api/scan` markirovka kodida tekshiruvni o'zi chaqiradi |
 | Kassa ekrani | `apps/pos/src/ui/App.tsx` | faqat aniq salbiy javobda qizil xabar; javob kelmasa jim (kassir chalg'imaydi) |
-| Boshqaruv paneli | `Sozlamalar → Asl Belgisi` (`Admin.tsx`), kirim hujjati (`Documents.tsx`) | kalit va muhit, kalit muddati (≤14 kun qolsa ogohlantirish), qoidalar; kirimda «Asl Belgisida tekshirish» tugmasi va natijalar jadvali; kodlar oynasida «Qutilarni ochish» (SSCC → ichidagi qadoq kodlari) |
+| Boshqaruv paneli | `Sozlamalar → Asl Belgisi` (`Admin.tsx`), kirim hujjati (`Documents.tsx`) | kalit va muhit, kalit muddati (≤14 kun qolsa ogohlantirish), qoidalar; «Kodni sinash» (bitta kodni skanerlab Asl Belgisi javobini ko'rish, `POST /asl/inspect`, ishlovsiz javoblar ham); kirimda «Asl Belgisida tekshirish» tugmasi va natijalar jadvali; kodlar oynasida «Qutilarni ochish» (SSCC → ichidagi qadoq kodlari) |
 
 **Kalit egasining STIRi.** Kalit faqat o'zi yaratilgan ishtirokchi STIRi bilan ishlaydi (§2.1.4 `isTinCorrect`). Namoyish tashkilotining STIRi
 soxta (`300000001`), shuning uchun haqiqiy kalit unda rad etiladi (2026-11-29 da Azizda shunday bo'ldi). Sozlamalar → Asl Belgisi dagi
