@@ -248,23 +248,26 @@ function AslPanel() {
         )}
         {data.lastError && <div className="alert danger small">{data.lastError}</div>}
         {expiring && <div className="alert warn small">API kaliti muddati tugashiga {data.keyDaysLeft} kun qoldi. Asl Belgisi shaxsiy kabinetida yangi kalit yaratib, shu yerga kiriting.</div>}
-        <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+        {/* Uchala maydon bitta to'rda: yorliqlar va maydonlar bir chiziqda turadi, izohlar pastda bitta ro'yxatda. */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignItems: 'start' }}>
           <Field label="Muhit">
             <select className="input" value={currentEnv} onChange={(e) => setEnv(e.target.value)}>
               <option value="stage">Sinov (xtrace.stage.aslbelgisi.uz)</option>
               <option value="prod">Ishchi (xtrace.aslbelgisi.uz)</option>
             </select>
           </Field>
-          <Field label="Asl Belgisidagi STIR" hint={`Bo'sh — tashkilot STIRi (${data.orgTin})`}>
-            <input className="input" style={{ width: 160 }} inputMode="numeric" maxLength={14} value={tin ?? data.partyTin ?? ''} placeholder={data.orgTin} onChange={(e) => setTin(e.target.value.replace(/\D/g, ''))} />
+          <Field label="Asl Belgisidagi STIR (ixtiyoriy)">
+            <input className="input" inputMode="numeric" maxLength={14} value={tin ?? data.partyTin ?? ''} placeholder={`tashkilot STIRi: ${data.orgTin}`} onChange={(e) => setTin(e.target.value.replace(/\D/g, ''))} />
           </Field>
-          <div className="grow" style={{ minWidth: 260 }}>
-            <Field label="API kaliti">
-              <input className="input" type="password" autoComplete="off" value={apiKey} placeholder={data.configured ? "o'zgartirmaslik uchun bo'sh qoldiring" : ''} onChange={(e) => setApiKey(e.target.value)} />
-            </Field>
-          </div>
+          <Field label="API kaliti">
+            <input className="input" type="password" autoComplete="off" value={apiKey} placeholder={data.configured ? "o'zgartirmaslik uchun bo'sh qoldiring" : 'kabinetdan nusxa oling'} onChange={(e) => setApiKey(e.target.value)} />
+          </Field>
         </div>
-        <p className="muted small">Kalit Asl Belgisi shaxsiy kabinetida yaratiladi: Profil → Tashkilot → Foydalanuvchilar → API kalitlar. Kalit qiymatini kiriting (kalit ID sini emas); u 90 kungacha amal qiladi va faqat bir marta ko'rsatiladi.</p>
+        <ul className="muted small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+          <li><b>Muhit:</b> kalit qaysi kabinetda yaratilgan bo'lsa, o'shani tanlang (ishchi yoki sinov).</li>
+          <li><b>STIR:</b> bo'sh qoldirsangiz tashkilot STIRi ({data.orgTin}) ishlatiladi. Kalit boshqa STIR bilan ro'yxatdan o'tgan tashkilotniki bo'lsa, o'sha STIRni yozing.</li>
+          <li><b>API kaliti:</b> Asl Belgisi kabineti → Profil → Tashkilot → Foydalanuvchilar → API kalitlar. Kalitning o'zini kiriting (kalit ID sini emas); u 90 kungacha amal qiladi va faqat bir marta ko'rsatiladi.</li>
+        </ul>
         <div className="row wrap">
           <button className="btn primary" disabled={busy || (!data.configured && !apiKey.trim()) || (tin !== null && tin !== '' && !/^(\d{9}|\d{14})$/.test(tin))} onClick={save}>Saqlash va tekshirish</button>
           {data.configured && <button className="btn" disabled={busy} onClick={() => run(async () => { await api('POST', '/asl/connection/check'); reload(); })}>Qayta tekshirish</button>}
