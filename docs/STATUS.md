@@ -55,7 +55,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 |---|---|
 | Sxema, RLS (ko'p tashkilot), migratsiya | Tayyor |
 | Kirish (parol xeshi, blokirovka), rollar, foydalanuvchilar, filial/joy/kassa, faollashtirish kodi | Tayyor |
-| Tovar, shtrix-kod, kontragent ma'lumotnomalari | Tayyor. Kartochkalar har tashkilotniki |
+| Tovar, shtrix-kod, kontragent ma'lumotnomalari | Tayyor. Kartochkalar har tashkilotniki. Kartochkada «Birlik nomi» ro'yxatdan tanlanadi (2026-11-29, Aziz so'rovi): 25 ta standart birlik (`packages/domain/src/units.ts`, dorilar ma'lumotnomasida eng ko'p uchraydiganlari) + dorixonada avval qo'lda kiritilganlar; ro'yxatda yo'q birlik «Boshqa (qo'lda yozish)…» orqali yoziladi. Bazada birlik erkin matn bo'lib qoldi (1–30 belgi) — eski qiymatlar o'zgarmaydi. Kassa va hujjatlar birlikni faqat ko'rsatadi |
 | Dorilar ma'lumotnomasi (umumiy, `drug_catalog`): 42 796 MXIK, shundan 16 527 tasi Davlat reyestri bilan tasdiqlangan, 19 380 tasida shtrix-kod | Tayyor (2026-11-29, haqiqiy fayl bilan test). Ishga tushishda fayldan yuklanadi; qidiruv `GET /drug-catalog` (lotin/kirill farqsiz); «Tovarlar» sahifasi qidiruvida kartochkasi yo'q dorilar ham chiqadi. Manbalar 2026-10-22 / 2026-11-29 holatida; narx, qadoq kodi va tibbiy buyumlar yo'q. Batafsil: `docs/DORILAR-MALUMOTNOMASI.md` |
 | Kirim: qo'lda, narx va markirovka tekshiruvi, o'tkazish, bekor qilish | Tayyor |
 | Ko'chirish, hisobdan chiqarish, yetkazib beruvchiga qaytarish | Tayyor. O'tkazilgan hujjatni bekor qilish faqat kirim uchun |

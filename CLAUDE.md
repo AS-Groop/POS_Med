@@ -47,7 +47,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 
 ```
 packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, markaz ham AYNAN shu kodni ishlatadi.
-                  money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari)
+                  money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari), units (tovar birliklarining standart ro'yxati)
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi)
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')

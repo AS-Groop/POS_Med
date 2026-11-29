@@ -1,4 +1,4 @@
-import { type DrugCatalogItem, catalogItemWarnings, formatUnits, productDraftFromCatalog } from '@pos-med/domain';
+import { type DrugCatalogItem, catalogItemWarnings, formatUnits, productDraftFromCatalog, unitNameKey, unitNameOptions } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, money, useAction } from '@pos-med/ui';
 import { useEffect, useRef, useState } from 'react';
 import { type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
@@ -152,6 +152,35 @@ export function DrugCatalogDialog(props: { onClose: () => void; onPick: (item: D
   );
 }
 
+const CUSTOM_UNIT = '__custom__';
+
+/**
+ * Birlik nomi: standart birliklar (domen `STANDARD_UNIT_NAMES`) + dorixonada avval ishlatilganlar ro'yxatdan tanlanadi,
+ * ro'yxatda yo'q birlik «Boshqa…» orqali qo'lda yoziladi. Mavjud qiymat (har qanday yozilishda) o'zgarmay ko'rinadi.
+ */
+function UnitNameInput(props: { value: string; disabled?: boolean; onChange: (value: string) => void }) {
+  const { data } = useLoad<{ items: string[] }>('/products/unit-names');
+  const [typing, setTyping] = useState(false);
+  const options = unitNameOptions([...(data?.items ?? []), props.value]);
+  const selected = options.find((o) => unitNameKey(o) === unitNameKey(props.value));
+  if (typing || (props.value.trim() === '' && !props.disabled)) {
+    return (
+      <div className="row" style={{ gap: 6 }}>
+        <input className="input" autoFocus={typing} maxLength={30} placeholder="Masalan: quti" value={props.value} disabled={props.disabled} onChange={(e) => props.onChange(e.target.value)} />
+        <button type="button" className="btn sm" title="Ro'yxatdan tanlash" disabled={props.disabled} onClick={() => { setTyping(false); if (!props.value.trim()) props.onChange('dona'); }}>Ro'yxat</button>
+      </div>
+    );
+  }
+  return (
+    <select className="input" value={selected ?? props.value} disabled={props.disabled} onChange={(e) => {
+      if (e.target.value === CUSTOM_UNIT) { setTyping(true); props.onChange(''); } else props.onChange(e.target.value);
+    }}>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      <option value={CUSTOM_UNIT}>Boshqa (qo'lda yozish)…</option>
+    </select>
+  );
+}
+
 export function ProductDialog(props: { product: any; readOnly: boolean; onClose: () => void; onSaved: (id: string) => void }) {
   const [p, setP] = useState(props.product);
   const [barcodes, setBarcodes] = useState<string>((props.product.barcodes ?? []).join('\n'));
@@ -175,7 +204,7 @@ export function ProductDialog(props: { product: any; readOnly: boolean; onClose:
   }, 'Saqlandi');
 
   return (
-    <Modal title={p.id ? 'Tovar kartochkasi' : 'Yangi tovar'} wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button>{!props.readOnly && <button className="btn primary" disabled={busy || !p.tradeName.trim()} onClick={save}>Saqlash</button>}</>}>
+    <Modal title={p.id ? 'Tovar kartochkasi' : 'Yangi tovar'} wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button>{!props.readOnly && <button className="btn primary" disabled={busy || !p.tradeName.trim() || !String(p.unitName ?? '').trim()} onClick={save}>Saqlash</button>}</>}>
       <div className="stack">
         {!p.id && p.catalogSource && (
           <div className="alert warn small">
@@ -195,7 +224,7 @@ export function ProductDialog(props: { product: any; readOnly: boolean; onClose:
         </div>
         <div className="grid4">
           <Field label="Qadoqdagi birliklar soni" hint="Harakat bo'lgach o'zgartirib bo'lmaydi"><input className="input num" type="number" min={1} value={p.packSize} disabled={props.readOnly} onChange={(e) => set({ packSize: e.target.value })} /></Field>
-          {text('unitName', 'Birlik nomi (tabletka, ampula…)')}
+          <Field label="Birlik nomi" hint="Ro'yxatda yo'q bo'lsa — «Boshqa…» ni tanlab o'zingiz yozing"><UnitNameInput value={p.unitName ?? ''} disabled={props.readOnly} onChange={(unitName) => set({ unitName })} /></Field>
           <Field label="Minimal qoldiq (birlikda)"><input className="input num" type="number" min={0} value={p.minStockUnits} disabled={props.readOnly} onChange={(e) => set({ minStockUnits: e.target.value })} /></Field>
           <Field label="Saqlash sharoiti"><select className="input" value={p.storage} disabled={props.readOnly} onChange={(e) => set({ storage: e.target.value })}>{Object.entries(STORAGE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
         </div>
