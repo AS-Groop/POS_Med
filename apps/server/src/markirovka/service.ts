@@ -53,13 +53,14 @@ export function aslIdentity(raw: string): { identity: string; code: string } | n
 
 /** Tashkilotning Asl Belgisi ulanishi (kalit kiritilgan bo'lsa). Tranzaksiya ichida chaqiriladi, tarmoqqa chiqmaydi. */
 export async function loadAslContext(q: Queryable, orgId: string, config: AppConfig, timeoutMs?: number): Promise<AslContext | null> {
-  const row = (await q.query<{ base_url: string; api_key_enc: string | null }>('select base_url, api_key_enc from asl_connections where org_id = $1', [orgId])).rows[0];
+  const row = (await q.query<{ base_url: string; api_key_enc: string | null; party_tin: string | null }>('select base_url, api_key_enc, party_tin from asl_connections where org_id = $1', [orgId])).rows[0];
   if (!row?.api_key_enc) return null;
   const org = (await q.query<{ tin: string }>('select tin from organizations where id = $1', [orgId])).rows[0]!;
   const settings = await loadSettings(q, orgId);
   return {
     client: new AslBelgisiClient({ baseUrl: row.base_url, apiKey: decryptSecret(row.api_key_enc, config.secretsKey), fetchImpl: config.aslFetch, timeoutMs }),
-    tin: org.tin,
+    // Odatda tashkilot STIRi; sozlamada boshqa STIR ko'rsatilgan bo'lsa — o'sha (kalit egasi).
+    tin: row.party_tin ?? org.tin,
     settings,
   };
 }

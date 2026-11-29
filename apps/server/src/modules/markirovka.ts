@@ -31,18 +31,23 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
   const connectionStatus = async (orgId: string) =>
     db.tenant(orgId, async (q) => {
       const row = (
-        await q.query<{ env: string; base_url: string; api_key_enc: string | null; key_expires_on: Date | null; last_check_at: Date | null; last_check_ok: boolean | null; last_error: string | null }>(
-          'select env, base_url, api_key_enc, key_expires_on, last_check_at, last_check_ok, last_error from asl_connections where org_id = $1',
+        await q.query<{ env: string; base_url: string; api_key_enc: string | null; party_tin: string | null; key_expires_on: Date | null; last_check_at: Date | null; last_check_ok: boolean | null; last_error: string | null }>(
+          'select env, base_url, api_key_enc, party_tin, key_expires_on, last_check_at, last_check_ok, last_error from asl_connections where org_id = $1',
           [orgId],
         )
       ).rows[0];
       const settings = await loadSettings(q, orgId);
-      const tin = (await q.query<{ tin: string }>('select tin from organizations where id = $1', [orgId])).rows[0]!.tin;
-      if (!row?.api_key_enc) return { configured: false, tin, policy: settings.aslBelgisi, env: row?.env ?? 'stage' };
+      const orgTin = (await q.query<{ tin: string }>('select tin from organizations where id = $1', [orgId])).rows[0]!.tin;
+      // tin — Asl Belgisiga yuboriladigan STIR; partyTin — tashkilot STIRidan farqli, qo'lda kiritilgani (bo'lmasa null).
+      const partyTin = row?.party_tin ?? null;
+      const tin = partyTin ?? orgTin;
+      if (!row?.api_key_enc) return { configured: false, tin, orgTin, partyTin, policy: settings.aslBelgisi, env: row?.env ?? 'stage' };
       const expires = row.key_expires_on ? new Date(row.key_expires_on) : null;
       return {
         configured: true,
         tin,
+        orgTin,
+        partyTin,
         env: row.env,
         baseUrl: row.base_url,
         keyExpiresOn: expires?.toISOString() ?? null,
@@ -66,7 +71,7 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       const result = await ctx.client.checkKey(ctx.tin);
       ok = result.isTinCorrect;
       expiresOn = result.expiresOn;
-      if (!ok) error = `Kalit tashkilot STIRiga (${ctx.tin}) tegishli emas: boshqa tashkilot kabinetida yaratilgan`;
+      if (!ok) error = `Kalit STIR ${ctx.tin} ga tegishli emas: u boshqa tashkilot kabinetida yaratilgan. Kalit qaysi tashkilotniki bo'lsa, «Asl Belgisidagi STIR» maydoniga o'sha STIRni yozing`;
     } catch (err) {
       if (!(err instanceof AslApiError)) throw err;
       error = err.message;
@@ -91,7 +96,13 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       z.object({
         env: z.enum(['stage', 'prod']),
         // Kalit — LK da ko'rsatilgan qiymat (UUID ko'rinishida); kalit ID si emas.
-        apiKey: z.string().trim().min(16).max(500).regex(/^[\x21-\x7e]+$/, 'Kalitda faqat lotin belgilari bo\'ladi').optional(),
+        // Kabinetdan nusxa olinganda "Bearer " yoki qo'shtirnoq qo'shilib qolishi mumkin — olib tashlanadi.
+        apiKey: z.preprocess(
+          (v) => (typeof v === 'string' ? v.trim().replace(/^["']+|["']+$/g, '').trim().replace(/^bearer\s+/i, '').trim() : v),
+          z.string().min(16, 'Kalit juda qisqa: kalit ID si emas, kalitning o\'zini kiriting').max(500).regex(/^[\x21-\x7e]+$/, 'Kalitda faqat lotin belgilari bo\'ladi'),
+        ).optional(),
+        // Asl Belgisidagi STIR (tashkilot STIRidan farq qilsa). null — tashkilot STIRiga qaytarish.
+        tin: z.string().trim().regex(/^(\d{9}|\d{14})$/, 'STIR 9 yoki JShShIR 14 raqam').nullable().optional(),
       }),
       req.body,
     );
@@ -99,14 +110,15 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       const exists = (await q.query('select 1 from asl_connections where org_id = $1', [ctx.orgId])).rows.length > 0;
       if (!exists && !body.apiKey) throw badRequest('ASL_KEY_REQUIRED', 'API kalitini kiriting');
       await q.query(
-        `insert into asl_connections (org_id, env, base_url, api_key_enc) values ($1,$2,$3,$4)
+        `insert into asl_connections (org_id, env, base_url, api_key_enc, party_tin) values ($1,$2,$3,$4,$5)
          on conflict (org_id) do update set env = excluded.env, base_url = excluded.base_url,
+           party_tin = case when $6::boolean then excluded.party_tin else asl_connections.party_tin end,
            api_key_enc = coalesce(excluded.api_key_enc, asl_connections.api_key_enc),
            key_expires_on = case when excluded.api_key_enc is null then asl_connections.key_expires_on else null end,
            last_check_at = null, last_check_ok = null, last_error = null, updated_at = now()`,
-        [ctx.orgId, body.env, ASL_ENVIRONMENTS[body.env], body.apiKey ? encryptSecret(body.apiKey, config.secretsKey) : null],
+        [ctx.orgId, body.env, ASL_ENVIRONMENTS[body.env], body.apiKey ? encryptSecret(body.apiKey, config.secretsKey) : null, body.tin ?? null, body.tin !== undefined],
       );
-      await audit(q, ctx, 'update', 'asl_connection', ctx.orgId, { env: body.env, apiKeySet: Boolean(body.apiKey) });
+      await audit(q, ctx, 'update', 'asl_connection', ctx.orgId, { env: body.env, apiKeySet: Boolean(body.apiKey), tin: body.tin });
     });
     await verifyKey(ctx.orgId);
     return connectionStatus(ctx.orgId);

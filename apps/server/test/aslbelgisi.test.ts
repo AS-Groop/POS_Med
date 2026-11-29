@@ -87,6 +87,13 @@ describe('Asl Belgisi', () => {
     expect(good.keyExpiresOn).toBe('2027-02-01T23:59:59.000Z');
     expect(good.keyDaysLeft).toBeGreaterThan(60);
     expect(JSON.stringify(good)).not.toContain(KEY);
+    // Boshqa tashkilot kaliti: STIR mos emasligi aniq aytiladi; "Asl Belgisidagi STIR" bilan tuzatiladi.
+    const other = await ok('PUT', '/asl/connection', { env: 'stage', tin: '309999999' });
+    expect(other).toMatchObject({ lastCheckOk: false, tin: '309999999', partyTin: '309999999', orgTin: TIN });
+    expect(other.lastError).toMatch(/309999999 ga tegishli emas/);
+    expect((await ok('PUT', '/asl/connection', { env: 'stage', tin: null })).lastCheckOk).toBe(true);
+    // Kabinetdan "Bearer " va qo'shtirnoq bilan nusxa olingan kalit ham qabul qilinadi.
+    expect((await ok('PUT', '/asl/connection', { env: 'stage', apiKey: ` "Bearer ${KEY}" ` })).lastCheckOk).toBe(true);
     // Kalitni qayta kiritmasdan muhitni saqlash mumkin.
     expect((await ok('PUT', '/asl/connection', { env: 'stage' })).lastCheckOk).toBe(true);
   });

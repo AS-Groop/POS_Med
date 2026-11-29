@@ -212,14 +212,17 @@ function AslPanel() {
   const { data, reload } = useLoad<any>('/asl/connection');
   const [env, setEnv] = useState<string | null>(null);
   const [apiKey, setApiKey] = useState('');
+  const [tin, setTin] = useState<string | null>(null);
   const [policy, setPolicy] = useState<any | null>(null);
   const [busy, run] = useAction();
   if (!data) return <div className="empty">Yuklanmoqda…</div>;
   const p = policy ?? data.policy;
   const currentEnv = env ?? data.env ?? 'stage';
   const save = () => run(async () => {
-    await api('PUT', '/asl/connection', { env: currentEnv, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) });
+    const t = tin === null ? undefined : tin.trim() === '' || tin.trim() === data.orgTin ? null : tin.trim();
+    await api('PUT', '/asl/connection', { env: currentEnv, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}), ...(t !== undefined ? { tin: t } : {}) });
     setApiKey('');
+    setTin(null);
     reload();
   }, 'Saqlandi');
   const expiring = data.configured && data.keyDaysLeft !== null && data.keyDaysLeft <= 14;
@@ -237,7 +240,7 @@ function AslPanel() {
         {data.configured && (
           <div className="grid4">
             <div className="stat"><span className="label">Muhit</span><b>{data.env === 'prod' ? 'Ishchi' : 'Sinov'}</b></div>
-            <div className="stat"><span className="label">Tashkilot STIRi</span><b>{data.tin}</b></div>
+            <div className="stat"><span className="label">Asl Belgisidagi STIR</span><b>{data.tin}{data.partyTin ? ' (qo\'lda)' : ''}</b></div>
             <div className="stat"><span className="label">Kalit amal qiladi</span><b>{data.keyExpiresOn ? `${dateTimeUz(data.keyExpiresOn)}${data.keyDaysLeft !== null ? ` (${data.keyDaysLeft} kun)` : ''}` : '—'}</b></div>
             <div className="stat"><span className="label">Oxirgi tekshiruv</span><b>{data.lastCheckAt ? dateTimeUz(data.lastCheckAt) : '—'}</b></div>
           </div>
@@ -251,6 +254,9 @@ function AslPanel() {
               <option value="prod">Ishchi (xtrace.aslbelgisi.uz)</option>
             </select>
           </Field>
+          <Field label="Asl Belgisidagi STIR" hint={`Bo'sh — tashkilot STIRi (${data.orgTin})`}>
+            <input className="input" style={{ width: 160 }} inputMode="numeric" maxLength={14} value={tin ?? data.partyTin ?? ''} placeholder={data.orgTin} onChange={(e) => setTin(e.target.value.replace(/\D/g, ''))} />
+          </Field>
           <div className="grow" style={{ minWidth: 260 }}>
             <Field label="API kaliti">
               <input className="input" type="password" autoComplete="off" value={apiKey} placeholder={data.configured ? "o'zgartirmaslik uchun bo'sh qoldiring" : ''} onChange={(e) => setApiKey(e.target.value)} />
@@ -259,7 +265,7 @@ function AslPanel() {
         </div>
         <p className="muted small">Kalit Asl Belgisi shaxsiy kabinetida yaratiladi: Profil → Tashkilot → Foydalanuvchilar → API kalitlar. Kalit qiymatini kiriting (kalit ID sini emas); u 90 kungacha amal qiladi va faqat bir marta ko'rsatiladi.</p>
         <div className="row wrap">
-          <button className="btn primary" disabled={busy || (!data.configured && !apiKey.trim())} onClick={save}>Saqlash va tekshirish</button>
+          <button className="btn primary" disabled={busy || (!data.configured && !apiKey.trim()) || (tin !== null && tin !== '' && !/^(\d{9}|\d{14})$/.test(tin))} onClick={save}>Saqlash va tekshirish</button>
           {data.configured && <button className="btn" disabled={busy} onClick={() => run(async () => { await api('POST', '/asl/connection/check'); reload(); })}>Qayta tekshirish</button>}
           {data.configured && <button className="btn danger" disabled={busy} onClick={() => confirm("Asl Belgisi kaliti o'chirilsinmi? Tekshiruv to'xtaydi, kassa ichki tekshiruv bilan ishlaydi.") && run(async () => { await api('DELETE', '/asl/connection'); reload(); }, "O'chirildi")}>O'chirish</button>}
         </div>
