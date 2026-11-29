@@ -76,6 +76,9 @@ create table if not exists outbox (
 create table if not exists asl_checks (identity text primary key, verdict text not null, message text not null, checked_at text not null);
 -- Guvohnomasi bekor qilingan dorilar (MXIK): har sinxronda tugundan to'liq ro'yxat keladi.
 create table if not exists reg_annulled (mxik_code text primary key);
+-- Savdo joyidan boshqa joydagi qoldiq (zaxira ombor...): sotilmaydi, faqat kassirga "ko'chirish kerak" deyish uchun.
+create table if not exists stock_elsewhere (product_id text not null, location_name text not null, units integer not null);
+create index if not exists stock_elsewhere_product on stock_elsewhere (product_id);
 create table if not exists held (id text primary key, created_at text not null, label text not null, cart text not null);
 
 create table if not exists journal (

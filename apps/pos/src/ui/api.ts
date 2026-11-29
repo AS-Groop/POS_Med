@@ -60,6 +60,8 @@ export interface ProductView {
   available: number;
   price: number | null;
   batches: { id: string; series: string; expiryDate: string; retailPrice: number; available: number; blocked: boolean; expired: boolean }[];
+  /** Savdo joyidan boshqa joydagi qoldiq (sotilmaydi — ko'chirish kerak). */
+  elsewhere?: { locationName: string; units: number }[];
 }
 
 export interface ScanResult {

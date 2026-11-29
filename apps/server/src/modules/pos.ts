@@ -372,7 +372,18 @@ export function registerPosRoutes({ http, db, license }: App): void {
 
       await q.query('update registers set last_seen_at = now(), app_version = coalesce($2, app_version) where id = $1', [reg.registerId, query.appVersion ?? null]);
       const annulledMxik = (await q.query<{ mxik_code: string }>('select mxik_code from drug_catalog where annulled order by mxik_code')).rows.map((r) => r.mxik_code);
-      return { cursor: `${epoch}:${xmin}`, serverTime: new Date().toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers, annulledMxik };
+      // Savdo joyidan boshqa joydagi qoldiq (zaxira ombor, sovutgich): kassa uni sotmaydi, faqat kassirga aytadi.
+      // Karantin kiritilmaydi — u yerdagi tovar sotuvga qaytmaydi.
+      const elsewhere = (
+        await q.query<{ productId: string; locationName: string; units: number }>(
+          `select b.product_id as "productId", l.name as "locationName", sum(s.units)::int as units
+           from stock_balances s join batches b on b.id = s.batch_id join locations l on l.id = s.location_id
+           where l.branch_id = $1 and l.id <> $2 and l.kind in ('storage', 'fridge') and l.active and s.units > 0 and not b.blocked
+           group by b.product_id, l.name order by l.name`,
+          [reg.branchId, reg.saleLocationId],
+        )
+      ).rows;
+      return { cursor: `${epoch}:${xmin}`, serverTime: new Date().toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers, annulledMxik, elsewhere };
     });
   });
 

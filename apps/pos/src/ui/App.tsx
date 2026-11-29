@@ -205,7 +205,14 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       const result = await run(() => api<ScanResult>('POST', '/scan', { input: text }));
       if (result) {
         if (result.code && result.code.status !== 'in_stock' && result.code.status !== 'opened') {
-          toast(result.code.status === 'unknown' ? 'Bu kod kirim qilinmagan' : 'Bu kod avval sotilgan yoki muomaladan chiqarilgan', true);
+          // "unknown" — kod kassada yo'q. Tovar boshqa joyda (zaxira omborda) tursa, sabab shu: kod kirim qilingan, lekin qadoq savdo zalida emas.
+          const elsewhere = result.product.elsewhere ?? [];
+          toast(
+            result.code.status !== 'unknown' ? 'Bu kod avval sotilgan yoki muomaladan chiqarilgan'
+              : elsewhere.length > 0 ? `Bu qadoq savdo zalida emas: ${elsewhere.map((e) => `«${e.locationName}»`).join(', ')}da turibdi. Savdo zaliga ko'chirish kerak`
+              : 'Bu kod kirim qilinmagan',
+            true,
+          );
         } else if (result.asl?.verdict === 'negative') {
           // Faqat aniq salbiy javob ko'rsatiladi; javob kelmagani kassirni chalg'itmaydi (savat ichki tekshiruv bilan davom etadi).
           toast(`Asl Belgisi: ${result.asl.message}${result.asl.mode === 'block' ? " — sotib bo'lmaydi" : ''}`, true);
@@ -467,7 +474,11 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                   <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="col-exp small muted">{expiry ? dateUz(expiry) : '—'}</div>
-                <div className="col-qty small">{p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName) : <span className="muted">Qoldiq yo'q</span>}</div>
+                <div className="col-qty small">
+                  {p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName)
+                    : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
+                    : <span className="muted">Qoldiq yo'q</span>}
+                </div>
                 <div className="col-price"><b>{money(p.price)}</b></div>
               </div>
             );

@@ -27,6 +27,7 @@ import {
   cleanScan,
   computeReceipt,
   evaluateOffline,
+  formatUnits,
   fiscalLabel,
   looksLikeMarkingCode,
   normalizeGtin,
@@ -348,6 +349,10 @@ export class PosEngine {
         this.store.run('delete from reg_annulled');
         for (const mxik of data.annulledMxik) this.store.run('insert or ignore into reg_annulled (mxik_code) values (?)', mxik);
       }
+      if (data.elsewhere) {
+        this.store.run('delete from stock_elsewhere');
+        for (const e of data.elsewhere) this.store.run('insert into stock_elsewhere (product_id, location_name, units) values (?,?,?)', e.productId, e.locationName, e.units);
+      }
       for (const m of data.markingCodes) {
         // Hali serverga yetib bormagan lokal sotuvda ishlatilgan kodni serverdagi eski holat bilan ustidan yozmaymiz.
         const local = this.store.get('select 1 from sale_line_codes c join sales s on s.id = c.sale_id where c.identity = ? and s.synced = 0 and s.state <> ?', m.identity, 'void');
@@ -537,12 +542,25 @@ export class PosEngine {
     }));
     const sellable = batches.filter((b) => !b.blocked && !b.expired && b.available > 0);
     return {
+      elsewhere: this.elsewhereOf(p.id),
       id: p.id, tradeName: p.trade_name, inn: p.inn, form: p.form, dosage: p.dosage, manufacturer: p.manufacturer, unitName: p.unit_name,
       packSize: p.pack_size, divisible: Boolean(p.divisible), rx: Boolean(p.rx), marked: Boolean(p.marked), controlled: p.controlled,
       available: sellable.reduce((a, x) => a + x.available, 0),
       price: sellable[0]?.retailPrice ?? batches[0]?.retailPrice ?? null,
       batches,
     };
+  }
+
+  /** Tovarning savdo joyidan boshqa joylardagi qoldig'i (oxirgi sinxron holatida). */
+  private elsewhereOf(productId: string): { locationName: string; units: number }[] {
+    return this.store
+      .all<{ location_name: string; units: number }>('select location_name, units from stock_elsewhere where product_id = ? order by location_name', productId)
+      .map((r) => ({ locationName: r.location_name, units: r.units }));
+  }
+
+  /** "Zaxira omborda 2 qadoq" — kassirga tovar qayerda turganini aytadigan matn; boshqa joyda bo'lmasa bo'sh satr. */
+  private elsewhereText(p: ProductRow): string {
+    return this.elsewhereOf(p.id).map((e) => `«${e.locationName}»da ${formatUnits(e.units, p.pack_size, p.unit_name)}`).join(', ');
   }
 
   /** Nom, MNN yoki shtrix-kod bo'yicha qidiruv; lotin va kirill yozuvida. */
@@ -722,7 +740,15 @@ export class PosEngine {
         if (result.allocations.length === 0 || result.shortage > 0) {
           // Sotuvga yaroqli qoldiq yetmasa, sababini aniq ko'rsatish uchun eng mos partiyaga bog'laymiz.
           const fallback = batches.find((x) => x.available > 0) ?? batches[0];
-          if (!fallback) throw new PosError('NO_STOCK', `${product.trade_name}: qoldiq yo'q`);
+          if (!fallback) {
+            const where = this.elsewhereText(product);
+            throw new PosError(
+              'NO_STOCK',
+              where
+                ? `${product.trade_name}: savdo zalida yo'q, lekin ${where} bor. Kassa faqat savdo zalidan sotadi — boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing va kassani sinxronlang`
+                : `${product.trade_name}: qoldiq yo'q`,
+            );
+          }
           parts = [{ batch: fallback, units: line.units }];
         } else {
           parts = result.allocations.map((a) => ({ batch: batches.find((x) => x.id === a.batchId)!, units: a.units }));

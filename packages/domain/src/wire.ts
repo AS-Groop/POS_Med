@@ -120,6 +120,12 @@ export interface SyncPullResponse {
    * Eski tugun yubormaydi: u holda kassa o'zidagi ro'yxatni o'zgartirmaydi.
    */
   annulledMxik?: string[];
+  /**
+   * Shu filialning savdo joyidan BOSHQA joylaridagi (zaxira ombor, sovutgich) qoldiq — har sinxronda TO'LIQ ro'yxat.
+   * Kassa bu qoldiqni sota olmaydi; faqat kassirga "tovar bor, lekin savdo zalida emas — ko'chirish kerak" deb aytish uchun.
+   * Eski tugun yubormaydi: u holda kassa o'zidagi ro'yxatni o'zgartirmaydi.
+   */
+  elsewhere?: { productId: string; locationName: string; units: number }[];
 }
 
 /* ---------------- Kassadan serverga yuboriladigan hodisalar ---------------- */

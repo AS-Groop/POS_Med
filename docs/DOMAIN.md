@@ -84,3 +84,11 @@ Bular tadqiqotda aniqlanmagan yoki manbalar zid; kodda taxmin sozlama sifatida q
 6. Markirovka jarimalari shkalasi (0,2–2% yoki 2/20%) — huquqshunos bilan.
 7. Bemor ma'lumotini saqlash (elektron retsept paydo bo'lgach): shaxsga doir ma'lumotlar O'zbekiston hududidagi serverda bo'lishi talabi.
 8. EHF 008 dagi `Count` — qadoqlar soni deb qabul qilingan; `Marks` tuzilmasi (`KIZ` massivi) haqiqiy hujjatda tekshirilishi kerak.
+
+## Kassa faqat savdo joyidan sotadi
+
+Har bir kassa bitta savdo joyiga (`registers.sale_location_id`, odatda "Savdo zali") bog'langan va faqat shu joydagi partiya,
+qoldiq va markirovka kodlarini oladi. Kirim "Zaxira ombor"ga qilingan bo'lsa, tovar kassada sotilmaydi — omborchi uni
+boshqaruv panelida **Ko'chirish** hujjati bilan savdo zaliga o'tkazishi kerak (markirovkalangan tovarda kodlari bilan).
+Kassir chalg'imasligi uchun tugun sinxronda filialning boshqa joylaridagi (`storage`, `fridge`; karantin emas) qoldiqni ham yuboradi
+(`elsewhere`), kassa esa uni faqat xabar sifatida ko'rsatadi: "savdo zalida yo'q, lekin «Zaxira ombor»da 1 qadoq bor — ko'chiring".

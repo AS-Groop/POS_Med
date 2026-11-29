@@ -381,6 +381,50 @@ describe('kassa yadrosi', () => {
     expect((await strict.status()).fiscal).toMatchObject({ ready: false });
   });
 
+  it('tovar faqat zaxira omborda bo\'lsa: kassa sotmaydi, lekin qayerda turganini aytadi', async () => {
+    // Haqiqiy holat (2026-11-29): Furatsilin kirimi "Zaxira ombor"ga qilingan, kassada esa "qoldiq yo'q" va "kod kirim qilinmagan" chiqqan.
+    const FURA_GTIN = '04603276013109';
+    const furaCode = `01${FURA_GTIN}21UW536O1UKO44D${GS}91UZF0${GS}92MmVnVViHGww+Ly4iqwWRYboLi1iJPUgIlXkokCzMNIg=`;
+    const fura = (await admin('POST', '/products', { tradeName: 'Фурацилин', mxikCode: '03004232001008002', packageCode: '1500009', unitName: 'qadoq', packSize: 1, marked: true, barcodes: [FURA_GTIN] })).id;
+    const partner = (await admin('GET', '/partners')).items[0].id;
+    const doc = await admin('POST', '/documents', {
+      kind: 'receipt', branchId: ids.branch, docDate: '2026-11-27', locationId: ids.storage, partnerId: partner,
+      lines: [{ productId: fura, series: 'E1026', expiryDate: '2028-08-29', units: 1, purchasePrice: 8_600_00, retailPrice: 10_000_00, codes: [furaCode] }],
+    });
+    await admin('POST', `/documents/${doc.id}/post`);
+
+    const register2 = (await admin('POST', '/registers', { branchId: ids.branch, name: 'Kassa 2', saleLocationId: ids.sale, quarantineLocationId: ids.quarantine })).id;
+    const store2 = new Store({ path: ':memory:', integrityKey: randomBytes(32) });
+    const { engine: e2 } = makeEngine(store2);
+    await e2.activate(SERVER, (await admin('POST', `/registers/${register2}/activation-code`)).code);
+
+    // Shtrix-kod bo'yicha tovar topiladi: sotuvga qoldiq yo'q, lekin zaxira omborda 1 qadoq borligi ko'rinadi.
+    const byBarcode = e2.scan('4603276013109');
+    expect(byBarcode.product).toMatchObject({ tradeName: 'Фурацилин', available: 0, batches: [] });
+    expect(byBarcode.product.elsewhere).toHaveLength(1);
+    expect(byBarcode.product.elsewhere[0]).toMatchObject({ units: 1 });
+    const place = byBarcode.product.elsewhere[0]!.locationName;
+    // Markirovka kodi kassaga kelmagan (partiya savdo joyida emas) — holati "unknown", lekin sabab ko'rinib turadi.
+    const byCode = e2.scan(furaCode.replaceAll(GS, ''));
+    expect(byCode.code).toMatchObject({ status: 'unknown' });
+    expect(byCode.product.elsewhere).toHaveLength(1);
+    // Savatga qo'shib bo'lmaydi; xabar nima qilish kerakligini aytadi.
+    expect(() => e2.quote({ lines: [{ productId: fura, units: 1 }] })).toThrow(new RegExp(`savdo zalida yo'q.*${place}.*Ko'chirish`));
+    // Qoldig'i hech qayerda yo'q tovarda xabar avvalgidek.
+    const nowhere = (await admin('POST', '/products', { tradeName: 'Hech qayerda yo\'q', mxikCode: '03004002003000000', packageCode: '1500010', packSize: 1 })).id;
+    await e2.sync();
+    expect(() => e2.quote({ lines: [{ productId: nowhere, units: 1 }] })).toThrow(/Hech qayerda yo'q: qoldiq yo'q$/);
+
+    // Savdo zaliga ko'chirilgach kassa sotadi va "boshqa joyda" yozuvi yo'qoladi.
+    const move = await admin('POST', '/documents', { kind: 'transfer', branchId: ids.branch, docDate: '2026-11-27', locationId: ids.storage, toLocationId: ids.sale, lines: [{ productId: fura, batchId: (await admin('GET', `/stock?locationId=${ids.storage}&productId=${fura}`)).items[0].batchId, units: 1, codes: [furaCode] }] });
+    await admin('POST', `/documents/${move.id}/post`);
+    await e2.sync();
+    const after = e2.scan(furaCode.replaceAll(GS, ''));
+    expect(after.code).toMatchObject({ status: 'in_stock' });
+    expect(after.product).toMatchObject({ available: 1, elsewhere: [] });
+    store2.close();
+  });
+
   it('bazaga tashqaridan o\'zgartirish kiritilsa kassa bloklanadi', async () => {
     expect(store.verifyIntegrity()).toBeNull();
     // Chek summasini bevosita bazada o'zgartirish.

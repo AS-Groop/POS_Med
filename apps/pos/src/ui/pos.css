@@ -127,3 +127,6 @@
 .result.reference { cursor: default; opacity: 0.7; }
 .result.reference:hover { background: transparent; }
 .result.head.reference-head { position: static; border-top: 1px solid var(--border); }
+
+/* Tovar bor, lekin savdo zalida emas (zaxira omborda): sotib bo'lmaydi, ko'chirish kerak. */
+.elsewhere { color: var(--warn); font-weight: 500; }
