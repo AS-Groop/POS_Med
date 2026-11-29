@@ -181,7 +181,12 @@ export type PosEvent =
   | { kind: 'shift_opened'; id: string; shiftId: string; cashierId: string; at: string; openingCash: Tiyin }
   | { kind: 'shift_closed'; id: string; shiftId: string; cashierId: string; at: string; countedCash: Tiyin; expectedCash: Tiyin }
   | { kind: 'cash_operation'; id: string; shiftId: string; cashierId: string; at: string; direction: 'in' | 'out'; amount: Tiyin; reason: string }
-  | { kind: 'sale'; id: string; sale: PosSale };
+  | { kind: 'sale'; id: string; sale: PosSale }
+  /**
+   * Kassa xavfsizlik hodisasi: lokal baza buzilgani (TAMPERED), ketma-ket xato parol tufayli kirish yopilgani (LOGIN_LOCKED).
+   * Tugunda `POS_SECURITY` ogohlantirishi yaratiladi. Eski tugun bu turni bilmaydi va POS_EVENT_REJECTED bilan qayd qiladi.
+   */
+  | { kind: 'security'; id: string; at: string; code: string; message: string };
 
 export interface PosPushRequest { events: PosEvent[] }
 export interface PosPushResult {

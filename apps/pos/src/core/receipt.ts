@@ -3,7 +3,7 @@
  * Rekvizitlar davlat tilida. Sinov rejimida chek ochiq-oydin "FISKAL CHEK EMAS" deb
  * belgilanadi va unda fiskal belgi ham, QR-kod ham bo'lmaydi.
  */
-import { type PosSale, type RegisterConfig, formatSom, formatUnits } from '@pos-med/domain';
+import { type PosSale, type RegisterConfig, PRODUCT_NAME, PRODUCT_VERSION, formatSom, formatUnits, registerSerial } from '@pos-med/domain';
 
 const WIDTH = 42;
 const line = (ch = '-') => ch.repeat(WIDTH);
@@ -35,7 +35,7 @@ export function renderShiftReport(r: ShiftReportData, config: RegisterConfig): s
   const out: string[] = [];
   out.push(line('*'), center(closed ? 'SMENA YAKUNI HISOBOTI' : 'SMENA ORALIQ HISOBOTI (X)'), center('ICHKI HISOBOT - FISKAL HUJJAT EMAS'), line('*'));
   out.push(center(config.orgName), center(config.branchName), `STIR: ${config.orgTin}`);
-  out.push(pair('Kassa:', config.registerName), pair('Kassir:', r.cashierName));
+  out.push(pair('Kassa:', config.registerName), pair('Seriya raqami:', registerSerial(config.registerId)), pair('Kassir:', r.cashierName));
   out.push(pair('Smena ochilgan:', stamp(r.openedAt)));
   out.push(closed ? pair('Smena yopilgan:', stamp(r.closedAt!)) : pair('Holati:', 'ochiq'), line());
   out.push(pair(`Sotuv cheklari (${r.saleCount} ta):`, formatSom(r.saleTotal)));
@@ -70,7 +70,7 @@ export function renderReceipt(sale: PosSale, config: RegisterConfig, cashierName
   out.push(center(config.orgName), center(config.branchName), center(config.branchAddress), `STIR: ${config.orgTin}`);
   out.push(pair(sale.type === 'sale' ? 'SOTUV CHEKI' : 'QAYTARISH CHEKI', `№ ${sale.number}`));
   out.push(pair('Sana:', sale.createdAt.slice(0, 19).replace('T', ' ')));
-  out.push(pair('Kassa:', config.registerName), pair('Kassir:', cashierName), line());
+  out.push(pair('Kassa:', config.registerName), pair('Kassa seriya raqami:', registerSerial(config.registerId)), pair('Kassir:', cashierName), line());
 
   sale.lines.forEach((l, i) => {
     const p = products.get(l.productId);
@@ -99,5 +99,6 @@ export function renderReceipt(sale: PosSale, config: RegisterConfig, cashierName
   } else {
     out.push(center('Fiskal modul ulanmagan.'), center('Bu hujjat fiskal chek hisoblanmaydi.'), line('*'));
   }
+  out.push(center(`${PRODUCT_NAME} ${PRODUCT_VERSION}`));
   return out.join('\n');
 }

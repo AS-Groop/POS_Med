@@ -95,6 +95,7 @@ const zEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('shift_closed'), id: zUuid, shiftId: zUuid, cashierId: zUuid, at: zIso, countedCash: zMoney, expectedCash: z.number().int() }),
   z.object({ kind: z.literal('cash_operation'), id: zUuid, shiftId: zUuid, cashierId: zUuid, at: zIso, direction: z.enum(['in', 'out']), amount: zMoney.positive(), reason: z.string().min(1).max(300) }),
   z.object({ kind: z.literal('sale'), id: zUuid, sale: zSale }),
+  z.object({ kind: z.literal('security'), id: zUuid, at: zIso, code: z.string().regex(/^[A-Z_]{2,40}$/), message: z.string().min(1).max(500) }),
 ]);
 
 class RejectEvent extends Error {}
@@ -276,10 +277,15 @@ async function ingestEvent(q: Queryable, reg: RegisterCtx, event: PosEvent): Pro
       return [];
     case 'sale':
       return ingestSale(q, reg, event.sale);
+    case 'security':
+      // Kassa sotuvni o'zi to'xtatgan; tugun rahbariyatga darhol ko'rsatadi (panel ogohlantirishlari, markazga telemetriya).
+      await raiseAlert(q, reg.orgId, reg.branchId, 'POS_SECURITY', event.code === 'TAMPERED' ? 'critical' : 'warning', `${reg.name}: ${event.message}`, { code: event.code, at: event.at });
+      await audit(q, { orgId: reg.orgId, registerId: reg.registerId }, 'security', 'register', reg.registerId, { code: event.code, message: event.message });
+      return ['POS_SECURITY'];
   }
 }
 
-export function registerPosRoutes({ http, db, license }: App): void {
+export function registerPosRoutes({ http, db, license, config: config_ }: App): void {
   // Kassa qidiruviga qo'shimcha: ma'lumotnomada bor, lekin dorixonada kartochkasi yo'q dorilar (faqat ma'lumot, sotilmaydi).
   http.get('/pos/drug-catalog/search', async (req) => {
     const reg = requireRegister(req);
@@ -383,7 +389,7 @@ export function registerPosRoutes({ http, db, license }: App): void {
           [reg.branchId, reg.saleLocationId],
         )
       ).rows;
-      return { cursor: `${epoch}:${xmin}`, serverTime: new Date().toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers, annulledMxik, elsewhere };
+      return { cursor: `${epoch}:${xmin}`, serverTime: (config_.now?.() ?? new Date()).toISOString(), config, products, barcodes, batches, balances, markingCodes, cashiers, annulledMxik, elsewhere };
     });
   });
 
@@ -426,6 +432,6 @@ export function registerPosRoutes({ http, db, license }: App): void {
       }
     }
     await db.query('update registers set last_seen_at = now() where id = $1', [reg.registerId]);
-    return { results, serverTime: new Date().toISOString() };
+    return { results, serverTime: (config_.now?.() ?? new Date()).toISOString() };
   });
 }

@@ -47,7 +47,7 @@ const cart = (serial: string) => ({ lines: [{ productId: ids.rx!, units: 10, mar
 beforeAll(async () => {
   db = await createPgliteDb();
   await migrate(db);
-  server = await buildApp(db, { jwtSecret: 'test-secret-test-secret-test-secret-1234', secretsKey: 'd'.repeat(64), tokenTtlSeconds: 3600, corsOrigins: true, aslFetch: asl.fetchImpl });
+  server = await buildApp(db, { jwtSecret: 'test-secret-test-secret-test-secret-1234', secretsKey: 'd'.repeat(64), tokenTtlSeconds: 3600, corsOrigins: true, aslFetch: asl.fetchImpl, now: () => new Date('2026-11-28T06:00:00Z') });
   const setup = await admin('POST', '/setup', { orgName: 'Shifo Farm MChJ', tin: TIN, branchName: 'Chilonzor', branchAddress: 'Toshkent sh., Chilonzor 5', ownerLogin: 'egasi', ownerName: 'Aliyev Vali', ownerPassword: 'Parol-12345' });
   adminToken = (await admin('POST', '/auth/login', { login: 'egasi', password: 'Parol-12345' })).token;
   for (const l of (await admin('GET', '/branches')).locations) ids[l.kind] = l.id;

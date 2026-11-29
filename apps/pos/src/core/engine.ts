@@ -37,12 +37,20 @@ import {
   vatIncluded,
   type DrugCatalogItem,
   normalizeSearch,
+  type LoginGuardState,
+  LOGIN_GUARD_EMPTY,
+  PRODUCT_VERSION,
+  clockOffset,
+  clockOffsetNotice,
+  loginFailed,
+  loginLocked,
+  registerSerial,
 } from '@pos-med/domain';
 import { verifyPassword } from '@pos-med/domain/node';
-import { type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, FiscalError } from '@pos-med/fiscal';
+import { type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, FiscalError, fiscalLock } from '@pos-med/fiscal';
 import { Store } from './store.ts';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = PRODUCT_VERSION;
 
 export class PosError extends Error {
   constructor(
@@ -130,6 +138,8 @@ export class PosEngine {
   private readonly store: Store;
   private readonly fiscal: FiscalModule;
   private readonly now: () => Date;
+  private readonly localNow: () => Date;
+  private offsetMs = 0;
   private readonly fetchImpl: typeof fetch;
   private cashier: CashierRow | null = null;
   private connected = false;
@@ -140,10 +150,44 @@ export class PosEngine {
   constructor(options: EngineOptions) {
     this.store = options.store;
     this.fiscal = options.fiscal;
-    this.now = options.now ?? (() => new Date());
+    // Kassa vaqti = kompyuter soati + server bilan farq (talab: vaqtni operator serveridan olish). Farq har
+    // muvaffaqiyatli sinxronda yangilanadi va imzo bilan saqlanadi (`clockOffset`, domain/security.ts).
+    const clock = options.now ?? (() => new Date());
+    this.localNow = clock;
+    this.now = () => new Date(clock().getTime() + this.offsetMs);
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.offsetMs = Number(this.store.getMeta('clock_offset') ?? 0) || 0;
     this.tamper = this.store.getMeta('tamper') ?? this.store.verifyIntegrity();
-    if (this.tamper) this.store.setMeta('tamper', this.tamper);
+    if (this.tamper) this.markTampered(this.tamper);
+  }
+
+  /**
+   * Bazaga tashqaridan o'zgartirish aniqlandi (talab: "ma'lumotlar bazasiga tashqi dasturlar orqali o'zgartirish
+   * kiritilganda avtomatik bloklash"). Blok bazada qayd qilinadi va bir marta tugunga xabar yuboriladi.
+   */
+  private markTampered(reason: string): void {
+    this.tamper = reason;
+    this.store.setMeta('tamper', reason);
+    if (!this.store.getMeta('tamper_reported')) {
+      this.securityEvent('TAMPERED', `Lokal baza yaxlitligi buzilgan: ${reason}`);
+      this.store.setMeta('tamper_reported', '1');
+    }
+  }
+
+  /** Tezkor xavfsizlik tekshiruvi (imzoli sozlamalar va ma'lumotnoma muhri): sinxron va kirishda. */
+  private checkSecurity(): void {
+    if (this.tamper) return;
+    const problem = this.store.securityProblem();
+    if (problem) this.markTampered(problem);
+  }
+
+  /** Xavfsizlik hodisasi tugunga yuboriladi (u yerda ogohlantirish yaratiladi). Xato kassani to'xtatmaydi. */
+  private securityEvent(code: string, message: string): void {
+    try {
+      this.enqueue({ kind: 'security', id: randomUUID(), at: this.isoNow(), code, message });
+    } catch {
+      // navbatga yozib bo'lmasa ham blok o'z kuchida qoladi
+    }
   }
 
   /* ================================================================ holat */
@@ -180,13 +224,21 @@ export class PosEngine {
 
   /** Sotuvga to'sqinlik qiladigan holat (bo'lsa). */
   lockReason(): { code: string; message: string } | null {
+    // Avval imzoli sozlamalar o'qiladi (o'qishda imzo tekshiriladi), keyin aniqlangan buzilish hisobga olinadi.
+    const config = this.config;
+    const revoked = this.store.getMeta('revoked');
+    const offline = config ? this.offlineState() : null;
+    if (!this.tamper) {
+      const flagged = this.store.flaggedProblem();
+      if (flagged) this.markTampered(flagged);
+    }
     if (this.tamper) return { code: 'TAMPERED', message: `Lokal baza yaxlitligi buzilgan: ${this.tamper}. Kassa bloklandi, qo'llab-quvvatlash xizmatiga murojaat qiling.` };
-    if (!this.config) return { code: 'NOT_ACTIVATED', message: 'Kassa faollashtirilmagan' };
-    const offline = this.offlineState();
+    if (!config || !offline) return { code: 'NOT_ACTIVATED', message: 'Kassa faollashtirilmagan' };
+    if (revoked) return { code: 'REGISTER_REVOKED', message: `Kassa tugunda o'chirilgan yoki qayta faollashtirilgan: ${revoked}. Kassani qayta faollashtirish uchun rahbarga murojaat qiling.` };
     if (offline.status === 'locked') return { code: offline.reason, message: OFFLINE_LOCK_MESSAGES_UZ[offline.reason] };
     // Obuna: kassa tugun bilan aloqasiz qolgan bo'lsa ham, sotuv to'xtaydigan vaqt kelganda o'zi to'xtaydi.
     // Soat orqaga surilishi yuqoridagi oflayn tekshiruvida ushlanadi.
-    const license = this.config.license;
+    const license = config.license;
     if (license && (license.stage === 'suspended' || (license.salesBlockedAt !== null && this.now().getTime() >= Date.parse(license.salesBlockedAt)))) {
       return { code: 'SUBSCRIPTION', message: license.stage === 'suspended' ? license.message : 'Obuna muddati tugagan: sotuv to\'xtatilgan. Dorixona rahbariyatiga murojaat qiling.' };
     }
@@ -196,14 +248,18 @@ export class PosEngine {
   async status() {
     const fiscal: FiscalModuleState = await this.fiscal.state();
     const shift = this.currentShift();
+    const config = this.config;
     return {
       appVersion: APP_VERSION,
-      activated: Boolean(this.config),
+      registerSerial: config ? registerSerial(config.registerId) : null,
+      activated: Boolean(config),
       config: this.config,
       cashier: this.cashier ? { id: this.cashier.id, fullName: this.cashier.full_name, role: this.cashier.role } : null,
       shift,
       offline: this.offlineState(),
-      lock: this.lockReason(),
+      lock: this.lockReason() ?? fiscalLock(fiscal, this.now().getTime(), config?.offline.limitHours),
+      clockNotice: clockOffsetNotice(this.offsetMs),
+      loginLocked: loginLocked(this.loginGuard(), this.now().getTime()),
       license: this.config?.license ?? null,
       fiscal,
       pendingEvents: this.store.get<{ n: number }>("select count(*) as n from outbox where status = 'pending'")!.n,
@@ -251,7 +307,11 @@ export class PosEngine {
     });
     if (!response.ok) {
       const error = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
-      throw new PosError(response.status === 401 ? 'REGISTER_REVOKED' : 'SERVER_ERROR', error.error?.message ?? `Server xatosi: HTTP ${response.status}`);
+      const message = error.error?.message ?? `Server xatosi: HTTP ${response.status}`;
+      // Token bekor qilingan (kassa o'chirilgan yoki boshqa kompyuterda qayta faollashtirilgan): bu kassadan foydalanish
+      // ruxsatsiz — sotuv to'xtatiladi (texnik talab: ruxsatsiz foydalanishda avtomatik bloklash).
+      if (response.status === 401) this.store.setMeta('revoked', message);
+      throw new PosError(response.status === 401 ? 'REGISTER_REVOKED' : 'SERVER_ERROR', message);
     }
     return (await response.json()) as T;
   }
@@ -268,10 +328,12 @@ export class PosEngine {
   private async syncOnce(): Promise<{ ok: boolean; pushed: number; error?: string }> {
     let pushed = 0;
     try {
+      this.checkSecurity();
       pushed = await this.pushOutbox();
       await this.pull();
       this.connected = true;
       this.lastSyncError = null;
+      if (this.store.getMeta('revoked')) this.store.deleteMeta('revoked');
       this.store.setMeta('last_online_at', String(this.now().getTime()));
       // Soat bir marta xato oldinga surilgan bo'lsa, kassa abadiy bloklanib qolmasligi uchun
       // muvaffaqiyatli aloqadan keyin vaqt belgisi qayta o'rnatiladi.
@@ -287,8 +349,18 @@ export class PosEngine {
   private async pushOutbox(): Promise<number> {
     let sent = 0;
     for (;;) {
-      const rows = this.store.all<{ seq: number; event_id: string; payload: string }>("select seq, event_id, payload from outbox where status = 'pending' order by seq limit 50");
-      if (rows.length === 0) return sent;
+      const all = this.store.all<{ seq: number; event_id: string; payload: string; mac: string | null }>("select seq, event_id, payload, mac from outbox where status = 'pending' order by seq limit 50");
+      // Imzosi mos kelmagan hodisa (navbatga tashqaridan yozilgan yoki o'zgartirilgan) yuborilmaydi va kassa bloklanadi.
+      const forged = all.filter((r) => !this.store.outboxRowValid(r));
+      for (const f of forged) {
+        this.store.run("update outbox set status = 'rejected', last_error = ? where seq = ?", "imzo mos kelmadi (tashqaridan o'zgartirilgan)", f.seq);
+        if (!this.tamper) this.markTampered(`Navbatdagi hodisa tashqaridan o'zgartirilgan (${f.event_id})`);
+      }
+      const rows = all.filter((r) => !forged.includes(r));
+      if (rows.length === 0) {
+        if (forged.length) continue;
+        return sent;
+      }
       const result = await this.api<PosPushResult>('POST', '/pos/push', { events: rows.map((r) => JSON.parse(r.payload) as PosEvent) });
       let progressed = false;
       this.store.tx(() => {
@@ -317,7 +389,13 @@ export class PosEngine {
     const cursor = this.store.getMeta('cursor');
     const data = await this.api<SyncPullResponse>('GET', `/pos/sync?appVersion=${APP_VERSION}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
     const b = (v: boolean) => (v ? 1 : 0);
+    // Server vaqti bilan farq: shundan keyin kassaning barcha vaqtlari server vaqti bo'yicha.
+    const offset = clockOffset(data.serverTime, this.localNow().getTime(), this.offsetMs);
     this.store.tx(() => {
+      if (offset !== this.offsetMs) {
+        this.offsetMs = offset;
+        this.store.setMeta('clock_offset', String(offset));
+      }
       this.store.setMeta('config', JSON.stringify(data.config));
       for (const p of data.products) {
         this.store.run(
@@ -369,15 +447,40 @@ export class PosEngine {
         );
       }
       this.store.setMeta('cursor', data.cursor);
+      this.store.sealReferences();
     });
   }
 
   /* ================================================================ kassir va smena */
 
+  private loginGuard(): LoginGuardState {
+    const raw = this.store.getMeta('login_guard');
+    return raw ? (JSON.parse(raw) as LoginGuardState) : LOGIN_GUARD_EMPTY;
+  }
+
+  /**
+   * Kassir kirishi. Ketma-ket 5 ta xato urinishdan keyin kassada kirish 15 daqiqaga yopiladi va tugunga xabar ketadi
+   * (texnik talab: ruxsatsiz foydalanishga urinishda avtomatik bloklash; parol kamida 6 belgi — tugunda tekshiriladi).
+   */
   login(login: string, password: string): { id: string; fullName: string; role: string } {
     this.requireConfig();
+    this.checkSecurity();
+    if (this.tamper) throw new PosError('TAMPERED', this.lockReason()!.message);
+    const now = this.now().getTime();
+    const guard = this.loginGuard();
+    const locked = loginLocked(guard, now);
+    if (locked.locked) throw new PosError('LOGIN_LOCKED', `Juda ko'p xato urinish: kassaga kirish ${locked.minutesLeft} daqiqaga yopildi`);
     const row = this.store.get<CashierRow>('select * from cashiers where login = ?', login.trim().toLowerCase());
-    if (!row || !row.active || !verifyPassword(password, row.password_hash)) throw new PosError('INVALID_CREDENTIALS', 'Login yoki parol noto\'g\'ri');
+    if (!row || !row.active || !verifyPassword(password, row.password_hash)) {
+      const next = loginFailed(guard, now);
+      this.store.setMeta('login_guard', JSON.stringify(next.state));
+      if (next.lockedNow) {
+        this.securityEvent('LOGIN_LOCKED', `Kassada ketma-ket xato parol kiritildi (oxirgi login: "${login.trim().slice(0, 40)}"): kirish vaqtincha yopildi`);
+        throw new PosError('LOGIN_LOCKED', "Juda ko'p xato urinish: kassaga kirish vaqtincha yopildi");
+      }
+      throw new PosError('INVALID_CREDENTIALS', 'Login yoki parol noto\'g\'ri');
+    }
+    if (guard.failures > 0 || guard.lockedUntil !== null) this.store.setMeta('login_guard', JSON.stringify(LOGIN_GUARD_EMPTY));
     if (!can(row.role, 'pos.sell')) throw new PosError('FORBIDDEN', 'Sizda kassada ishlash huquqi yo\'q');
     this.cashier = row;
     return { id: row.id, fullName: row.full_name, role: row.role };
@@ -412,7 +515,8 @@ export class PosEngine {
   }
 
   private enqueue(event: PosEvent): void {
-    this.store.run('insert into outbox (event_id, payload) values (?, ?)', event.id, JSON.stringify(event));
+    const payload = JSON.stringify(event);
+    this.store.run('insert into outbox (event_id, payload, mac) values (?, ?, ?)', event.id, payload, this.store.outboxMac(event.id, payload));
   }
 
   private journalRow(entity: 'shift' | 'cash', kind: string, id: string, at: string): void {
@@ -827,6 +931,7 @@ export class PosEngine {
       issuedAt: sale.createdAt,
       seller: { name: config.orgName, tin: config.orgTin, address: config.branchAddress, vatPayer: config.vatPayer },
       cashier: { id: cashier.id, fullName: cashier.full_name },
+      register: { serial: registerSerial(config.registerId), appVersion: APP_VERSION },
       items: sale.lines.map((l) => {
         const p = this.store.get<ProductRow>('select * from products where id = ?', l.productId)!;
         const barcode = this.store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 limit 1', l.productId)?.gtin ?? null;
@@ -900,7 +1005,8 @@ export class PosEngine {
     this.assertUnlocked();
     const shift = this.requireShift();
     const fiscalState = await this.fiscal.state();
-    if (!fiscalState.ready) throw new PosError('FISCAL_NOT_READY', fiscalState.reason);
+    const fiscalBlock = fiscalLock(fiscalState, this.now().getTime(), config.offline.limitHours);
+    if (fiscalBlock) throw new PosError(fiscalBlock.code, fiscalBlock.message);
 
     const quote = this.quote(cart);
     const blocking = quote.lines.flatMap((l) => l.issues.filter((i) => i.blocking).map((i) => `${l.productName}: ${i.message}`));
@@ -1062,7 +1168,8 @@ export class PosEngine {
     if (!can(cashier.role, 'pos.refund')) throw new PosError('FORBIDDEN', 'Qaytarish huquqingiz yo\'q');
     const shift = this.requireShift();
     const fiscalState = await this.fiscal.state();
-    if (!fiscalState.ready) throw new PosError('FISCAL_NOT_READY', fiscalState.reason);
+    const fiscalBlock = fiscalLock(fiscalState, this.now().getTime(), config.offline.limitHours);
+    if (fiscalBlock) throw new PosError(fiscalBlock.code, fiscalBlock.message);
     const original = this.getSale(originalSaleId);
     const state = this.refundable(originalSaleId);
     if (items.length === 0) throw new PosError('EMPTY', 'Qaytariladigan qator tanlanmagan');

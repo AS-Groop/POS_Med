@@ -49,7 +49,7 @@ const key = randomBytes(32);
 beforeAll(async () => {
   db = await createPgliteDb();
   await migrate(db);
-  server = await buildApp(db, { jwtSecret: 'test-secret-test-secret-test-secret-1234', secretsKey: 'b'.repeat(64), tokenTtlSeconds: 3600, corsOrigins: true });
+  server = await buildApp(db, { jwtSecret: 'test-secret-test-secret-test-secret-1234', secretsKey: 'b'.repeat(64), tokenTtlSeconds: 3600, corsOrigins: true, now: () => new Date(clock) });
   const setup = await admin('POST', '/setup', { orgName: 'Shifo Farm MChJ', tin: '301234567', branchName: 'Chilonzor filiali', branchAddress: 'Toshkent sh., Chilonzor 5', ownerLogin: 'egasi', ownerName: 'Aliyev Vali', ownerPassword: 'Parol-12345' });
   adminToken = (await admin('POST', '/auth/login', { login: 'egasi', password: 'Parol-12345' })).token;
   const { locations } = await admin('GET', '/branches');
@@ -435,8 +435,9 @@ describe('kassa yadrosi', () => {
     expect(store.verifyIntegrity()).toMatch(/o'zgartirilgan/);
     const { engine: reopened } = makeEngine(store);
     expect(reopened.lockReason()?.code).toBe('TAMPERED');
-    reopened.login('kassir1', 'kassir-1');
-    await expect(reopened.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'cash', amount: 4_500_00 }])).rejects.toMatchObject({ code: 'TAMPERED' });
+    // Buzilgan kassaga kassir ham kira olmaydi; sotuv ham yopiq.
+    expect(() => reopened.login('kassir1', 'kassir-1')).toThrow(/yaxlitligi buzilgan/);
+    expect(() => reopened.openShift(0)).toThrow(/Kassir tizimga kirmagan|yaxlitligi buzilgan/);
 
     // Chekni o'chirish va oxirgi yozuvlarni qirqish ham aniqlanadi.
     const other = new Store({ path: ':memory:', integrityKey: key });

@@ -35,6 +35,8 @@ export interface FiscalReceiptRequest {
   issuedAt: string;
   seller: { name: string; tin: string; address: string; vatPayer: boolean };
   cashier: { id: string; fullName: string };
+  /** Virtual kassa seriya raqami (`registerSerial`) va dastur versiyasi — chek rekviziti. Eski chek qayta urilganda bo'lmasligi mumkin. */
+  register?: { serial: string; appVersion: string };
   /** Komitent (vositachi) STIR yoki JShShIR, bo'lsa. */
   commitentTin?: string;
   items: FiscalReceiptItem[];
@@ -80,10 +82,27 @@ export interface FiscalPayment {
   socialCardMasked?: string;
 }
 
+/**
+ * Modul tayyor emasligining sababi (texnik talab: "fiskal modul nosoz holatga kelganda yoki uning xotirasi to'lganda
+ * avtomatik bloklash"). Haqiqiy modul o'z xatosini shu kodlardan biriga aylantiradi.
+ */
+export type FiscalFaultCode = 'NOT_CONFIGURED' | 'MODULE_MISSING' | 'MODULE_FAULT' | 'MODULE_FULL';
+
 export type FiscalModuleState =
-  | { ready: true; mode: 'fiscal'; moduleSerial: string; pendingCount: number; lastSentAt: string | null }
+  | {
+      ready: true;
+      mode: 'fiscal';
+      moduleSerial: string;
+      /** Modul navbatidagi (operatorga hali yetmagan) cheklar soni. */
+      pendingCount: number;
+      lastSentAt: string | null;
+      /** Navbatdagi eng eski yuborilmagan chek vaqti (ISO): 24 soatlik oflayn chegarasi shundan hisoblanadi. */
+      oldestPendingAt?: string | null;
+      /** Modul xotirasida yana nechta chek sig'adi (modul aytsa). 0 — xotira to'lgan. */
+      capacityLeft?: number | null;
+    }
   | { ready: true; mode: 'test'; notice: string }
-  | { ready: false; reason: string };
+  | { ready: false; reason: string; code?: FiscalFaultCode };
 
 export interface FiscalModule {
   /** Modul holati: tayyormi, navbatda nechta chek bor. */
@@ -115,6 +134,38 @@ export class FiscalError extends Error {
 
 export const TEST_MODE_NOTICE = 'SINOV REJIMI — FISKAL CHEK EMAS';
 
+/** Kassa sotuvini to'xtatadigan fiskal holat. Kodlar kassa xatosi sifatida ham ishlatiladi. */
+export interface FiscalLock {
+  code: 'FISCAL_NOT_READY' | 'FISCAL_FAULT' | 'FISCAL_MEMORY_FULL' | 'FISCAL_OFFLINE_LIMIT';
+  message: string;
+}
+
+/**
+ * Fiskal modul holatidan kassa bloki (bo'lsa). Texnik talablar:
+ *  - modul yo'q yoki sozlanmagan — chek urilmaydi ("fiskal modulsiz foydalanish imkoni cheklangan");
+ *  - modul nosoz yoki xotirasi to'lgan — avtomatik blok;
+ *  - modul cheklarni operatorga `offlineLimitHours` soatdan ortiq yubora olmayapti — avtomatik blok (24 soat oflayn).
+ * Sinov moduli hech qachon bloklamaydi (u fiskal emas va buni chekda ochiq aytadi).
+ */
+export function fiscalLock(state: FiscalModuleState, nowMs: number, offlineLimitHours = 24): FiscalLock | null {
+  if (!state.ready) {
+    if (state.code === 'MODULE_FULL') return { code: 'FISCAL_MEMORY_FULL', message: `Fiskal modul xotirasi to'lgan: ${state.reason}` };
+    if (state.code === 'MODULE_FAULT' || state.code === 'MODULE_MISSING') return { code: 'FISCAL_FAULT', message: `Fiskal modul ishlamayapti: ${state.reason}` };
+    return { code: 'FISCAL_NOT_READY', message: state.reason };
+  }
+  if (state.mode !== 'fiscal') return null;
+  if (state.capacityLeft !== undefined && state.capacityLeft !== null && state.capacityLeft <= 0) {
+    return { code: 'FISCAL_MEMORY_FULL', message: "Fiskal modul xotirasi to'lgan: cheklar operatorga yuborilmaguncha yangi chek urib bo'lmaydi." };
+  }
+  if (state.pendingCount > 0 && state.oldestPendingAt) {
+    const oldest = Date.parse(state.oldestPendingAt);
+    if (Number.isFinite(oldest) && nowMs - oldest >= offlineLimitHours * 3_600_000) {
+      return { code: 'FISCAL_OFFLINE_LIMIT', message: `Fiskal modul ${offlineLimitHours} soatdan beri cheklarni operatorga yubora olmayapti. Internetni tekshiring.` };
+    }
+  }
+  return null;
+}
+
 /** So'rovning operator talablariga dastlabki mosligini tekshiradi (har qanday modul uchun umumiy). */
 export function validateFiscalRequest(req: FiscalReceiptRequest): string[] {
   const errors: string[] = [];
@@ -143,7 +194,7 @@ export function validateFiscalRequest(req: FiscalReceiptRequest): string[] {
 /** Ishchi rejimdagi standart holat: fiskal integratsiya yo'q, sotuv mumkin emas. */
 export class UnconfiguredFiscalModule implements FiscalModule {
   async state(): Promise<FiscalModuleState> {
-    return { ready: false, reason: 'Fiskal modul ulanmagan. Operator bilan integratsiya sozlanmaguncha chek urib bo\'lmaydi.' };
+    return { ready: false, code: 'NOT_CONFIGURED', reason: 'Fiskal modul ulanmagan. Operator bilan integratsiya sozlanmaguncha chek urib bo\'lmaydi.' };
   }
   async registerReceipt(): Promise<FiscalOutcome> {
     throw new FiscalError('NOT_CONFIGURED', "Fiskal modul ulanmagan: chek ro'yxatdan o'tkazilmadi");
