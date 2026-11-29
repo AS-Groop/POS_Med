@@ -53,7 +53,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /edo/links` | `edo.use` | Qatorni tovar kartochkasiga bog'lash (eslab qolinadi) |
 | `POST /edo/documents/:id/create-receipt` | `stock.receive` | EHFdan kirim qoralamasi |
 | `GET /asl/connection` | `stock.read` | Asl Belgisi ulanishi: muhit, STIR, kalit muddati (`keyDaysLeft`), oxirgi tekshiruv, qoidalar. Kalit qaytarilmaydi |
-| `PUT /asl/connection` `{ env: 'stage'\|'prod', apiKey? }` · `DELETE /asl/connection` | `org.manage` | Kalitni saqlash (shifrlangan) va darhol tekshirish (§2.1.4) / o'chirish |
+| `PUT /asl/connection` `{ env: 'stage'\|'prod', apiKey?, tin?: string\|null }` · `DELETE /asl/connection` | `org.manage` | Kalitni saqlash (shifrlangan) va darhol tekshirish (§2.1.4) / o'chirish. `tin` — Asl Belgisidagi STIR tashkilot STIRidan farq qilsa (null — tashkilot STIRi) |
 | `POST /asl/connection/check` | `org.manage` | Kalitni qayta tekshirish |
 | `POST /asl/codes/check` `{ codes }` | `stock.receive` | Ixtiyoriy kodlarni tekshirish (keshsiz) |
 | `POST /asl/expand` `{ code }` | `stock.receive` | Quti (SSCC/AIC) kodidan ichidagi qadoq kodlari: `{ codes, forbidden, missing }` |

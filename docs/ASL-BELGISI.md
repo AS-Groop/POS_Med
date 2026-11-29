@@ -284,6 +284,12 @@ tavsif va misollardan; testlar soxta API bilan (`apps/server/test/fake-asl.ts`).
 | Kassa ekrani | `apps/pos/src/ui/App.tsx` | faqat aniq salbiy javobda qizil xabar; javob kelmasa jim (kassir chalg'imaydi) |
 | Boshqaruv paneli | `Sozlamalar → Asl Belgisi` (`Admin.tsx`), kirim hujjati (`Documents.tsx`) | kalit va muhit, kalit muddati (≤14 kun qolsa ogohlantirish), qoidalar; kirimda «Asl Belgisida tekshirish» tugmasi va natijalar jadvali; kodlar oynasida «Qutilarni ochish» (SSCC → ichidagi qadoq kodlari) |
 
+**Kalit egasining STIRi.** Kalit faqat o'zi yaratilgan ishtirokchi STIRi bilan ishlaydi (§2.1.4 `isTinCorrect`). Namoyish tashkilotining STIRi
+soxta (`300000001`), shuning uchun haqiqiy kalit unda rad etiladi (2026-11-29 da Azizda shunday bo'ldi). Sozlamalar → Asl Belgisi dagi
+«Asl Belgisidagi STIR» maydoni (`asl_connections.party_tin`, migratsiya 004) shu holat uchun: bo'sh bo'lsa tashkilot STIRi ishlatiladi.
+Kalit "Bearer " yoki qo'shtirnoq bilan nusxalansa, ular olib tashlanadi. Prod/stage tarmoqdan ochiq (2026-11-29 tekshirildi:
+kalitsiz so'rovga `[{"code":"unauthorized","service":"sec-party",...}]` qaytadi — xato shakli hujjatga mos).
+
 ### 13.2 Qoidalar (sozlama `aslBelgisi`, `apps/server/src/settings.ts`)
 - `sale` / `receipt`: `warn` (standart) | `block` | `off`. Standart — ogohlantirish, chunki integratsiya sinalmagan (qaror: `docs/DECISIONS.md`).
 - `saleTimeoutMs` (standart 2000): kassa shuncha kutadi, keyin chek tekshiruvsiz davom etadi.
