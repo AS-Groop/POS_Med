@@ -24,3 +24,76 @@
 .lines td { vertical-align: top; }
 .err-list { white-space: pre-line; }
 @media (max-width: 800px) { .shell { grid-template-columns: 1fr; } .nav { display: none; } }
+
+/* ---------- Bosh sahifa (dashboard) va grafiklar (pages/charts.tsx) ----------
+   Seriya ranglari: tekshirilgan toifaviy palitra tartibi (1 ko'k, 2 to'q sariq, 3 yashil-moviy, 4 sariq, 5 pushti) —
+   tartib rang ko'rlikda ham farqlanish uchun tanlangan, o'zgartirmang. Holat ranglari faqat holat uchun. */
+:root {
+  --viz-1: #2a78d6; --viz-2: #eb6834; --viz-3: #1baf7a; --viz-4: #eda100; --viz-5: #e87ba4;
+  --viz-neutral: #b4bcc4; --viz-muted: #9aa6b2; --viz-grid: #e8ecef; --viz-axis: #6b7884; --viz-empty: #f1f4f6;
+  --st-good: #0ca30c; --st-warning: #fab219; --st-serious: #ec835a; --st-critical: #d03b3b;
+}
+.dash { gap: 16px; }
+.dash .grid4 { gap: 14px; }
+.dash-row { gap: 16px; align-items: stretch; }
+@media (max-width: 1100px) { .dash-row.grid2 { grid-template-columns: 1fr; } }
+.dash-section { margin-top: 10px; }
+.segmented { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 7px; overflow: hidden; background: var(--surface); }
+.segmented button { border: 0; background: none; padding: 0 12px; height: 32px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.segmented.sm button { height: 26px; padding: 0 10px; font-size: 13px; }
+.tile { gap: 6px; min-width: 0; }
+.tile .value { font-size: 24px; line-height: 1.15; }
+.tile .value.tone-danger { color: var(--danger); }
+.tile .value.tone-warn { color: var(--warn); }
+a.tile.link { color: inherit; transition: border-color .15s, box-shadow .15s; }
+a.tile.link:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
+.delta { font-weight: 600; }
+.delta.up { color: var(--ok); }
+.delta.down { color: var(--danger); }
+.panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel.flush { gap: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.panel.flush .panel-head { padding: 14px 16px 10px; }
+.table.compact td, .table.compact th { padding: 7px 10px; }
+
+.viz { position: relative; width: 100%; }
+.viz svg { display: block; overflow: visible; }
+.viz-grid { stroke: var(--viz-grid); stroke-width: 1; shape-rendering: crispEdges; }
+.viz-cross { stroke: var(--viz-muted); stroke-width: 1; }
+.viz-axis { fill: var(--viz-axis); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.viz-axis-html { color: var(--viz-axis); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
+.viz-dot { stroke: var(--surface); stroke-width: 2; pointer-events: none; }
+.viz-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); padding: 8px 10px; font-size: 13px; min-width: 150px; white-space: nowrap; }
+.viz-tip-title { font-weight: 600; margin-bottom: 4px; }
+.viz-tip-row { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.viz-tip-row i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.viz-tip-row b { margin-left: auto; padding-left: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.viz-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.viz-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.viz-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.viz-legend i.line { width: 16px; height: 3px; border-radius: 2px; }
+.viz-spark { flex: none; }
+
+.viz-seg { display: flex; gap: 2px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--viz-empty); }
+.viz-seg > div { min-width: 3px; transition: opacity .15s; }
+.viz-seg-legend { display: flex; flex-direction: column; margin-top: 12px; }
+.viz-seg-legend > div { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; font-size: 14px; }
+.viz-seg-legend > div.on { background: var(--surface-2); }
+.viz-seg-legend i { width: 12px; height: 12px; border-radius: 4px; flex: none; }
+.viz-seg-legend b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.viz-pct { width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.viz-rank { display: flex; flex-direction: column; gap: 10px; }
+.viz-rank-row { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+.viz-rank-n { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); flex: none; }
+.viz-rank-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.viz-rank-track { height: 8px; margin-top: 5px; border-radius: 4px; background: var(--viz-empty); overflow: hidden; }
+.viz-rank-track > div { height: 100%; border-radius: 0 4px 4px 0; }
+
+.viz-heat { display: grid; gap: 3px; align-items: center; }
+.viz-heat-cell { height: 22px; border-radius: 4px; cursor: default; }
+.viz-heat-cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
+.viz-heat-key { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+.viz-list { display: flex; flex-direction: column; gap: 12px; }

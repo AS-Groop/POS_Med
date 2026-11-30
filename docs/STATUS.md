@@ -115,6 +115,17 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 Barcha sahifalar va oynalar yozilgan, yig'iladi va suratga olish skripti orqali haqiqiy brauzerda ochib ko'rilgan (58 ta surat).
 Skript sahifani ochadi va asosiy amallarni bajaradi, lekin natijani tekshirmaydi: tasdiqlovchi avtomatik UI testlari hali yo'q.
 
+**Bosh sahifa (dashboard), 2026-11-30:** grafik va infografikali yig'ma sahifa — `GET /dashboard/overview?days=7|14|30|90&branchId=`
+(`apps/server/src/modules/dashboard.ts`), panelda `pages/Dashboard.tsx` + kutubxonasiz SVG grafiklar `pages/charts.tsx`.
+Ko'rsatkichlar: sof tushum, cheklar soni, o'rtacha chek, yalpi foyda (oldingi shunday davrga nisbatan o'zgarish va kichik trend bilan);
+kunlik tushum va foyda grafigi, kunlik cheklar ustunlari, to'lov turlari ulushi, eng ko'p sotilgan / eng foydali tovarlar,
+hafta kuni × soat bo'yicha savdo xaritasi, kassirlar reytingi, ochiq smenalar; ombor: qoldiq qiymati (sotuv va kirim narxida, ustama),
+yaroqlilik muddati bo'yicha qoldiq ulushi va eng yaqin muddatli partiyalar, minimal qoldiqdan past tovarlar, ogohlantirishlar.
+Rolga qarab: savdo bo'limi — `sales.read`, foyda va kirim narxidagi qiymat — `reports.read` + tarifda `reports` moduli; omborchiga faqat
+ombor qismi ko'rinadi. Raqamlar Hisobotlar sahifasidagi bilan bir xil hisoblanadi (`apps/server/test/seed.test.ts` solishtiradi).
+Ajratilgan sinov muhitida brauzerda ko'rilgan (egasi va omborchi, 1440 va 768 px kenglik). Qorong'i mavzu yo'q (panelning o'zida ham yo'q).
+Eski `GET /dashboard` qoldirilgan (testlar va moslik uchun), panel uni endi ishlatmaydi. Qo'llanmadagi «Bosh sahifa» surati ortda.
+
 Qo'shimcha: «Sozlamalar → Obuna va ulanish» (holat, markazga ulash, eksport) qo'lda ochib ko'rilgan; obuna ogohlantirishi va
 tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'lda sinalmagan (server tomoni testlangan).
 

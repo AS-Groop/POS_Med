@@ -5,6 +5,7 @@ import { registerNodeRoutes } from './modules/node.ts';
 import { Uplink } from './uplink.ts';
 import { registerAdminRoutes } from './modules/admin.ts';
 import { registerCatalogRoutes } from './modules/catalog.ts';
+import { registerDashboardRoutes } from './modules/dashboard.ts';
 import { registerDocumentRoutes } from './modules/documents.ts';
 import { registerEdoRoutes } from './modules/edo.ts';
 import { registerMarkirovkaRoutes } from './modules/markirovka.ts';
@@ -21,6 +22,7 @@ export async function buildApp(db: Db, config: AppConfig): Promise<App> {
   registerCatalogRoutes(app);
   registerDocumentRoutes(app);
   registerWarehouseRoutes(app);
+  registerDashboardRoutes(app);
   registerPosRoutes(app);
   registerEdoRoutes(app);
   registerMarkirovkaRoutes(app);

@@ -45,7 +45,8 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /recalls` | `recall.manage` | Seriyani bloklash / blokni olish |
 | `GET /sales?from=&to=` · `GET /sales/:id` | `sales.read` | Cheklar |
 | `GET /reports/sales-summary` · `/profit` · `/low-stock` · `/controlled-journal` | `reports.read` | Hisobotlar |
-| `GET /dashboard` | `stock.read` | Bosh sahifa ko'rsatkichlari |
+| `GET /dashboard` | `stock.read` | Qisqa ko'rsatkichlar (eski; panel endi `/dashboard/overview` ni ishlatadi) |
+| `GET /dashboard/overview?days=7\|14\|30\|90&branchId=` | `stock.read` | Bosh sahifa: `stock`, `alerts`, `draftDocuments` har doim; `sales` (kunlar, jami va oldingi davr, bugun/kecha, to'lov turlari, hafta kuni×soat, kassirlar, top tovarlar, retseptli ulush, ochiq smenalar) — `sales.read` bo'lmasa `null`; `profit` va `stock.costValue` — `reports.read` + tarifda `reports` bo'lmasa `null`. Kunlar Toshkent vaqti bo'yicha |
 | `GET /alerts?open=` · `POST /alerts/:id/resolve` | `stock.read` / `stock.move` | Ogohlantirishlar |
 | `GET /audit?entity=&entityId=` | `audit.read` | Harakatlar jurnali |
 | `GET /edo/connection` | `edo.use` | Didox seansi holati (markazga ulanganmi, kirilganmi, kim, qachongacha) va E-IMZO API kalitlari. Tokenlar qaytarilmaydi |
