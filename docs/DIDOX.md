@@ -51,7 +51,17 @@ O'qish:
 - Bosma shakl: `GET /v1/documents/view/{id}/html|pdf/{locale}`; arxiv: `GET /v1/documents/{id}/archive`.
 - Hujjat turlari: 002 — hisob-faktura, 008 — farm hisob-faktura, 023 — gibrid, 041 — TTN.
 
-Hujjat ichidagi maydonlar («07. JSON документов») hali `parseInvoice` bilan solishtirilmagan.
+## Hujjat mazmuni («07. JSON документов») va `parseInvoice`
+
+2026-11-30 da solishtirildi: farm hisob-faktura (008) namunasi `parseInvoice` dan o'zgarishsiz to'g'ri o'tadi — test
+`apps/server/test/edo-parse.test.ts` (yuborish ko'rinishi PascalCase va saqlangan ko'rinish — kichik harfli kalitlar, `data.json` ichida).
+
+- 008 = 002 tuzilmasi + `ProductList.HasMedical = true` + har qatorda `Serial`, `BaseSumma`, `ProfitRate`, `DispenseType` (1 — retsept bilan, 2 — retseptsiz).
+- Qator: `Name`, `CatalogCode` (MXIK), `PackageCode`, `PackageName`, `Barcode`, `Count` (6 xonagacha), `Summa` (birlik narxi, QQSsiz),
+  `DeliverySum`, `VatRate`, `VatSum`, `DeliverySumWithVat`, `Marks` (`HasMarking = false` bo'lsa `null`), `Origin`.
+- Sarlavha: `FacturaDoc.FacturaNo/FacturaDate` (yyyy-MM-dd), `SellerTin`, `Seller.Name`, `BuyerTin`, `FacturaType` (0 — standart, 4 — tuzatilgan...).
+- `Marks` ning ichki tuzilishi (KIZ va h.k.) bu sahifada ko'rsatilmagan — markirovkali haqiqiy hujjatda tekshirish kerak.
+- Bu sahifa faqat JSON formatini tasvirlaydi; alohida ochiq (tokensiz) o'qish metodi unda ham yo'q.
 
 ## Hozir ishlaydigan yo'l
 
