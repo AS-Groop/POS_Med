@@ -90,6 +90,7 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
 ## Azizdan kutilayotgan qarorlar
 
 - Didox: hamkorlik tokenini so'rash (hujjat bo'yicha u o'qish uchun ham majburiy) yoki hozircha faqat JSON faylni qo'lda yuklash bilan qolish — `docs/DIDOX.md`.
+- Didox hamkorlik tokeni qayerda turadi: faqat markaziy serverda (tavsiya, tugun markaz orqali so'raydi) yoki tugunlarga tarqatiladi — `docs/DIDOX.md`.
 
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
 

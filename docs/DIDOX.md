@@ -63,6 +63,28 @@ O'qish:
 - `Marks` ning ichki tuzilishi (KIZ va h.k.) bu sahifada ko'rsatilmagan — markirovkali haqiqiy hujjatda tekshirish kerak.
 - Bu sahifa faqat JSON formatini tasvirlaydi; alohida ochiq (tokensiz) o'qish metodi unda ham yo'q.
 
+## Hamkorlik tokeni qayerda turadi (2026-11-30, qaror kutilmoqda)
+
+Hujjatda bu haqda alohida ko'rsatma YO'Q. Undan faqat model ko'rinadi: `Partner-Authorization` — integratorni (bizni) taniydi, bitta;
+`user-key` — aniq soliq to'lovchini (dorixonani) taniydi, har biriniki alohida va 360 daqiqa yashaydi. Demak hamkorlik tokeni bizning
+sirimiz, dorixonaga tegishli emas.
+
+Hozirgi qoralama bunga mos EMAS: panel («Ulanish sozlamalari») har bir dorixonadan hamkorlik tokenini so'raydi va uni tugunda
+`edo_connections.partner_token_enc` da saqlaydi. Token olingach bu o'zgartiriladi.
+
+Tavsiya — **token faqat markaziy serverda (`apps/hub`), tugun Didox so'rovlarini markaz orqali yuboradi**:
+- token dorixona kompyuteriga umuman tushmaydi; sizib chiqsa hamma dorixona uchun bekor qilinishi kerak bo'ladigan yagona kalit;
+- Didox tokenni IP manzilga bog'lasa (hujjatda yozilmagan, so'rash kerak) boshqa yo'l qolmaydi;
+- obuna nazorati va so'rovlar chegarasi bir joyda; token almashsa dorixonalarda hech narsa o'zgarmaydi;
+- 8-qoidaga zid emas: EHF almashinuvi baribir internet talab qiladi, qo'lda kirim va JSON yuklash markazsiz ishlayveradi.
+Markaz hujjatlarni saqlamaydi, faqat o'tkazadi (`user-key` va hujjat mazmuni jurnalga yozilmaydi). E-IMZO imzosi dorixona brauzerida qoladi.
+
+Muqobil — markaz tokenni litsenziya bilan birga tugunga tarqatadi (DPAPI da saqlanadi, tugun Didox'ga to'g'ridan-to'g'ri murojaat qiladi):
+sodda va markazga yuk tushmaydi, lekin token har bir dorixona kompyuterida turadi.
+
+Didox akkaunt menejeridan so'raladigan savollar: token bitta integratorgami yoki har bir mijozga alohidami; IP ga bog'lanadimi;
+so'rovlar chegarasi; to'lov kimdan olinadi (bizdanmi, dorixonaning Didox tarifidanmi); mijoz kompyuterida saqlashga ruxsat bormi.
+
 ## Hozir ishlaydigan yo'l
 
 Didox kabinetidan yuklab olingan hisob-faktura JSON faylini panelda «EHF (Didox)» bo'limiga qo'lda yuklash va undan kirim qoralamasi
