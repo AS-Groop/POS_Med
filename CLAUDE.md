@@ -42,6 +42,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    panelda bir bosishda to'ldiriladi va odam tasdiqlaydi; ommaviy ravishda `products` ga yozilmaydi (sababi va yangilash tartibi:
    `docs/DORILAR-MALUMOTNOMASI.md`). Jadvalda `org_id` yo'q — bu 5-qoidadan ataylab qilingan istisno (`pos_app` faqat `select`).
    Guvohnomasi bekor qilingan dori (MXIK bo'yicha) kassada sotilmaydi: `salePolicy.annulledRegPolicy` (standart `block`, Aziz qarori 2026-11-29).
+14. **Didox hamkorlik tokeni faqat markaziy serverda** (Aziz qarori 2026-11-30). Tugun Didox'ga to'g'ridan-to'g'ri murojaat qilmaydi — faqat
+   `HubDidox` (apps/server/src/edo/didox.ts) → markaz `POST /node/didox/:op` (apps/hub/src/didox.ts, ro'yxatdagi amallar). Yangi Didox amali
+   kerak bo'lsa `DIDOX_OPS` ga qotirilgan yo'l bilan qo'shiladi (umumiy proksi qilinmaydi). `user-key`, parol, imzo jurnalga yozilmaydi.
+   Imzo faqat brauzerda (apps/web/src/eimzo.ts). EHF qabul qilish — kirim o'tkazilgandan keyin. Sinalmagan joylar: `docs/DIDOX.md`.
 13. **Kassa lokal bazasini faqat `Store` orqali o'zgartiring** (virtual kassa talabi: tashqi o'zgartirish → avtomatik blok, `docs/XAVFSIZLIK.md`).
    Xavfsizlikka ta'sir qiladigan yangi meta kalit → `store.ts` dagi `SEALED_META` ga; faqat sinxron bilan o'zgaradigan yangi jadval →
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).
@@ -59,17 +63,17 @@ packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) +
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
-                  src/edo/* (Didox), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
+                  src/edo/* (Didox — faqat markaz orqali), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
                   App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish, scanner.ts)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi
-apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa. src/app.ts, migrations/
+apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa, Didox shlyuzi (src/didox.ts). src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner),
                   DORILAR-MALUMOTNOMASI (umumiy dorilar bazasi: manbalar, ustunlar, yangilash tartibi),
                   ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama),
                   XAVFSIZLIK (virtual kassa texnik talablari jadvali, baza himoyasi, qoldiq xavflar — ekspertiza uchun ham)
-                  DIDOX (EHF: rasmiy API hujjati bo'yicha xulosa — hamkorlik tokeni o'qish uchun ham majburiy; kirish va o'qish metodlari)
+                  DIDOX (EHF: token markazda, shlyuz, kirish/olish/qabul qilish/rad etish oqimi, E-IMZO cheklovi, haqiqiy sinov ro'yxati)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
                   dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
@@ -118,4 +122,4 @@ tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan key
 uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), joylashtirish (domen, sertifikat), Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, baza faylining to'liq shifrlanishi (SQLCipher). Xavfsizlik talablari (seriya raqami, bloklar, bazani tashqi
-o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.
+o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

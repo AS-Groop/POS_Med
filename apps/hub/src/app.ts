@@ -15,10 +15,11 @@ import { fileURLToPath } from 'node:url';
 import cors from '@fastify/cors';
 import { type Db, type Queryable, json, migrate } from '@pos-med/db';
 import { decryptSecret, encryptSecret, randomActivationCode, randomToken, sha256, signToken, verifyToken } from '@pos-med/db/security';
-import { LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense } from '@pos-med/domain';
+import { LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage } from '@pos-med/domain';
 import { canonicalJson, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { registerDidoxRoutes } from './didox.ts';
 
 export const HUB_VERSION = '0.1.0';
 const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -33,6 +34,8 @@ export interface HubConfig {
   now?: () => Date;
   /** HTTPS: sertifikat va maxfiy kalit (PEM). Berilmasa HTTP — u holda markaz teskari proksi (HTTPS) ortida ishlashi shart. */
   https?: { cert: Buffer; key: Buffer };
+  /** Testlarda Didox API ga so'rovlarni soxta serverga yo'naltirish uchun. */
+  didoxFetch?: typeof fetch;
 }
 
 export interface Hub {
@@ -543,6 +546,18 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
       await q.query('update nodes set last_seen_at = now() where id = $1', [ctx.id]);
     });
     return { stored };
+  });
+
+  /* ============================================================ Didox shlyuzi (didox.ts) */
+
+  registerDidoxRoutes({
+    http, db, secretsKey: config.secretsKey, fetchImpl: config.didoxFetch ?? fetch, now, op, node, audit,
+    makeError: (status, code, message) => new HubError(status, code, message),
+    tenantAccess: async (tenantId) => {
+      const tenant = await loadTenant(db, tenantId);
+      const status = stageOf(tenant);
+      return { tin: tenant.tin, edoAllowed: licenseAllows(status, 'edo'), message: licenseDenialMessage(status, 'edo') };
+    },
   });
 
   return { db, http, publicKey };

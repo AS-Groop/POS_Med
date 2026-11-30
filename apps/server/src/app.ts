@@ -1,5 +1,4 @@
 import type { Db } from './db.ts';
-import type { EdoProvider } from './edo/provider.ts';
 import { type App, type AppConfig, buildHttp } from './http.ts';
 import { LicenseService } from './license.ts';
 import { registerNodeRoutes } from './modules/node.ts';
@@ -12,12 +11,7 @@ import { registerMarkirovkaRoutes } from './modules/markirovka.ts';
 import { registerPosRoutes } from './modules/pos.ts';
 import { registerWarehouseRoutes } from './modules/warehouse.ts';
 
-export interface BuildOptions {
-  /** Testlarda soxta EHF provayderini berish uchun. */
-  edoProviderFactory?: (options: { baseUrl: string; partnerToken: string; userToken: string }) => EdoProvider;
-}
-
-export async function buildApp(db: Db, config: AppConfig, options: BuildOptions = {}): Promise<App> {
+export async function buildApp(db: Db, config: AppConfig): Promise<App> {
   const license = new LicenseService(db, config.licenseMode ?? 'off', config.now);
   const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now, requireHttps: config.requireHubHttps });
   const http = await buildHttp(db, config, license);
@@ -28,7 +22,7 @@ export async function buildApp(db: Db, config: AppConfig, options: BuildOptions 
   registerDocumentRoutes(app);
   registerWarehouseRoutes(app);
   registerPosRoutes(app);
-  registerEdoRoutes(app, options.edoProviderFactory);
+  registerEdoRoutes(app);
   registerMarkirovkaRoutes(app);
   return app;
 }
@@ -46,5 +40,16 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [],
     logger: env.LOG !== 'off',
     licenseMode: env.LICENSE_MODE === 'off' || env.LICENSE_MODE === 'auto' ? env.LICENSE_MODE : 'enforce',
+    eimzoApiKeys: parseEimzoApiKeys(env.EIMZO_API_KEYS),
   };
+}
+
+/** `domen=kalit;domen=kalit` → [[domen, kalit], ...]. Noto'g'ri yozuvlar e'tiborsiz qoldiriladi. */
+export function parseEimzoApiKeys(value: string | undefined): [string, string][] {
+  if (!value) return [];
+  return value
+    .split(/[;\n]/)
+    .map((pair) => pair.trim().split('='))
+    .filter((p): p is [string, string] => p.length === 2 && /^[A-Za-z0-9.-]+$/.test(p[0]!.trim()) && /^[0-9A-Fa-f]{64,256}$/.test(p[1]!.trim()))
+    .map(([d, k]) => [d.trim().toLowerCase(), k.trim().toUpperCase()]);
 }

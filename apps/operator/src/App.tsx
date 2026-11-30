@@ -1,6 +1,7 @@
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { MODULE, type Operator, ROLE, STAGE, ago, api, canBill, getToken, setToken, setUnauthorizedHandler, useLoad } from './api.ts';
+import { DidoxPage } from './Didox.tsx';
 import { TenantDetail, TenantsPage } from './Tenants.tsx';
 
 export const go = (path: string) => {
@@ -51,6 +52,7 @@ export function App() {
     { path: 'holat', label: 'Umumiy holat', show: true, render: () => <Overview /> },
     { path: 'dorixonalar', label: 'Dorixonalar', show: true, render: () => (param ? <TenantDetail id={param} operator={operator} /> : <TenantsPage operator={operator} />) },
     { path: 'tariflar', label: 'Tariflar', show: true, render: () => <Plans operator={operator} /> },
+    { path: 'didox', label: 'Didox (EHF)', show: true, render: () => <DidoxPage operator={operator} /> },
     { path: 'operatorlar', label: 'Operatorlar', show: operator.role === 'admin', render: () => <Operators me={operator} /> },
     { path: 'jurnal', label: 'Harakatlar jurnali', show: operator.role === 'admin', render: () => <Audit /> },
   ].filter((r) => r.show);

@@ -1,109 +1,150 @@
-# Didox (EHF) integratsiyasi — hujjat bo'yicha xulosa
+# Didox (EHF) integratsiyasi
 
-Manba: https://api-docs.didox.uz/ru/ («01. Работа с E-IMZO», «03. Логин», «06. Документы»), o'qilgan sana: 2026-11-30.
-Kod: `apps/server/src/edo/didox.ts` (mijoz), `apps/server/src/edo/provider.ts` (`parseInvoice`), `apps/server/src/modules/edo.ts`.
+Manba: https://api-docs.didox.uz/ru/ («01. Работа с E-IMZO», «02. Регистрация», «03. Логин», «04. Аккаунт», «06. Документы»,
+«07. JSON документов»), o'qilgan sana: 2026-11-30. E-IMZO protokoli — Aziz kompyuteridagi E-IMZO 6.4.7 ning o'z API sahifasi
+(`https://127.0.0.1:64443/apidoc.html`, `e-imzo.js`) bilan solishtirilgan.
 
-## Asosiy xulosa: hamkorlik tokenisiz bo'lmaydi
+**Holati (2026-11-30): yozilgan va soxta Didox bilan butun zanjir sinalgan; haqiqiy Didox bilan SINALMAGAN** — hamkorlik tokeni va
+sinov muhitiga kirish hali yo'q. Pastdagi «Haqiqiy tekshiruvda nima ko'riladi» bo'limiga qarang.
 
-Hujjatning har bir bo'limi shu gap bilan boshlanadi: «Чтобы использовать API необходимо получить партнерский токен».
+## Arxitektura: token markaziy serverda (Aziz qarori, 2026-11-30)
 
-- Kirish (foydalanuvchi tokeni): «Во всех запросах обязателен заголовок партнёрской авторизации: `Partner-Authorization: <PARTNER_TOKEN>`».
-- Hujjatlar (ro'yxat va mazmun ham): «Все методы раздела требуют двух заголовков: `Partner-Authorization`, `user-key`».
-- Tokenni Didox akkaunt menejeri beradi: https://t.me/Didox_account, +998 50 122 05 18. O'zgarishlar kanali: https://t.me/didoxapiupdates.
-- Muhitlar: sinov `https://testapi3.didox.uz/`, ishchi `https://api-partners.didox.uz/`.
+```
+ Brauzer (panel)                Dorixona tuguni (apps/server)          Markaziy server (apps/hub)            Didox
+ ─ E-IMZO (ws 127.0.0.1)  ──►   /edo/login, /edo/fetch, ...      ──►   POST /api/node/didox/:op       ──►   api-partners / testapi3
+   imzo shu yerda                user-key (shifrlangan, 350 daq)         + Partner-Authorization               (IP ga bog'langan)
+                                 Node tokeni bilan                       ro'yxatdagi amallar, STIR tekshiruvi
+```
 
-Ya'ni "faqat ko'rish" uchun alohida, hamkorsiz ochiq API hujjatda YO'Q. Shu sababli faqat-ko'rish qismi yozilmadi (2026-11-30).
+- **Hamkorlik tokeni (`Partner-Authorization`) faqat markazda** (`didox_settings.partner_token_enc`, AES-256-GCM). Operator paneli →
+  «Didox (EHF)» bo'limida kiritiladi (faqat administrator), hech qachon qayta ko'rsatilmaydi va jurnalga yozilmaydi.
+  Sabab: Didox API arizasi sinov va ishchi muhit uchun IP manzil so'raydi → kirish IP ga bog'lanadi; token bizning (integrator) sirimiz.
+- **Dorixonada faqat foydalanuvchi seansi** (`user-key`, Didox 360 daqiqa beradi, biz 350 daqiqa deb hisoblaymiz) —
+  `edo_connections.user_token_enc` da shifrlangan. Dorixona panelida hamkorlik tokeni so'ralmaydi (eski `PUT /edo/connection` olib tashlangan,
+  `006_edo_hub.sql` ustunni o'chiradi).
+- **Imzo faqat brauzerda** (E-IMZO). Tugun va markaz tayyor imzoni uzatadi, kalit va uning paroli dasturga umuman tushmaydi.
+- **Markaz umumiy proksi EMAS.** `apps/hub/src/didox.ts` dagi `DIDOX_OPS` — ruxsat etilgan amallar ro'yxati, har birining yo'li va
+  parametrlari qotirilgan: `timestamp`, `login`, `list` (`owner=0` majburan — faqat kiruvchi), `get`, `documentBase64`, `toSign`,
+  `joinSignatures`, `sign`, `reject`, `pdf`. Chiquvchi hujjat yaratish va jo'natish yo'q.
+- **Kirish faqat shartnomadagi STIR nomidan.** Tashkilot kaliti STIR i markazdagi dorixona STIR iga teng bo'lishi shart; jismoniy shaxs
+  (JShShIR) kaliti bilan kirilsa, markaz darhol `POST /v1/auth/company/{dorixona STIR}/login` qiladi va tugunga faqat kompaniya tokenini beradi.
+  Boshqa tashkilot kaliti → `TIN_MISMATCH`.
+- **Markaz ham obunani tekshiradi** (tugun litsenziyasi eskirgan bo'lsa ham): EHF moduli va faol obuna bo'lmasa — 402.
+- **Chegaralar:** bitta tugundan daqiqasiga 120 so'rov (`DIDOX_NODE_RATE`); oylik foydalanish `didox_usage` da (dorixona × oy: so'rovlar,
+  xatolar, oxirgi xato) — operator panelida ko'rinadi. Didox tarifida oylik so'rovlar chegarasi bor.
+- **Maxfiylik:** markaz `user-key`, parol, imzo va hujjat mazmunini saqlamaydi; `hub_audit` ga faqat `didox_login|sign|reject`, hujjat
+  identifikatori va natija yoziladi. Tugunda `audit_log` ga kirish (usul, STIR), qabul qilish va rad etish yoziladi.
+- **8-qoida:** Didox internet talab qiladi va markaz orqali ishlaydi; markaz yoki internet bo'lmasa qo'lda kirim va JSON yuklash
+  ishlayveradi. Tarmoq so'rovlari baza tranzaksiyasidan tashqarida.
 
-### Serverning amaldagi xatti-harakati (kalitsiz kuzatuv, 2026-11-30)
+## Dorixona tomonidagi oqim (panel → «EHF (Didox)»)
 
-Hech qanday tokensiz yuborilgan so'rovlar:
+1. **Kirish** — «Didox'ga kirish»: E-IMZO kaliti (.pfx yoki USB token) yoki Didox paroli.
+   - E-IMZO: `apikey` → `pfx.list_all_certificates` (+ `ckc.list_ckc`) → foydalanuvchi kalitni tanlaydi → `pfx.load_key` (parolni E-IMZO
+     o'z oynasida so'raydi) → `pkcs7.create_pkcs7(base64(STIR yoki JShShIR), keyId, 'no')` → tugun: markaz orqali `/v1/dsvs/timestamp`
+     → `/v1/auth/{tin}/token/uz` (jismoniy shaxs bo'lsa + `/v1/auth/company/{STIR}/login/uz`).
+   - Parol: `/v1/auth/{tin}/password/uz`. Parol saqlanmaydi.
+2. **Didox'dan yangilash (30 kun)** — `GET /v2/documents?owner=0&doctype=002,008&dateFromCreated..&dateToCreated..&page&limit=100`,
+   har bir yangi yoki o'zgargan hujjat uchun `GET /v1/documents/{id}?owner=0`. O'zgarmagani (`updated_unix` va holat bir xil) qayta
+   yuklanmaydi. Boshqa turlar (TTN 041 va h.k.) o'tkazib yuboriladi. Didox identifikatori (`doc_id`) ustuvor — hujjat ichidagi
+   `FacturaId` emas.
+3. **Kirim** — mavjud oqim: qatorlar tovar kartochkasiga bog'lanadi (shtrix-kod / MXIK+qadoq / eslab qolingan), kirim qoralamasi,
+   o'tkazish.
+4. **Qabul qilish (imzolash)** — faqat hujjat holati `2` («imzongizni kutmoqda») va **kirim o'tkazilgandan keyin**
+   (`EDO_RECEIPT_REQUIRED`); tovarsiz hujjat (xizmat, ijara) uchun «Tovarsiz hujjat» belgisi bilan. Hujjat bo'yicha (6-bo'lim, 10-band):
+   `GET /v1/documents/{id}/documentBase64` → brauzerda imzo → `/v1/dsvs/timestamp` → `GET /v1/documents/{id}?owner=0` dan `toSign`
+   → `POST /v1/dsvs/signature/join {signature1: toSign, signature2: bizning imzo}` → `POST /v1/documents/{id}/sign {signature: pkcs7B64}`.
+   Huquq: yangi `edo.sign` (egasi, mudir, buxgalter). Omborchida yo'q.
+5. **Rad etish** — sabab bilan: `POST /v1/documents/{id}/tosign {action: reject, comment}` → `data` imzolanadi (obyekt bo'lsa uning JSON
+   matni base64 qilinadi) → timestamp → `POST /v1/documents/{id}/reject {signature, comment}` (izoh 1-qadamdagi bilan bir xil).
+6. **Asl nusxa (PDF)** — `GET /v1/documents/view/{id}/pdf/uz`; **Holatni yangilash** — `GET /v1/documents/{id}`.
 
-| So'rov | Javob |
-|---|---|
-| `GET /v2/documents` (sarlavhasiz) | 401 `Unauthorized. No user key passed` |
-| `GET /v2/documents` (soxta `user-key`) | 401 `Unauthorized. Invalid user key` |
-| `POST /v1/auth/{stir}/token/ru` (hamkorlik tokenisiz, yaroqsiz imzo) | 422 `Eimzo fail...` — imzo tekshiruvigacha yetib bordi |
-| `POST /v1/dsvs/timestamp` (hamkorlik tokenisiz) | 422 `Eimzo fail...` |
+Xatolar: Didox seansi tugasa (`401` `user-key`) tugun tokenni o'chiradi va `EDO_LOGIN_REQUIRED` qaytaradi. Didox xatolari panelga
+hech qachon 401 bo'lib bormaydi (panel uni o'z seansining tugashi deb tushunadi): noto'g'ri imzo/parol → 422 `DIDOX_LOGIN_FAILED`.
+Hamkorlik tokeni rad etilsa → 502 `DIDOX_PARTNER` («xizmat ko'rsatuvchiga murojaat qiling»). Markazda token yo'q → 503
+`DIDOX_NOT_CONFIGURED`. Markaz bilan aloqa yo'q → 503 `HUB_UNREACHABLE`.
 
-Server hamkorlik tokeni yo'qligini birinchi bo'lib tekshirmaydi, lekin bu "tokensiz ishlaydi" degani EMAS: haqiqiy E-IMZO kaliti va
-foydalanuvchi tokeni bilan tekshirilmagan. Ishlagan taqdirda ham bu hujjatga zid, Didox istalgan payt yopishi mumkin bo'lgan yo'l —
-mahsulotni bunga qurmaymiz. Qaror Azizda (`docs/DECISIONS.md`, kutilayotgan qarorlar).
+## E-IMZO va panel manzili (hisobga olinishi kerak bo'lgan cheklov)
 
-## Token olingach nima kerak bo'ladi
-
-Dorixona tomonidan: Didox'da ro'yxatdan o'tgan STIR, E-IMZO kaliti (.pfx yoki USB token) va kompyuterda ishlab turgan E-IMZO dasturi
-(yoki ro'yxatdan o'tishda qo'yilgan parol — `POST /v1/auth/{taxId}/password/{locale}`). Bizdan: hamkorlik tokeni.
-
-Kirish (E-IMZO, faqat brauzerda — `wss://127.0.0.1:64443/service/cryptapi`):
-1. `pfx/list_all_certificates` → `pfx/load_key` → `keyId` (USB token: `ckc/list_ckc`, keyId o'rniga `"ckc"`).
-2. `pkcs7/create_pkcs7` — argumentlar: STIR base64 da, `keyId`, `"no"` → `pkcs7_64`, `signature_hex`.
-3. `POST /v1/dsvs/timestamp` `{pkcs7, signatureHex}` → `timeStampTokenB64`.
-4. `POST /v1/auth/{STIR}/token/ru` `{signature: timeStampTokenB64}` → `{token}` (UUID, 360 daqiqa).
-   Jismoniy shaxs kaliti bilan kirilsa: `POST /v1/auth/company/{companyTaxId}/login/ru` (`user-key` bilan) → kompaniya tokeni.
-
-O'qish:
-- `GET /v2/documents?page=1&limit=100&owner=0&doctype=008` — `page` va `limit` majburiy (limit 1–100); `owner=0` kiruvchi;
-  sana filtrlari: `dateFromCreated/dateToCreated`, `docDateFromCreated/docDateToCreated`, `dateFromUpdated/dateToUpdated`, `signDateFrom/signDateTo`;
-  yana `status`, `partner` (STIR), `name`, `hasMarks`. Javob: `{data: [...], total, next_page_url}`; qator maydonlari: `doc_id`, `name` (raqam),
-  `doc_date`, `doc_status`, `doctype`, `partnerTin`, `partnerCompany`, `total_delivery_sum_with_vat`, `has_marks`, `roaming_id`.
-  `status` berilmasa 1, 2, 3, 4, 6, 8, 40 holatlar qaytadi (2 — bizning imzoni kutmoqda, 3 — imzolangan).
-- `GET /v1/documents/{id}?owner=0` → `data.json` (mazmun), `data.document` (holat, imzolar), `data.toSign`.
-- Bosma shakl: `GET /v1/documents/view/{id}/html|pdf/{locale}`; arxiv: `GET /v1/documents/{id}/archive`.
-- Hujjat turlari: 002 — hisob-faktura, 008 — farm hisob-faktura, 023 — gibrid, 041 — TTN.
+E-IMZO har bir sahifa domeni uchun API kalit talab qiladi (`apikey`). E-IMZO o'zi faqat `localhost` va `127.0.0.1` uchun ochiq kalit beradi
+(ular `EIMZO_PUBLIC_KEYS` da, E-IMZO 6.4.7 ning API sahifasidan olingan). Demak:
+- panel **tugun o'rnatilgan kompyuterning o'zida** `http://127.0.0.1:3000` orqali ochilsa — ishlaydi;
+- panel **boshqa kompyuterdan** lokal tarmoq orqali (`http://192.168.x.x:3000` yoki nom bilan) ochilsa — E-IMZO ishlamaydi, panel buni
+  aniq aytadi. Yechim: domen uchun kalitni E-IMZO ishlab chiquvchisidan (e-imzo.uz) olib, tugunga `EIMZO_API_KEYS="domen=kalit;..."`
+  berish; yoki imzolovchi xodim panelni tugun kompyuterida ochishi.
+- Sahifa `http` da bo'lsa E-IMZO `ws://127.0.0.1:64646`, `https` da `wss://127.0.0.1:64443` orqali ulanadi (e-imzo.js dagi kabi).
+- Qabul qilish uchun E-IMZO 6.3.5 yoki yangisi kerak (Didox talabi). Azizdagi versiya 6.4.7.
 
 ## Hujjat mazmuni («07. JSON документов») va `parseInvoice`
 
-2026-11-30 da solishtirildi: farm hisob-faktura (008) namunasi `parseInvoice` dan o'zgarishsiz to'g'ri o'tadi — test
-`apps/server/test/edo-parse.test.ts` (yuborish ko'rinishi PascalCase va saqlangan ko'rinish — kichik harfli kalitlar, `data.json` ichida).
+Farm hisob-faktura (008) namunasi `parseInvoice` dan o'zgarishsiz to'g'ri o'tadi — `apps/server/test/edo-parse.test.ts`
+(yuborish ko'rinishi PascalCase va saqlangan ko'rinish — kichik harfli kalitlar, `data.json` ichida).
 
 - 008 = 002 tuzilmasi + `ProductList.HasMedical = true` + har qatorda `Serial`, `BaseSumma`, `ProfitRate`, `DispenseType` (1 — retsept bilan, 2 — retseptsiz).
 - Qator: `Name`, `CatalogCode` (MXIK), `PackageCode`, `PackageName`, `Barcode`, `Count` (6 xonagacha), `Summa` (birlik narxi, QQSsiz),
   `DeliverySum`, `VatRate`, `VatSum`, `DeliverySumWithVat`, `Marks` (`HasMarking = false` bo'lsa `null`), `Origin`.
 - Sarlavha: `FacturaDoc.FacturaNo/FacturaDate` (yyyy-MM-dd), `SellerTin`, `Seller.Name`, `BuyerTin`, `FacturaType` (0 — standart, 4 — tuzatilgan...).
-- `Marks` ning ichki tuzilishi (KIZ va h.k.) bu sahifada ko'rsatilmagan — markirovkali haqiqiy hujjatda tekshirish kerak.
-- Bu sahifa faqat JSON formatini tasvirlaydi; alohida ochiq (tokensiz) o'qish metodi unda ham yo'q.
+- `Marks` ning ichki tuzilishi (KIZ va h.k.) hujjatda ko'rsatilmagan.
 
-## Hamkorlik tokeni qayerda turadi (2026-11-30, qaror kutilmoqda)
+## Didox holat kodlari (`doc_status`)
 
-Hujjatda bu haqda alohida ko'rsatma YO'Q. Undan faqat model ko'rinadi: `Partner-Authorization` — integratorni (bizni) taniydi, bitta;
-`user-key` — aniq soliq to'lovchini (dorixonani) taniydi, har biriniki alohida va 360 daqiqa yashaydi. Demak hamkorlik tokeni bizning
-sirimiz, dorixonaga tegishli emas.
+0 qoralama · 1 kontragent imzosini kutmoqda · 2 **sizning imzongizni kutmoqda** · 3 imzolangan · 4 rad etilgan · 5 o'chirilgan ·
+6 agent imzosini kutmoqda · 8 agent imzolagan · 40 haqiqiy emas · 60 ishonchli shaxs imzosini kutmoqda. `status` filtri berilmasa
+ro'yxat 1, 2, 3, 4, 6, 8, 40 ni qaytaradi. (5 va 60 — hujjatdagi boshqa bo'limlardan; tekshirish kerak.)
 
-Hozirgi qoralama bunga mos EMAS: panel («Ulanish sozlamalari») har bir dorixonadan hamkorlik tokenini so'raydi va uni tugunda
-`edo_connections.partner_token_enc` da saqlaydi. Token olingach bu o'zgartiriladi.
+## Haqiqiy tekshiruvda nima ko'riladi (sinov muhitida, `testapi3.didox.uz`)
 
-Tavsiya — **token faqat markaziy serverda (`apps/hub`), tugun Didox so'rovlarini markaz orqali yuboradi**:
-- token dorixona kompyuteriga umuman tushmaydi; sizib chiqsa hamma dorixona uchun bekor qilinishi kerak bo'ladigan yagona kalit;
-- Didox tokenni IP manzilga bog'lasa (hujjatda yozilmagan, so'rash kerak) boshqa yo'l qolmaydi;
-- obuna nazorati va so'rovlar chegarasi bir joyda; token almashsa dorixonalarda hech narsa o'zgarmaydi;
-- 8-qoidaga zid emas: EHF almashinuvi baribir internet talab qiladi, qo'lda kirim va JSON yuklash markazsiz ishlayveradi.
-Markaz hujjatlarni saqlamaydi, faqat o'tkazadi (`user-key` va hujjat mazmuni jurnalga yozilmaydi). E-IMZO imzosi dorixona brauzerida qoladi.
+Soxta Didox (`apps/hub/test/didox.test.ts`) hujjatdagi yo'llar va namunalarga ko'ra yozilgan; quyidagilar hujjatda to'liq ko'rsatilmagan:
+1. `GET /v1/documents/{id}` javobida holat qaysi maydonda (`data.document.doc_status`?) — `documentMeta()`; `toSign` satrmi.
+2. `GET /v1/documents/{id}/documentBase64` javob shakli (`{data: "..."}` deb olingan) — `base64ToSign()`.
+3. `POST /v1/dsvs/signature/join` javobi (`pkcs7B64` deb olingan).
+4. `tosign` (reject) `data` — obyektmi yoki satrmi; obyektni imzolashda aynan qaysi matn (bizda `JSON.stringify`).
+5. Hamkorlik tokeni rad etilganda 401 matnida "partner" so'zi bormi (`DIDOX_PARTNER` shunga qarab ajratiladi).
+6. `doctype=002,008` vergul bilan qabul qilinadimi (hujjatdagi 22-band misolida bor).
+7. Markirovkali hujjatda `Marks` tuzilishi; `parseInvoice` markirovka kodlarini to'g'ri olishi.
+8. Kirish yo'lidagi `locale` — biz `uz` ishlatamiz (hujjat `ru` yoki `uz` deydi).
+9. `updated_unix` ro'yxatda har doim bormi (bo'lmasa har safar hujjat qayta yuklanadi — xato emas, faqat sekinroq).
 
-Muqobil — markaz tokenni litsenziya bilan birga tugunga tarqatadi (DPAPI da saqlanadi, tugun Didox'ga to'g'ridan-to'g'ri murojaat qiladi):
-sodda va markazga yuk tushmaydi, lekin token har bir dorixona kompyuterida turadi.
+## Real sinov uchun Azizdan kerak bo'ladi
 
-Didox akkaunt menejeridan so'raladigan savollar: token bitta integratorgami yoki har bir mijozga alohidami; IP ga bog'lanadimi;
-so'rovlar chegarasi; to'lov kimdan olinadi (bizdanmi, dorixonaning Didox tarifidanmi); mijoz kompyuterida saqlashga ruxsat bormi.
+1. Didox'ga API arizasi (shakl Azizda): tashkilot rekvizitlari, maqsad — «dorixona hisob tizimi: kiruvchi hisob-fakturalarni olish va
+   qabul qilish», hujjat turlari 002/008, **sinov va ishchi muhit uchun markaziy serverning tashqi statik IP manzili**.
+2. Markaziy server statik IP bilan joylashtirilgan bo'lishi (hozir yo'q — `docs/STATUS.md`). Sinovni Aziz kompyuteridan qilish uchun
+   arizada shu kompyuterning tashqi IP manzili yozilishi mumkin (u o'zgarmas bo'lsa).
+3. Hamkorlik tokeni → operator paneli → «Didox (EHF)» → «Sinov muhiti» → token.
+4. Sinov uchun Didox'da ro'yxatdan o'tgan STIR va uning E-IMZO kaliti (yoki Didox sinov muhitining test kaliti), hamda sinov
+   yetkazib beruvchisidan shu STIR ga yuborilgan 008 hisob-faktura (Didox sinov muhitida o'zingiz ikkinchi STIR dan yuborishingiz mumkin).
+5. Didox'dan aniqlanadigan savollar: «bitta tashkilot» — biz (integrator)mi yoki har bir dorixona STIR imi; so'rovlar chegarasi tokengami
+   yoki tashkilotgami; joriy narxlar (taklif muddati o'tgan; narxlar repoga yozilmaydi — Aziz qarori).
+
+Sinov tartibi: dorixona kompyuterida (yoki namoyishda) panel `http://127.0.0.1:3000` → «EHF (Didox)» → «Didox'ga kirish» → kalit →
+«Didox'dan yangilash» → hujjatni ochish → «Asl nusxa (PDF)» → bog'lash → kirim → o'tkazish → «Qabul qilish (imzolash)». Har qadamdagi
+xato matni va Didox javobi (markaz jurnali `didox_usage.last_error`) yuqoridagi 1–9 bandlarni tasdiqlaydi yoki tuzatadi.
+
+## Kalitsiz kuzatuv (2026-11-30)
+
+Tokensiz so'rovlar: `GET /v2/documents` → 401 `No user key passed` / `Invalid user key`; `POST /v1/auth/{stir}/token/ru` va
+`POST /v1/dsvs/timestamp` hamkorlik tokenisiz → 422 `Eimzo fail...` (imzo tekshiruvigacha boradi). Bu tokensiz ishlaydi degani emas
+va bunga qurilmaydi.
 
 ## Didox vakilidan olingan hujjatlar (2026-11-30)
 
-Aziz Didox vakilidan ikki fayl oldi (repoda saqlanmaydi): API ga kirish arizasi shakli va 2026-yilgi tijorat taklifi.
+Aziz ikki fayl oldi (repoda saqlanmaydi): API ga kirish arizasi shakli va 2026-yilgi tijorat taklifi.
+- **Ariza** sinov va ishchi muhit uchun alohida IP manzil so'raydi → token markazda (yuqoridagi arxitektura).
+- **Tijorat taklifi** narxlari bu yerga ATAYLAB yozilmagan (Aziz qarori: shaxsiy taklif repoga chiqarilmaydi). Tuzilishi: API ga kirish
+  uchun oylik to'lov («bitta tashkilotga», so'rovlar chegarasi bilan, sinov muhiti kiradi), webhook alohida xizmat, chiquvchi hujjatlar
+  hujjat boshiga. Bizga faqat API ga kirish kerak; webhook shart emas — ro'yxat qo'lda yoki vaqti-vaqti bilan so'raladi.
 
-**Ariza shakli.** Tashkilot rekvizitlari, integratsiya maqsadi, hujjat turlari, oyiga taxminiy hujjatlar soni, hisob tizimi, mas'ul shaxs
-va alohida sinov hamda ishchi muhit uchun IP manzil so'raladi. Xulosa (shakldan chiqarilgan, Didox matnida to'g'ridan-to'g'ri aytilmagan):
-kirish IP manzilga bog'lanadi → token faqat markaziy serverda turishi kerak, tugunlar markaz orqali so'raydi. Yuqoridagi tavsiya shu bilan
-tasdiqlanadi; markaziy serverga o'zgarmas (statik) IP kerak.
+## Keyin qilinishi mumkin (hozir yo'q)
 
-**Tijorat taklifi.** Narxlar bu yerga ATAYLAB yozilmagan (Aziz qarori, 2026-11-30: Didox'ning shaxsiy taklifi repoga chiqarilmaydi) —
-fayl Azizda. Taklif muddati 30.09.2026 da tugagan, narxlarni qayta tasdiqlatish kerak. Tuzilishi: API ga kirish uchun oylik to'lov
-(«bitta tashkilotga», so'rovlar chegarasi bilan, sinov muhiti kiradi), webhook alohida xizmat, chiquvchi hujjatlar hujjat boshiga.
-Bizga hozir faqat API ga kirish kerak (kiruvchi hisob-fakturalarni o'qish); kiruvchi hujjat uchun hujjat boshiga to'lov taklifda yo'q;
-webhook shart emas — ro'yxatni vaqti-vaqti bilan so'rash yetadi.
+- Avtomatik fon yangilash (masalan, har soatda) — hozir faqat tugma bilan; seans 6 soatda tugaydi va qayta kirish imzo talab qiladi,
+  shuning uchun fon yangilash faqat seans ochiq paytda ma'noli.
+- Webhook (Didox pullik xizmati) — markazga keladi, tugunga yetkazish kerak bo'ladi.
+- Ishonchli shaxs (status 60) va TTN (041) bilan ishlash.
+- Seans tokenini kassa/boshqa foydalanuvchilar uchun alohida yuritish (hozir bitta tashkilot — bitta seans).
+- Didox kontragentlar ma'lumoti (STIR bo'yicha rekvizitlar) — yetkazib beruvchi kartochkasini to'ldirish.
 
-**Didox'dan aniqlanishi kerak:** «bitta tashkilot» — biz (integrator)mi yoki har bir dorixona STIRimi (ikkinchisi bo'lsa to'lov har bir
-dorixonaga alohida — obuna narxiga ta'sir qiladi); so'rovlar chegarasi tokengami yoki tashkilotgami; joriy narxlar.
+## Qo'lda yo'l (doim ishlaydi)
 
-## Hozir ishlaydigan yo'l
-
-Didox kabinetidan yuklab olingan hisob-faktura JSON faylini panelda «EHF (Didox)» bo'limiga qo'lda yuklash va undan kirim qoralamasi
-yaratish — tokensiz ishlaydi (`docs/DECISIONS.md`, 10-qaror).
+Didox kabinetidan yuklab olingan hisob-faktura JSON faylini panelda «EHF (Didox)» → «JSON faylni yuklash» va undan kirim qoralamasi —
+markaz va internetsiz ishlaydi (`docs/DECISIONS.md`, 10-qaror). Bunday hujjatni Didox kabinetida imzolash kerak.

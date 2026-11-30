@@ -23,7 +23,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { keyProtectionFromEnv, loadProtectedSecret } from '@pos-med/domain/node';
-import { buildApp } from './app.ts';
+import { buildApp, parseEimzoApiKeys } from './app.ts';
 import { createPgDb, createPgliteDb, migrate } from './db.ts';
 import { loadDrugCatalog } from './drug-catalog.ts';
 import type { LicenseMode } from './license.ts';
@@ -68,6 +68,7 @@ const app = await buildApp(db, {
   licenseMode: mode,
   https,
   requireHubHttps: process.env.HUB_ALLOW_HTTP !== '1',
+  eimzoApiKeys: parseEimzoApiKeys(process.env.EIMZO_API_KEYS),
 });
 const panel = await servePanel(app.http);
 

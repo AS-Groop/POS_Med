@@ -63,6 +63,7 @@ pnpm --filter @pos-med/server node     # NODE_DATA_DIR, PORT (3000), HOST (0.0.0
    Kassa kompyuterida kassa yadrosini `NODE_EXTRA_CA_CERTS=<cert.pem yo'li>` bilan ishga tushiring va faollashtirishda `https://192.168.1.10:3000`
    kiriting; panel brauzerida sertifikatni ishonchli deb o'rnating. Sertifikat berilmasa tugun HTTP da ishlaydi va ogohlantiradi.
 8. Markazga ulanish manzili `https://` bo'lishi shart (sinov uchun `HUB_ALLOW_HTTP=1`; `127.0.0.1`/`localhost` har doim ruxsat).
+9. Didox (EHF): hamkorlik tokeni dorixonada kiritilmaydi — markaziy serverda (operator paneli → «Didox (EHF)»). Dorixona panelida faqat «Didox'ga kirish» (E-IMZO yoki parol). E-IMZO panel shu kompyuterda `http://127.0.0.1:3000` orqali ochilganda ishlaydi; boshqa kompyuterdan LAN manzil orqali imzolash uchun `EIMZO_API_KEYS="domen=kalit;..."` (kalit E-IMZO ishlab chiquvchisidan). `docs/DIDOX.md`.
 9. Kompyuter talablari: **BitLocker** yoqilgan (baza fayli shifrlanmagan — `docs/XAVFSIZLIK.md` 3-bo'lim), Windows vaqt sinxroni yoqilgan
    (kassalar vaqtni tugundan oladi), kassirlarning Windows hisobida administrator huquqi yo'q.
 

@@ -86,11 +86,11 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
 34. **Kalitlar Windows DPAPI da, joriy foydalanuvchi doirasida** (2026-11-29): faylni boshqa kompyuter yoki boshqa foydalanuvchi ocholmaydi.
     Eski ochiq kalit tekshirib ko'chiriladi; DPAPI ishlamasa dastur to'xtamaydi (ogohlantiradi). Windows xizmati sifatida ishlaganda
     `dpapi-machine` tanlanishi mumkin.
+35. **Didox hamkorlik tokeni faqat markaziy serverda; dorixona Didox'ga markaz orqali murojaat qiladi** (Aziz qarori, 2026-11-30). Didox kirishni IP ga bog'laydi (ariza sinov va ishchi muhit IP sini so'raydi), token integratorniki. Markaz umumiy proksi emas — ro'yxatdagi amallar, kirish faqat shartnomadagi STIR nomidan, obuna markazda ham tekshiriladi. Dorixonada faqat foydalanuvchi seansi (`user-key`). Imzo brauzerda (E-IMZO).
+36. **EHF ni Didox'da qabul qilish faqat kirim o'tkazilgandan keyin** (2026-11-30): imzo — tovarni olganini yuridik tasdiqlash. Tovarsiz hujjat (xizmat) uchun ochiq belgi bilan istisno. Yangi huquq `edo.sign` (egasi, mudir, buxgalter); omborchida yo'q.
 
 ## Azizdan kutilayotgan qarorlar
 
-- Didox: hamkorlik tokenini so'rash (hujjat bo'yicha u o'qish uchun ham majburiy) yoki hozircha faqat JSON faylni qo'lda yuklash bilan qolish — `docs/DIDOX.md`.
-- Didox hamkorlik tokeni qayerda turadi: faqat markaziy serverda (tavsiya; Didox arizasi sinov va ishchi muhit uchun IP manzil so'raydi) yoki tugunlarga tarqatiladi — `docs/DIDOX.md`.
 - Didox API ga kirishni sotib olish — «bitta tashkilot» nimani anglatishi aniqlangach (`docs/DIDOX.md`).
 
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.

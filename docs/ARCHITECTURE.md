@@ -73,7 +73,8 @@ Asosiy g'oya: **hisob birligi — partiya** (tovar + seriya + yaroqlilik muddati
 - `marking_codes`: har bir qadoq kodi (kalit: GTIN + seriya raqami), holati, joyi, qolgan birliklar (ochilgan qadoq uchun).
 - `sales` + `sale_lines`, `shifts`, `cash_operations`, `pos_events` (idempotentlik kaliti).
 - `alerts`, `audit_log`, `price_history`.
-- `edo_connections` (tokenlar AES-256-GCM bilan shifrlangan), `edo_documents`, `edo_product_links`.
+- `edo_connections` (faqat dorixona foydalanuvchisining Didox seansi, AES-256-GCM; hamkorlik tokeni dorixonada YO'Q), `edo_documents` (Didox holati, `remote_updated`, bizning amal: `action`/`action_by`), `edo_product_links`.
+- Didox faqat markaziy server orqali: tugun → `POST /api/node/didox/:op` → markaz hamkorlik tokenini qo'shadi → Didox (IP ga bog'langan). Imzo brauzerda E-IMZO bilan. Markazda `didox_settings`, `didox_usage`. Batafsil: `docs/DIDOX.md`.
 
 Miqdorlar baza birlikda: qadoq = `pack_size` ta birlik. 1 qadoq va 3 tabletka = 13 birlik (pack_size = 10). Kasr son hech qayerda yo'q.
 

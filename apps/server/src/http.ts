@@ -27,6 +27,11 @@ export interface AppConfig {
   https?: { cert: Buffer; key: Buffer };
   /** Markaziy server manzili faqat https:// bo'lsin (ishchi rejim, `node-main.ts`). */
   requireHubHttps?: boolean;
+  /**
+   * E-IMZO API kalitlari (domen, kalit): panel localhost/127.0.0.1 dan boshqa manzilda (masalan, lokal tarmoqdagi IP yoki
+   * nom bilan) ochilsa, E-IMZO o'sha domen uchun kalit talab qiladi. `EIMZO_API_KEYS="domen=kalit;domen=kalit"`.
+   */
+  eimzoApiKeys?: [string, string][];
 }
 
 export interface UserCtx {

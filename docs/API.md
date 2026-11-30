@@ -48,8 +48,14 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `GET /dashboard` | `stock.read` | Bosh sahifa ko'rsatkichlari |
 | `GET /alerts?open=` · `POST /alerts/:id/resolve` | `stock.read` / `stock.move` | Ogohlantirishlar |
 | `GET /audit?entity=&entityId=` | `audit.read` | Harakatlar jurnali |
-| `GET/PUT /edo/connection` | `edo.use` / `org.manage` | EHF operatori ulanishi (tokenlar qaytarilmaydi) |
-| `POST /edo/fetch` | `edo.use` | Operatordan kiruvchi hujjatlarni tortish (qoralama) |
+| `GET /edo/connection` | `edo.use` | Didox seansi holati (markazga ulanganmi, kirilganmi, kim, qachongacha) va E-IMZO API kalitlari. Tokenlar qaytarilmaydi |
+| `POST /edo/login` `{ method: 'eimzo', tin, pkcs7, signatureHex }` yoki `{ method: 'password', tin, password }` | `edo.use` | Didox'ga kirish markaz orqali; seans 350 daqiqa |
+| `POST /edo/logout` | `edo.use` | Seansni o'chirish |
+| `POST /edo/fetch` `{ from, to }` | `edo.use` | Didox'dan kiruvchi 002/008 hujjatlar → `{ listed, fetched, unchanged, otherTypes }` |
+| `POST /edo/documents/:id/refresh` · `GET /edo/documents/:id/pdf` | `edo.use` | Holatni yangilash · bosma shakl (base64) |
+| `POST /edo/documents/:id/accept/prepare` `{ withoutReceipt? }` → `{ data64 }`; `POST .../accept` `{ pkcs7, signatureHex, withoutReceipt? }` | `edo.sign` | Didox'da qabul qilish (holat 2 va o'tkazilgan kirim shart) |
+| `POST /edo/documents/:id/reject/prepare` `{ comment }` → `{ data64 }`; `POST .../reject` `{ comment, pkcs7, signatureHex }` | `edo.sign` | Didox'da rad etish |
+Didox xatolari: `EDO_LOGIN_REQUIRED` (409), `DIDOX_NOT_CONFIGURED`/`HUB_UNREACHABLE` (503), `DIDOX_PARTNER` (502), `TIN_MISMATCH` (403), `DIDOX_LOGIN_FAILED` (422). Batafsil: `docs/DIDOX.md`.
 | `POST /edo/import-json` | `edo.use` | Hujjat JSON ini qo'lda yuklash |
 | `GET /edo/documents` · `GET /edo/documents/:id` | `edo.use` | Hujjatlar; qatorlar va tovarga moslik |
 | `POST /edo/links` | `edo.use` | Qatorni tovar kartochkasiga bog'lash (eslab qolinadi) |
@@ -120,6 +126,8 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | `POST /node/enroll` `{ code, tin, appVersion }` | ochiq | Kod → tugun tokeni, litsenziya, ochiq kalit. STIR shartnomadagi bilan mos bo'lishi shart |
 | `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
 | `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |
+| `POST /node/didox/:op` | tugun | Didox shlyuzi: `timestamp`, `login`, `list`, `get`, `documentBase64`, `toSign`, `joinSignatures`, `sign`, `reject`, `pdf` → `{ data, environment }`. Hamkorlik tokeni markazda qo'shiladi; kirish faqat dorixona STIR i nomidan; obuna (EHF moduli) tekshiriladi; tugunga 120 so'rov/daqiqa |
+| `GET /didox/settings` · `PUT /didox/settings` `{ environment: 'test'\|'prod', partnerToken? (null — o'chirish) }` | operator · admin | Didox ulanishi va oylik foydalanish; token qaytarilmaydi |
 
 ## Kassa lokal API: jurnal, kassa, smena, ro'yxat
 
