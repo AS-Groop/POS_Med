@@ -65,7 +65,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Hisobotlar: savdo, yalpi foyda, minimal qoldiq, predmet-miqdoriy hisob jurnali, bosh sahifa | Tayyor (asosiy). Bosma shakllar, eksport yo'q |
 | Audit jurnali | Tayyor |
 | EHF: JSON import, tovarga bog'lash (xotira bilan), kirim qoralamasi | Tayyor (o'ylab topilgan namuna bilan) |
-| EHF: Didox API mijozi (`src/edo/didox.ts`), hujjat tahlili (`parseInvoice`) | **Qoralama** — haqiqiy Didox javobi bilan sinalmagan; so'rov parametrlari va maydon nomlari tekshirilishi kerak |
+| EHF: Didox API mijozi (`src/edo/didox.ts`), hujjat tahlili (`parseInvoice`) | **Qoralama** — haqiqiy Didox javobi bilan sinalmagan. So'rov parametrlari va ro'yxat maydonlari 2026-11-30 da rasmiy hujjat bilan solishtirildi (mos); hujjat ichidagi maydonlar (`parseInvoice`) hali yo'q. Hamkorlik tokenisiz ishlamaydi — `docs/DIDOX.md` |
 | E-IMZO imzosi, foydalanuvchi tokenini avtomatik olish, chiquvchi EHF | **Yo'q** |
 | Asl Belgisi API: kalit sozlamasi, kassada sotuvdan oldin kod tekshiruvi (egalik, holat), kirimda tekshiruv (egalik, holat, muddat, seriya), quti (SSCC) kodini ochish, chek uchun `label` (31 belgi) | **Qoralama** (2026-11-28) — kod va testlar bor (soxta API bilan, 21 test), panel brauzerda soxta API bilan ko'rilgan; 2026-11-29 da **ishchi muhitda Azizning kaliti bilan qisman sinaldi**: kalit tekshiruvi, kirimdagi egalik/holat/muddat/seriya tekshiruvi haqiqiy javob bilan to'g'ri ishladi (13.2a-bo'lim); kassadagi tekshiruv, §9.4, quti kodini ochish hali sinalmagan. Kalit bo'lmasa hammasi avvalgidek ichki tekshiruv bilan ishlaydi. Tafsilot va sinov ro'yxati: `docs/ASL-BELGISI.md` 13-bo'lim |
 | Asl Belgisi: sotilgan kodni chiqarish | Fiskal chek orqali (`label`) — fiskal integratsiyaga bog'liq, **yo'q**. Cheklar qayta ishlanishini kuzatish (§11), kalitni avtomatik yangilash — **yo'q** |
@@ -158,6 +158,6 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 2. Dorixona uchun o'rnatuvchi: tugun (Windows xizmati) + kassa (desktop qobiq), LAN sertifikatini yaratish va kassaga ishonchli qilib o'rnatish, BitLocker tekshiruvi, SQLCipher.
    Ekspertiza uchun hujjatlar (texnik pasport, o'rnatish qo'llanmasi, soliq inspektori yo'riqnomasi) — `docs/XAVFSIZLIK.md` ga tayanib.
 3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
-4. Didox hamkorlik tokeni → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
+4. Didox hamkorlik tokeni (akkaunt menejerdan so'raladi, `docs/DIDOX.md`) → `didox.ts` va `parseInvoice` ni test muhitida tekshirish, E-IMZO orqali token va imzo.
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.
 6. Asl Belgisi: sinov muhitida tekshirish (`docs/ASL-BELGISI.md` 13.3 ro'yxati; dorixona API kaliti va CRPT Turon dan sinov muhiti kerak), keyin `block` rejimi haqida qaror. Elektron retsept integratsiyasi (hujjat olingach).

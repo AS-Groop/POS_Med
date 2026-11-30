@@ -89,6 +89,8 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
 
 ## Azizdan kutilayotgan qarorlar
 
+- Didox: hamkorlik tokenini so'rash (hujjat bo'yicha u o'qish uchun ham majburiy) yoki hozircha faqat JSON faylni qo'lda yuklash bilan qolish — `docs/DIDOX.md`.
+
 - Asl Belgisi salbiy natijasida kassa sotuvni to'xtatsinmi (`block`) — sinov muhitida tekshirilgandan keyin. Hozir ogohlantirish.
 
 - Obuna nimaga qarab hisoblanadi: hozir tarifda kassalar va filiallar soni chegarasi bor, narx esa oylik bitta summa.

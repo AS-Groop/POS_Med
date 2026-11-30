@@ -7,8 +7,14 @@
  *  - muhitlar: test `https://testapi3.didox.uz`, ishchi `https://api-partners.didox.uz`;
  *  - GET /v2/documents — ro'yxat (owner, doctype, sana oralig'i; sahifada 100 tagacha);
  *  - GET /v1/documents/{id} — hujjat mazmuni.
- * Hamkorlik tokeni hali yo'q, shuning uchun haqiqiy Didox bilan SINALMAGAN. So'rov
- * parametrlari nomlari token olingach test muhitida tekshirilishi kerak.
+ * Hamkorlik tokeni hali yo'q, shuning uchun haqiqiy Didox bilan SINALMAGAN.
+ *
+ * 2026-11-30 da rasmiy hujjat (api-docs.didox.uz, «03. Логин», «06. Документы») bilan solishtirildi:
+ *  - so'rov parametrlari (page, limit — majburiy; owner=0 — kiruvchi; doctype; dateFromCreated/dateToCreated)
+ *    va ro'yxat javobi maydonlari (doc_id, name, doc_date, doc_status, doctype, partnerTin, partnerCompany) mos;
+ *  - hujjat mazmuni `data.json` ichida keladi; kiruvchi hujjat uchun `?owner=0` beriladi;
+ *  - hamkorlik tokeni BARCHA metodlar uchun, shu jumladan kirish va o'qish uchun majburiy deb yozilgan.
+ * Batafsil: docs/DIDOX.md.
  */
 import type { EdoDocumentSummary, EdoListFilter, EdoProvider } from './provider.ts';
 
@@ -85,6 +91,6 @@ export class DidoxProvider implements EdoProvider {
   }
 
   getDocument(externalId: string): Promise<unknown> {
-    return this.get(`/v1/documents/${encodeURIComponent(externalId)}`);
+    return this.get(`/v1/documents/${encodeURIComponent(externalId)}`, { owner: '0' });
   }
 }
