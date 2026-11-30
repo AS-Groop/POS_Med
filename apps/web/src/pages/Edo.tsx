@@ -70,7 +70,7 @@ export function EdoPage(props: { session: Session }) {
               {!c.hubConnected
                 ? <>Didox markaziy server orqali ishlaydi, bu tugun esa markaziy serverga ulanmagan («Sozlamalar»). Ungacha kirimni qo'lda yoki Didox kabinetidan yuklab olingan JSON fayl bilan kiriting.</>
                 : c.loggedIn
-                  ? <>Didox: STIR {c.loginTin} nomidan kirilgan ({c.loginMethod === 'eimzo' ? 'E-IMZO' : 'parol'}{c.loggedInBy ? `, ${c.loggedInBy}` : ''}). Seans {dateTimeUz(c.expiresAt)} gacha.</>
+                  ? <>{c.environment === 'demo' ? 'Didox (NAMOYISH)' : c.environment === 'test' ? 'Didox (sinov muhiti)' : 'Didox'}: STIR {c.loginTin} nomidan kirilgan ({c.loginMethod === 'eimzo' ? 'E-IMZO' : 'parol'}{c.loggedInBy ? `, ${c.loggedInBy}` : ''}). Seans {dateTimeUz(c.expiresAt)} gacha.</>
                   : <>Didox'ga kirilmagan. Kiruvchi hisob-fakturalarni olish uchun tashkilot (yoki rahbar) E-IMZO kaliti yoki Didox paroli bilan kiring. Seans 6 soat amal qiladi.</>}
             </span>
             {c.hubConnected && (c.loggedIn
@@ -80,13 +80,21 @@ export function EdoPage(props: { session: Session }) {
         </div>
       )}
 
+      {c?.environment === 'demo' && (
+        <div className="alert danger">
+          <b>NAMOYISH REJIMI — hujjatlar soxta.</b> Didox hali ulanmagan (hamkorlik tokeni yo'q), markaziy server ichidagi namunaviy hisob-fakturalar
+          ko'rsatilmoqda. Imzo va qabul qilish Didox'ga yuborilmaydi va yuridik kuchga ega emas. Namoyish hujjatidan kirim qilsangiz, tovar
+          omborga haqiqatan qo'shiladi — faqat sinov bazasida qiling.
+        </div>
+      )}
+
       <div className="card flush table-wrap">
         <table className="table">
           <thead><tr><th>Hujjat №</th><th>Sana</th><th>Yetkazib beruvchi</th><th>Tur</th><th className="num">Summa</th><th>Didox</th><th>Kirim</th></tr></thead>
           <tbody>
             {(docs.data?.items ?? []).map((d) => (
               <tr key={d.id} className="clickable" onClick={() => setOpened(d.id)}>
-                <td><b>{d.number ?? d.externalId}</b></td><td>{dateUz(d.docDate)}</td>
+                <td><b>{d.number ?? d.externalId}</b>{d.environment === 'demo' && <> <span className="badge danger">NAMOYISH</span></>}</td><td>{dateUz(d.docDate)}</td>
                 <td>{d.sellerName ?? '—'}<div className="small muted">{d.sellerTin}</div></td>
                 <td className="small">{d.docType === '008' ? 'Farm HF' : d.docType === '002' ? 'HF' : d.docType}</td><td className="num">{money(d.total)}</td>
                 <td><StatusBadge provider={d.provider} status={d.status} /></td>
@@ -291,6 +299,7 @@ function EdoDocumentDialog(props: { session: Session; id: string; connection: an
     }>
       <div className="stack">
         <div className="row wrap small muted"><span>Sana: {dateUz(data.date)}</span><span>Yetkazib beruvchi: {data.sellerName} ({data.sellerTin})</span><span>Jami: {money(data.total)} so'm</span></div>
+        {data.environment === 'demo' && <div className="alert danger small"><b>NAMOYISH HUJJATI — haqiqiy emas.</b> Markaziy serverdagi soxta Didox'dan. Imzo hech qayerga yuborilmaydi.</div>}
         {didox ? (
           <div className="card">
             <div className="row spread wrap">

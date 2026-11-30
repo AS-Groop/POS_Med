@@ -61,6 +61,11 @@ export class HubDidox {
   }
 
   async call<T = unknown>(op: string, body: Record<string, unknown>): Promise<T> {
+    return (await this.callFull<T>(op, body)).data;
+  }
+
+  /** Javob va markazdagi Didox muhiti ('demo' | 'test' | 'prod'). */
+  async callFull<T = unknown>(op: string, body: Record<string, unknown>): Promise<{ data: T; environment: string | null }> {
     const state = await this.o.license.state();
     const tokenEnc = await this.o.license.get('node_token_enc');
     if (!state.hubUrl || !tokenEnc) throw new EdoProviderError(409, 'HUB_NOT_CONNECTED', 'Tugun markaziy serverga ulanmagan: Didox faqat markaziy server orqali ishlaydi');
@@ -75,17 +80,18 @@ export class HubDidox {
     } catch {
       throw new EdoProviderError(503, 'HUB_UNREACHABLE', 'Markaziy server bilan aloqa yo\'q: internetni tekshiring. Qo\'lda kirim va JSON yuklash ishlayveradi');
     }
-    const data = (await response.json().catch(() => ({}))) as { data?: T; error?: { code?: string; message?: string } };
+    const data = (await response.json().catch(() => ({}))) as { data?: T; environment?: string; error?: { code?: string; message?: string } };
     if (!response.ok) throw new EdoProviderError(response.status, data.error?.code ?? 'DIDOX_ERROR', data.error?.message ?? `Markaziy server xatosi: HTTP ${response.status}`);
-    return data.data as T;
+    return { data: data.data as T, environment: data.environment ?? null };
   }
 
   timestamp(pkcs7: string, signatureHex: string): Promise<{ timeStampTokenB64: string }> {
     return this.call('timestamp', { pkcs7, signatureHex });
   }
 
-  login(body: { method: 'eimzo'; tin: string; signature: string } | { method: 'password'; tin: string; password: string }): Promise<{ token: string; tin: string; viaPerson: boolean }> {
-    return this.call('login', body);
+  async login(body: { method: 'eimzo'; tin: string; signature: string } | { method: 'password'; tin: string; password: string }): Promise<{ token: string; tin: string; viaPerson: boolean; environment: string | null }> {
+    const r = await this.callFull<{ token: string; tin: string; viaPerson: boolean }>('login', body);
+    return { ...r.data, environment: r.environment };
   }
 
   /** Kiruvchi hujjatlar ro'yxatining bitta sahifasi. */

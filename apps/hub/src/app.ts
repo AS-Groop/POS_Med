@@ -36,6 +36,8 @@ export interface HubConfig {
   https?: { cert: Buffer; key: Buffer };
   /** Testlarda Didox API ga so'rovlarni soxta serverga yo'naltirish uchun. */
   didoxFetch?: typeof fetch;
+  /** Didox sozlanmagan bo'lsa ichki namoyish Didox'i ishlatilsinmi (faqat `pnpm demo:hub`). */
+  didoxDemoFallback?: boolean;
 }
 
 export interface Hub {
@@ -551,7 +553,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   /* ============================================================ Didox shlyuzi (didox.ts) */
 
   registerDidoxRoutes({
-    http, db, secretsKey: config.secretsKey, fetchImpl: config.didoxFetch ?? fetch, now, op, node, audit,
+    http, db, secretsKey: config.secretsKey, fetchImpl: config.didoxFetch ?? fetch, now, op, node, audit, demoFallback: config.didoxDemoFallback ?? false,
     makeError: (status, code, message) => new HubError(status, code, message),
     tenantAccess: async (tenantId) => {
       const tenant = await loadTenant(db, tenantId);

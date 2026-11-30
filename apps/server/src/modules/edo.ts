@@ -139,8 +139,8 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
   http.get('/edo/connection', async (req) => {
     const ctx = requireUser(req, 'edo.use');
     const hubConnected = await didox.hubConnected();
-    const row = await db.tenant(ctx.orgId, async (q) => (await q.query<{ user_token_enc: string | null; user_token_expires_at: Date | null; login_tin: string | null; login_method: string | null; logged_in_at: Date | null; full_name: string | null }>(
-      `select c.user_token_enc, c.user_token_expires_at, c.login_tin, c.login_method, c.logged_in_at, u.full_name
+    const row = await db.tenant(ctx.orgId, async (q) => (await q.query<{ user_token_enc: string | null; user_token_expires_at: Date | null; login_tin: string | null; login_method: string | null; logged_in_at: Date | null; full_name: string | null; environment: string | null }>(
+      `select c.user_token_enc, c.user_token_expires_at, c.login_tin, c.login_method, c.logged_in_at, u.full_name, c.environment
        from edo_connections c left join users u on u.id = c.logged_in_by where c.org_id = $1`, [ctx.orgId])).rows[0]);
     const active = Boolean(row?.user_token_enc && row.user_token_expires_at && row.user_token_expires_at.getTime() > now().getTime());
     return {
@@ -153,6 +153,8 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
       loggedInAt: row?.logged_in_at ?? null,
       loggedInBy: row?.full_name ?? null,
       expiresAt: active ? row?.user_token_expires_at ?? null : null,
+      /** 'demo' — markazdagi namoyish Didox'i: hujjatlar soxta, hech narsa Didox'ga yuborilmaydi. */
+      environment: active ? row?.environment ?? null : null,
       eimzoApiKeys: [...EIMZO_PUBLIC_KEYS, ...(config.eimzoApiKeys ?? [])],
     };
   });
@@ -168,7 +170,7 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
       ]),
       req.body,
     );
-    let result: { token: string; tin: string; viaPerson: boolean };
+    let result: { token: string; tin: string; viaPerson: boolean; environment: string | null };
     try {
       if (body.method === 'eimzo') {
         const ts = await didox.timestamp(body.pkcs7, body.signatureHex);
@@ -182,15 +184,16 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
     const expiresAt = new Date(now().getTime() + SESSION_MINUTES * 60_000);
     await db.tenant(ctx.orgId, async (q) => {
       await q.query(
-        `insert into edo_connections (org_id, provider, user_token_enc, user_token_expires_at, login_tin, login_method, logged_in_by, logged_in_at)
-         values ($1, 'didox', $2, $3, $4, $5, $6, $7)
+        `insert into edo_connections (org_id, provider, user_token_enc, user_token_expires_at, login_tin, login_method, logged_in_by, logged_in_at, environment)
+         values ($1, 'didox', $2, $3, $4, $5, $6, $7, $8)
          on conflict (org_id) do update set provider = 'didox', user_token_enc = excluded.user_token_enc, user_token_expires_at = excluded.user_token_expires_at,
-           login_tin = excluded.login_tin, login_method = excluded.login_method, logged_in_by = excluded.logged_in_by, logged_in_at = excluded.logged_in_at, updated_at = now()`,
-        [ctx.orgId, encryptSecret(result.token, config.secretsKey), expiresAt, result.tin, body.method, ctx.userId, now()],
+           login_tin = excluded.login_tin, login_method = excluded.login_method, logged_in_by = excluded.logged_in_by, logged_in_at = excluded.logged_in_at,
+           environment = excluded.environment, updated_at = now()`,
+        [ctx.orgId, encryptSecret(result.token, config.secretsKey), expiresAt, result.tin, body.method, ctx.userId, now(), result.environment],
       );
-      await audit(q, ctx, 'login', 'edo_connection', ctx.orgId, { method: body.method, tin: result.tin, viaPerson: result.viaPerson });
+      await audit(q, ctx, 'login', 'edo_connection', ctx.orgId, { method: body.method, tin: result.tin, viaPerson: result.viaPerson, environment: result.environment });
     });
-    return { ok: true, tin: result.tin, viaPerson: result.viaPerson, expiresAt };
+    return { ok: true, tin: result.tin, viaPerson: result.viaPerson, expiresAt, environment: result.environment };
   });
 
   http.post('/edo/logout', async (req) => {
@@ -208,7 +211,8 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
     const body = parse(z.object({ from: zDate, to: zDate }), req.body);
     if (body.from > body.to) throw badRequest('EDO_DATES', 'Boshlanish sanasi tugash sanasidan keyin');
     const userKey = await session(ctx.orgId);
-    const result = { listed: 0, fetched: 0, unchanged: 0, otherTypes: 0 };
+    const environment = await db.tenant(ctx.orgId, async (q) => (await q.query<{ environment: string | null }>('select environment from edo_connections where org_id = $1', [ctx.orgId])).rows[0]?.environment ?? null);
+    const result = { listed: 0, fetched: 0, unchanged: 0, otherTypes: 0, environment };
     try {
       for (let page = 1; page <= 50; page += 1) {
         const { rows } = await didox.listPage(userKey, { page, limit: 100, doctype: INVOICE_TYPES.join(','), dateFromCreated: body.from, dateToCreated: body.to });
@@ -234,7 +238,10 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
           invoice.date ??= summary.date;
           invoice.sellerTin ??= summary.sellerTin;
           invoice.sellerName ??= summary.sellerName;
-          await db.tenant(ctx.orgId, (q) => storeDocument(q, ctx.orgId, 'didox', invoice, raw, summary.status, summary.updatedUnix));
+          await db.tenant(ctx.orgId, async (q) => {
+            const docId = await storeDocument(q, ctx.orgId, 'didox', invoice, raw, summary.status, summary.updatedUnix);
+            await q.query('update edo_documents set environment = $2 where id = $1', [docId, environment]);
+          });
           result.fetched += 1;
         }
         if (rows.length < 100) break;
@@ -382,7 +389,7 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
           `select e.id, e.provider, e.external_id as "externalId", e.doc_type as "docType", e.number, e.doc_date as "docDate",
                   e.seller_tin as "sellerTin", e.seller_name as "sellerName", e.total, e.status, e.fetched_at as "fetchedAt",
                   e.receipt_document_id as "receiptDocumentId", d.number as "receiptNumber", d.status as "receiptStatus",
-                  e.action, e.action_at as "actionAt"
+                  e.action, e.action_at as "actionAt", e.environment
            from edo_documents e left join documents d on d.id = e.receipt_document_id
            order by e.doc_date desc nulls last, e.fetched_at desc limit 300`,
         )
@@ -394,8 +401,8 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
     const ctx = requireUser(req, 'edo.use');
     const { id } = parse(z.object({ id: zUuid }), req.params);
     return db.tenant(ctx.orgId, async (q) => {
-      const row = (await q.query<{ raw: unknown; external_id: string; receipt_document_id: string | null; provider: string; status: string | null; doc_type: string; action: string | null; action_at: Date | null; action_comment: string | null; receipt_status: string | null; action_by_name: string | null }>(
-        `select e.raw, e.external_id, e.receipt_document_id, e.provider, e.status, e.doc_type, e.action, e.action_at, e.action_comment, d.status as receipt_status, u.full_name as action_by_name
+      const row = (await q.query<{ raw: unknown; external_id: string; receipt_document_id: string | null; provider: string; status: string | null; doc_type: string; action: string | null; action_at: Date | null; action_comment: string | null; receipt_status: string | null; action_by_name: string | null; environment: string | null }>(
+        `select e.raw, e.external_id, e.receipt_document_id, e.provider, e.status, e.doc_type, e.action, e.action_at, e.action_comment, d.status as receipt_status, u.full_name as action_by_name, e.environment
          from edo_documents e left join documents d on d.id = e.receipt_document_id left join users u on u.id = e.action_by where e.id = $1`, [id])).rows[0];
       if (!row) throw notFound('EHF hujjati');
       const invoice = parseInvoice(row.raw, row.external_id);
@@ -407,7 +414,7 @@ export function registerEdoRoutes({ http, db, config, license }: App): void {
         id, receiptDocumentId: row.receipt_document_id, receiptStatus: row.receipt_status, ...invoice,
         provider: row.provider, didoxStatus: row.status, didoxStatusLabel: row.provider === 'didox' ? (DIDOX_STATUS_UZ[row.status ?? ''] ?? row.status) : null,
         awaitingOurSignature: row.provider === 'didox' && row.status === DIDOX_AWAITING_US,
-        action: row.action, actionAt: row.action_at, actionComment: row.action_comment, actionBy: row.action_by_name,
+        action: row.action, actionAt: row.action_at, actionComment: row.action_comment, actionBy: row.action_by_name, environment: row.environment,
         lines: await matchLines(q, invoice),
       };
     });

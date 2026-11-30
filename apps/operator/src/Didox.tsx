@@ -17,8 +17,10 @@ export function DidoxPage(props: { operator: Operator }) {
         <h1>Didox (EHF)</h1>
         {admin && <button className="btn primary" onClick={() => setEditing(true)}>Ulanishni sozlash</button>}
       </div>
-      <div className={`alert ${data.configured ? (data.environment === 'prod' ? 'ok' : 'info') : 'warn'}`}>
-        {data.configured
+      <div className={`alert ${data.demo ? 'danger' : data.configured ? (data.environment === 'prod' ? 'ok' : 'info') : 'warn'}`}>
+        {data.demo
+          ? <><b>NAMOYISH REJIMI.</b> Dorixonalar markaz ichidagi soxta Didox bilan ishlaydi: namunaviy hisob-fakturalar, imzo tekshirilmaydi va hech narsa Didox'ga yuborilmaydi. Haqiqiy tokenni olgach «Sinov muhiti» yoki «Ishchi muhit» ni tanlang.{data.updatedAt ? '' : ' (Sozlama saqlanmagan — namoyish serveri standarti.)'}</>
+          : data.configured
           ? <>Ulangan: <b>{data.environment === 'prod' ? 'ishchi muhit' : 'SINOV muhiti'}</b> ({data.baseUrl}). Oxirgi o'zgarish: {dateTimeUz(data.updatedAt)}.</>
           : <>Didox hamkorlik tokeni kiritilmagan: dorixonalar Didox'dan hujjat ola olmaydi (JSON faylni qo'lda yuklash ishlaydi). Token Didox akkaunt menejeridan arizadan keyin olinadi; arizada shu serverning tashqi IP manzili ko'rsatiladi.</>}
       </div>
@@ -39,27 +41,29 @@ export function DidoxPage(props: { operator: Operator }) {
 }
 
 function SettingsDialog(props: { current: any; onClose: () => void }) {
-  const [environment, setEnvironment] = useState<'test' | 'prod'>(props.current.environment ?? 'test');
+  const [environment, setEnvironment] = useState<'demo' | 'test' | 'prod'>(props.current.environment ?? 'test');
   const [token, setToken] = useState('');
   const [busy, run] = useAction();
+  const needsToken = environment !== 'demo' && !props.current.tokenStored && !token;
   const save = (clear = false) => run(async () => {
     await api('PUT', '/didox/settings', { environment, ...(clear ? { partnerToken: null } : token ? { partnerToken: token } : {}) });
     props.onClose();
   }, 'Saqlandi');
   return (
     <Modal title="Didox ulanishi" onClose={props.onClose} footer={<>
-      {props.current.configured && <button className="btn danger" disabled={busy} onClick={() => save(true)}>Tokenni o'chirish</button>}
+      {props.current.tokenStored && <button className="btn danger" disabled={busy} onClick={() => save(true)}>Tokenni o'chirish</button>}
       <button className="btn" onClick={props.onClose}>Yopish</button>
-      <button className="btn primary" disabled={busy || (!props.current.configured && !token)} onClick={() => save()}>Saqlash</button>
+      <button className="btn primary" disabled={busy || needsToken} onClick={() => save()}>Saqlash</button>
     </>}>
       <div className="stack">
         <Field label="Muhit" hint="Sinov: testapi3.didox.uz · Ishchi: api-partners.didox.uz. Har biriga Didox alohida token va IP manzil bog'laydi.">
-          <select className="input" value={environment} onChange={(e) => setEnvironment(e.target.value as 'test' | 'prod')}>
+          <select className="input" value={environment} onChange={(e) => setEnvironment(e.target.value as 'demo' | 'test' | 'prod')}>
+            <option value="demo">Namoyish (soxta Didox, token kerak emas)</option>
             <option value="test">Sinov muhiti</option>
             <option value="prod">Ishchi muhit</option>
           </select>
         </Field>
-        <Field label="Hamkorlik tokeni (Partner-Authorization)" hint={props.current.configured ? "O'zgartirmaslik uchun bo'sh qoldiring" : 'Didox bergan token'}>
+        <Field label="Hamkorlik tokeni (Partner-Authorization)" hint={props.current.tokenStored ?"O'zgartirmaslik uchun bo'sh qoldiring" : 'Didox bergan token'}>
           <input className="input" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value.trim())} />
         </Field>
         <div className="alert warn small">Token shifrlangan holda saqlanadi va hech qayerda qayta ko'rsatilmaydi. Muhit o'zgarsa, shu muhitning tokenini kiriting.</div>

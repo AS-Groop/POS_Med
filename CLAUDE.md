@@ -46,6 +46,8 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    `HubDidox` (apps/server/src/edo/didox.ts) → markaz `POST /node/didox/:op` (apps/hub/src/didox.ts, ro'yxatdagi amallar). Yangi Didox amali
    kerak bo'lsa `DIDOX_OPS` ga qotirilgan yo'l bilan qo'shiladi (umumiy proksi qilinmaydi). `user-key`, parol, imzo jurnalga yozilmaydi.
    Imzo faqat brauzerda (apps/web/src/eimzo.ts). EHF qabul qilish — kirim o'tkazilgandan keyin. Sinalmagan joylar: `docs/DIDOX.md`.
+   Namoyish rejimi (`environment = 'demo'`, apps/hub/src/didox-demo.ts) — soxta Didox; uning hujjatlari har joyda «NAMOYISH» deb belgilanadi.
+   Ishchi markazda namoyish standart bo'lmaydi (`didoxDemoFallback` faqat `demo.ts` da).
 13. **Kassa lokal bazasini faqat `Store` orqali o'zgartiring** (virtual kassa talabi: tashqi o'zgartirish → avtomatik blok, `docs/XAVFSIZLIK.md`).
    Xavfsizlikka ta'sir qiladigan yangi meta kalit → `store.ts` dagi `SEALED_META` ga; faqat sinxron bilan o'zgaradigan yangi jadval →
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).

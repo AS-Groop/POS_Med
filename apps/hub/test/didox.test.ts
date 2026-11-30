@@ -241,7 +241,7 @@ describe('Didox: tugun → markaziy server → Didox', () => {
   it('kiruvchi hisob-fakturalar olinadi (002 va 008), TTN o\'tkazib yuboriladi, o\'zgarmagani qayta yuklanmaydi', async () => {
     didox.calls.length = 0;
     const first = await N('POST', '/edo/fetch', { from: '2026-11-01', to: '2026-11-30' }, clerkToken);
-    expect(first).toEqual({ listed: 3, fetched: 2, unchanged: 0, otherTypes: 1 });
+    expect(first).toEqual({ listed: 3, fetched: 2, unchanged: 0, otherTypes: 1, environment: 'test' });
     const list = didox.calls.find((c) => c.path.startsWith('/v2/documents'))!;
     expect(list.path).toContain('owner=0');
     expect(list.path).toContain('doctype=002%2C008');
@@ -353,5 +353,60 @@ describe('Didox: tugun → markaziy server → Didox', () => {
     expect(blocked.status).toBe(402);
     await H('PATCH', `/tenants/${ids.tenant}`, { status: 'active' });
     expect((await n('POST', '/edo/login', { method: 'password', tin: ORG_TIN, password: 'didox-parol' })).status).toBe(200);
+  });
+});
+
+describe('Didox namoyish rejimi (markaz ichidagi soxta Didox)', () => {
+  it('token kerak emas, tashqariga so\'rov ketmaydi; butun oqim ishlaydi va hujjatlar «demo» deb belgilanadi', async () => {
+    await H('PUT', '/didox/settings', { environment: 'demo' });
+    const s = await H('GET', '/didox/settings');
+    expect(s).toMatchObject({ environment: 'demo', demo: true, configured: true, tokenStored: true });
+    didox.calls.length = 0;
+
+    // Haqiqiy kalitning imzosi kelsa ham tekshirilmaydi; shaxsiy kalit → dorixona kompaniyasi.
+    const login = await N('POST', '/edo/login', { method: 'eimzo', tin: PERSON_PINFL, ...fakeSign(b64(PERSON_PINFL)) });
+    expect(login).toMatchObject({ tin: ORG_TIN, environment: 'demo' });
+    expect((await N('GET', '/edo/connection')).environment).toBe('demo');
+    const fetched = await N('POST', '/edo/fetch', { from: '2026-01-01', to: '2030-12-31' });
+    expect(fetched).toMatchObject({ fetched: 5, otherTypes: 1, environment: 'demo' });
+
+    const demoDocs = (await N('GET', '/edo/documents')).items.filter((d: any) => d.environment === 'demo');
+    expect(demoDocs.map((d: any) => d.number).sort()).toEqual(['NAMOYISH-001', 'NAMOYISH-002', 'NAMOYISH-003', 'NAMOYISH-004', 'NAMOYISH-005']);
+    const byNo = (no: string) => demoDocs.find((d: any) => d.number === no).id;
+    const view = await N('GET', `/edo/documents/${byNo('NAMOYISH-001')}`);
+    expect(view).toMatchObject({ environment: 'demo', awaitingOurSignature: true });
+    expect(view.lines).toHaveLength(3);
+
+    // Tovarsiz hujjat (xizmat) — kirimsiz qabul qilinadi.
+    const service = byNo('NAMOYISH-005');
+    const { data64 } = await N('POST', `/edo/documents/${service}/accept/prepare`, { withoutReceipt: true });
+    expect(JSON.parse(Buffer.from(data64, 'base64').toString('utf8')).FacturaDoc.FacturaNo).toBe('NAMOYISH-005');
+    expect((await N('POST', `/edo/documents/${service}/accept`, { ...fakeSign(data64), withoutReceipt: true })).status).toBe('3');
+
+    const prep = await N('POST', `/edo/documents/${byNo('NAMOYISH-002')}/reject/prepare`, { comment: 'Namoyish: narx xato' });
+    expect((await N('POST', `/edo/documents/${byNo('NAMOYISH-002')}/reject`, { comment: 'Namoyish: narx xato', ...fakeSign(prep.data64) })).status).toBe('4');
+
+    const pdf = await N('GET', `/edo/documents/${byNo('NAMOYISH-003')}/pdf`);
+    expect(Buffer.from(pdf.base64, 'base64').toString('latin1')).toContain('NAMOYISH - HAQIQIY HUJJAT EMAS');
+
+    // Haqiqiy (soxta test) Didox'ga birorta ham so'rov ketmadi.
+    expect(didox.calls).toHaveLength(0);
+
+    // Haqiqiy muhitga qaytish: saqlangan token joyida, namoyish seansi yaroqsiz → qayta kirish so'raladi.
+    await H('PUT', '/didox/settings', { environment: 'test' });
+    expect((await H('GET', '/didox/settings')).configured).toBe(true);
+    const r = await n('POST', '/edo/fetch', { from: '2026-11-01', to: '2026-11-30' });
+    expect(r.body.error.code).toBe('EDO_LOGIN_REQUIRED');
+  });
+
+  it('namoyish markazi (pnpm demo:hub) sozlanmagan bo\'lsa o\'zi namoyish rejimida; oddiy markaz — yo\'q', async () => {
+    const db2 = await createPgliteDb();
+    await migrateHub(db2);
+    const demoHub = await buildHub(db2, { jwtSecret: 'hub-secret-hub-secret-hub-secret-123456', secretsKey: 'c'.repeat(64), tokenTtlSeconds: 3600, corsOrigins: true, didoxDemoFallback: true });
+    await call(demoHub, 'POST', '/setup', { login: 'admin', fullName: 'Aziz', password: 'Operator-parol-1' });
+    const token = (await call(demoHub, 'POST', '/auth/login', { login: 'admin', password: 'Operator-parol-1' })).body.token;
+    expect((await call(demoHub, 'GET', '/didox/settings', undefined, `Bearer ${token}`)).body).toMatchObject({ environment: 'demo', demo: true, configured: true });
+    await demoHub.http.close();
+    await db2.close();
   });
 });

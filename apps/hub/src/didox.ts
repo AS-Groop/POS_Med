@@ -20,8 +20,11 @@ import type { Db, Queryable } from '@pos-med/db';
 import { decryptSecret, encryptSecret } from '@pos-med/db/security';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { createDemoDidox } from './didox-demo.ts';
 
 export const DIDOX_ENVIRONMENTS = {
+  /** Namoyish: markaz ichidagi soxta Didox (didox-demo.ts). Tashqariga hech narsa yuborilmaydi, token kerak emas. */
+  demo: 'https://namoyish.didox.invalid',
   test: 'https://testapi3.didox.uz',
   prod: 'https://api-partners.didox.uz',
 } as const;
@@ -260,21 +263,27 @@ export interface DidoxRoutesDeps {
   makeError: (status: number, code: string, message: string) => Error;
   /** Bitta tugundan daqiqasiga so'rovlar chegarasi. */
   perNodePerMinute?: number;
+  /** Sozlama hali saqlanmagan bo'lsa namoyish rejimi (faqat `pnpm demo:hub`). Ishchi markazda false — aks holda dorixonalarga soxta hujjat boradi. */
+  demoFallback?: boolean;
 }
 
 export function registerDidoxRoutes(d: DidoxRoutesDeps): void {
   const { http, db } = d;
   const month = () => new Date(d.now().getTime() + 5 * 3_600_000).toISOString().slice(0, 7);
 
-  async function settings(): Promise<{ environment: DidoxEnvironment; baseUrl: string; partnerToken: string | null; updatedAt: Date | null; updatedBy: string | null } | null> {
+  const demoFetch = createDemoDidox();
+
+  async function settings(): Promise<{ environment: DidoxEnvironment; baseUrl: string; partnerToken: string | null; updatedAt: Date | null; updatedBy: string | null; tokenStored: boolean } | null> {
     const row = (await db.query<{ environment: DidoxEnvironment; partner_token_enc: string | null; updated_at: Date; updated_by: string | null }>('select environment, partner_token_enc, updated_at, updated_by from didox_settings')).rows[0];
-    if (!row) return null;
+    if (!row) return d.demoFallback ? { environment: 'demo', baseUrl: DIDOX_ENVIRONMENTS.demo, partnerToken: 'namoyish', updatedAt: null, updatedBy: null, tokenStored: false } : null;
     return {
       environment: row.environment,
       baseUrl: DIDOX_ENVIRONMENTS[row.environment],
-      partnerToken: row.partner_token_enc ? decryptSecret(row.partner_token_enc, d.secretsKey) : null,
+      // Namoyishda token ishlatilmaydi (saqlangani o'chirilmaydi — haqiqiy muhitga qaytganda kerak bo'ladi).
+      partnerToken: row.environment === 'demo' ? 'namoyish' : row.partner_token_enc ? decryptSecret(row.partner_token_enc, d.secretsKey) : null,
       updatedAt: row.updated_at,
       updatedBy: row.updated_by,
+      tokenStored: Boolean(row.partner_token_enc),
     };
   }
 
@@ -292,6 +301,8 @@ export function registerDidoxRoutes(d: DidoxRoutesDeps): void {
       environment: s?.environment ?? null,
       baseUrl: s?.baseUrl ?? null,
       configured: Boolean(s?.partnerToken),
+      demo: s?.environment === 'demo',
+      tokenStored: s?.tokenStored ?? false,
       updatedAt: s?.updatedAt ?? null,
       month: month(),
       totalRequests: usage.reduce((a, u) => a + Number((u as { requests: number }).requests), 0),
@@ -304,7 +315,7 @@ export function registerDidoxRoutes(d: DidoxRoutesDeps): void {
   http.put('/didox/settings', async (req) => {
     const me = d.op(req, 'admin');
     if (me.role !== 'admin') throw d.makeError(403, 'FORBIDDEN', 'Faqat administrator');
-    const body = z.object({ environment: z.enum(['test', 'prod']), partnerToken: z.string().trim().min(8).max(500).nullable().optional() }).safeParse(req.body);
+    const body = z.object({ environment: z.enum(['demo', 'test', 'prod']), partnerToken: z.string().trim().min(8).max(500).nullable().optional() }).safeParse(req.body);
     if (!body.success) throw d.makeError(400, 'VALIDATION', `${body.error.issues[0]?.path.join('.') || 'so\'rov'}: ${body.error.issues[0]?.message}`);
     const b = body.data;
     await db.tx(async (q) => {
@@ -362,7 +373,7 @@ export function registerDidoxRoutes(d: DidoxRoutesDeps): void {
     if (!s?.partnerToken) throw d.makeError(503, 'DIDOX_NOT_CONFIGURED', 'Markaziy serverda Didox ulanishi hali sozlanmagan. Xizmat ko\'rsatuvchiga murojaat qiling');
     rateCheck(ctx.id);
 
-    const opContext: DidoxOpContext = { tenantTin: access.tin, request: (call) => didoxRequest(d.fetchImpl, s.baseUrl, s.partnerToken!, call) };
+    const opContext: DidoxOpContext = { tenantTin: access.tin, request: (call) => didoxRequest(s.environment === 'demo' ? demoFetch : d.fetchImpl, s.baseUrl, s.partnerToken!, call) };
     const docId = (parsed.data as { id?: string }).id ?? null;
     try {
       const data = await (def.run as (c: DidoxOpContext, b: unknown) => Promise<unknown>)(opContext, parsed.data);

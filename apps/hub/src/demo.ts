@@ -20,7 +20,7 @@ const secrets = JSON.parse(readFileSync(secretsFile, 'utf8')) as { jwtSecret: st
 
 const db = await createPgliteDb(join(dataDir, 'pglite'));
 await migrateHub(db);
-const hub = await buildHub(db, { ...secrets, tokenTtlSeconds: 8 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/], logger: false });
+const hub = await buildHub(db, { ...secrets, tokenTtlSeconds: 8 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/], logger: false, didoxDemoFallback: true });
 const uiServed = await serveUi(hub.http, join(here, '..', '..', 'operator', 'dist'));
 const { seeded, token } = await seedHubDemo(hub, db);
 

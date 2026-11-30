@@ -37,6 +37,27 @@ sinov muhitiga kirish hali yo'q. Pastdagi «Haqiqiy tekshiruvda nima ko'riladi»
 - **8-qoida:** Didox internet talab qiladi va markaz orqali ishlaydi; markaz yoki internet bo'lmasa qo'lda kirim va JSON yuklash
   ishlayveradi. Tarmoq so'rovlari baza tranzaksiyasidan tashqarida.
 
+## Namoyish rejimi (soxta Didox) — token olinguncha (Aziz so'rovi, 2026-11-30)
+
+Markaziy serverda uchinchi muhit — `demo` (`apps/hub/src/didox-demo.ts`): markaz ichidagi soxta Didox. Tashqariga hech qanday so'rov
+yuborilmaydi, hamkorlik tokeni kerak emas, imzo va parol tekshirilmaydi va saqlanmaydi. Butun oqim ishlaydi: kirish (haqiqiy E-IMZO
+kaliti bilan ham — imzo qo'yiladi, lekin hech qayerga ketmaydi), ro'yxat, ko'rish, PDF («NAMOYISH - HAQIQIY HUJJAT EMAS»), kirim,
+qabul qilish, rad etish.
+
+- **Qanday yoqiladi:** operator paneli → «Didox (EHF)» → «Ulanishni sozlash» → «Namoyish». `pnpm demo:hub` da sozlama hali
+  saqlanmagan bo'lsa avtomatik namoyish (`didoxDemoFallback`); ishchi markazda (`main.ts`) bunday standart YO'Q — u yerda sozlanmagan
+  Didox `DIDOX_NOT_CONFIGURED` beradi, dorixonalarga soxta hujjat bormaydi.
+- **Namunalar** (har bir dorixona STIR i uchun alohida, xotirada; markaz qayta ishga tushsa boshlang'ich holatga qaytadi):
+  NAMOYISH-001 va -002 — imzo kutmoqda (farm HF, namoyish tugunidagi tovarlarga MXIK/shtrix-kod bo'yicha avtomatik bog'lanadi),
+  -003 — imzolangan, -004 — rad etilgan, -005 — xizmat uchun HF (tovarsiz, «Tovarsiz hujjat» bilan qabul qilinadi), bitta TTN
+  (ro'yxatda bor, tugun uni o'tkazib yuboradi). Yetkazib beruvchilar — namoyish tugunidagi hamkorlar (STIR 300000002–5).
+- **Belgilash:** tugun kirishda markazdan muhitni oladi (`edo_connections.environment`), har bir olingan hujjatga yozadi
+  (`edo_documents.environment`, migratsiya `007_edo_environment.sql`). Panelda: qizil «NAMOYISH REJIMI» banneri, ro'yxatda va hujjatda
+  «NAMOYISH» belgisi; operator panelida ham qizil banner.
+- **Haqiqiy muhitga o'tish:** operator «Sinov muhiti»/«Ishchi muhit» ni tanlaydi (saqlangan token o'chmaydi). Namoyish seansi haqiqiy
+  Didox'da yaroqsiz → dorixonadan qayta kirish so'raladi. Namoyish hujjatlari bazada qoladi va «NAMOYISH» belgisi bilan ko'rinadi.
+- **Diqqat:** namoyish hujjatidan kirim qilinsa, tovar omborga haqiqatan qo'shiladi — faqat sinov/namoyish bazasida.
+
 ## Dorixona tomonidagi oqim (panel → «EHF (Didox)»)
 
 1. **Kirish** — «Didox'ga kirish»: E-IMZO kaliti (.pfx yoki USB token) yoki Didox paroli.

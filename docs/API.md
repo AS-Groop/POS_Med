@@ -127,7 +127,7 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
 | `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |
 | `POST /node/didox/:op` | tugun | Didox shlyuzi: `timestamp`, `login`, `list`, `get`, `documentBase64`, `toSign`, `joinSignatures`, `sign`, `reject`, `pdf` → `{ data, environment }`. Hamkorlik tokeni markazda qo'shiladi; kirish faqat dorixona STIR i nomidan; obuna (EHF moduli) tekshiriladi; tugunga 120 so'rov/daqiqa |
-| `GET /didox/settings` · `PUT /didox/settings` `{ environment: 'test'\|'prod', partnerToken? (null — o'chirish) }` | operator · admin | Didox ulanishi va oylik foydalanish; token qaytarilmaydi |
+| `GET /didox/settings` · `PUT /didox/settings` `{ environment: 'demo'\|'test'\|'prod', partnerToken? (null — o'chirish) }` | operator · admin | Didox ulanishi va oylik foydalanish; token qaytarilmaydi |
 
 ## Kassa lokal API: jurnal, kassa, smena, ro'yxat
 
