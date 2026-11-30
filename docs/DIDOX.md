@@ -85,6 +85,24 @@ sodda va markazga yuk tushmaydi, lekin token har bir dorixona kompyuterida turad
 Didox akkaunt menejeridan so'raladigan savollar: token bitta integratorgami yoki har bir mijozga alohidami; IP ga bog'lanadimi;
 so'rovlar chegarasi; to'lov kimdan olinadi (bizdanmi, dorixonaning Didox tarifidanmi); mijoz kompyuterida saqlashga ruxsat bormi.
 
+## Didox vakilidan olingan hujjatlar (2026-11-30)
+
+Aziz Didox vakilidan ikki fayl oldi (repoda saqlanmaydi): API ga kirish arizasi shakli va 2026-yilgi tijorat taklifi.
+
+**Ariza shakli.** Tashkilot rekvizitlari, integratsiya maqsadi, hujjat turlari, oyiga taxminiy hujjatlar soni, hisob tizimi, mas'ul shaxs
+va alohida sinov hamda ishchi muhit uchun IP manzil so'raladi. Xulosa (shakldan chiqarilgan, Didox matnida to'g'ridan-to'g'ri aytilmagan):
+kirish IP manzilga bog'lanadi → token faqat markaziy serverda turishi kerak, tugunlar markaz orqali so'raydi. Yuqoridagi tavsiya shu bilan
+tasdiqlanadi; markaziy serverga o'zgarmas (statik) IP kerak.
+
+**Tijorat taklifi.** Narxlar bu yerga ATAYLAB yozilmagan (Aziz qarori, 2026-11-30: Didox'ning shaxsiy taklifi repoga chiqarilmaydi) —
+fayl Azizda. Taklif muddati 30.09.2026 da tugagan, narxlarni qayta tasdiqlatish kerak. Tuzilishi: API ga kirish uchun oylik to'lov
+(«bitta tashkilotga», so'rovlar chegarasi bilan, sinov muhiti kiradi), webhook alohida xizmat, chiquvchi hujjatlar hujjat boshiga.
+Bizga hozir faqat API ga kirish kerak (kiruvchi hisob-fakturalarni o'qish); kiruvchi hujjat uchun hujjat boshiga to'lov taklifda yo'q;
+webhook shart emas — ro'yxatni vaqti-vaqti bilan so'rash yetadi.
+
+**Didox'dan aniqlanishi kerak:** «bitta tashkilot» — biz (integrator)mi yoki har bir dorixona STIRimi (ikkinchisi bo'lsa to'lov har bir
+dorixonaga alohida — obuna narxiga ta'sir qiladi); so'rovlar chegarasi tokengami yoki tashkilotgami; joriy narxlar.
+
 ## Hozir ishlaydigan yo'l
 
 Didox kabinetidan yuklab olingan hisob-faktura JSON faylini panelda «EHF (Didox)» bo'limiga qo'lda yuklash va undan kirim qoralamasi
