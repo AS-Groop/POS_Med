@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPgliteDb } from '@pos-med/db';
 import { buildHub, migrateHub } from './app.ts';
+import { loadHubCatalog } from './catalog.ts';
 import { HUB_DEMO, seedHubDemo } from './seed.ts';
 import { serveUi } from './static.ts';
 
@@ -20,9 +21,11 @@ const secrets = JSON.parse(readFileSync(secretsFile, 'utf8')) as { jwtSecret: st
 
 const db = await createPgliteDb(join(dataDir, 'pglite'));
 await migrateHub(db);
+await loadHubCatalog(db);
 const hub = await buildHub(db, { ...secrets, tokenTtlSeconds: 8 * 3600, corsOrigins: [/^http:\/\/(127\.0\.0\.1|localhost):\d+$/], logger: false, didoxDemoFallback: true });
 const uiServed = await serveUi(hub.http, join(here, '..', '..', 'operator', 'dist'));
 const { seeded, token } = await seedHubDemo(hub, db);
+hub.telegram.start();
 
 const port = Number(process.env.PORT ?? 3100);
 await hub.http.listen({ port, host: '127.0.0.1' });
@@ -47,6 +50,7 @@ const keepAliveTimer = setInterval(keepAlive, 60_000);
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     clearInterval(keepAliveTimer);
+    hub.telegram.stop();
     await hub.http.close();
     await db.close();
     process.exit(0);

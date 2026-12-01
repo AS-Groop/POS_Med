@@ -7,7 +7,9 @@
  */
 import type { Db } from '@pos-med/db';
 import { addDays } from '@pos-med/domain';
+import { demoPriceCatalog } from '../../server/src/seed.ts';
 import type { Hub } from './app.ts';
+import { writeXlsx } from './xlsx.ts';
 
 export const HUB_DEMO = {
   operator: { login: 'operator', password: 'Operator-2026' },
@@ -71,8 +73,8 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
 
   const plan: Record<string, string> = {};
   plan.boshlangich = (await call('POST', '/plans', { code: 'boshlangich', name: 'Boshlang\'ich', priceMonth: 300_000_00, modules: [], maxRegisters: 1, maxBranches: 1 }, auth)).id;
-  plan.standart = (await call('POST', '/plans', { code: 'standart', name: 'Standart', priceMonth: 600_000_00, modules: ['edo', 'reports'], maxRegisters: 3, maxBranches: 1 }, auth)).id;
-  plan.tarmoq = (await call('POST', '/plans', { code: 'tarmoq', name: 'Tarmoq', priceMonth: 1_500_000_00, modules: ['edo', 'reports', 'multi_branch'], maxRegisters: 20, maxBranches: 10 }, auth)).id;
+  plan.standart = (await call('POST', '/plans', { code: 'standart', name: 'Standart', priceMonth: 600_000_00, modules: ['edo', 'reports', 'orders'], maxRegisters: 3, maxBranches: 1 }, auth)).id;
+  plan.tarmoq = (await call('POST', '/plans', { code: 'tarmoq', name: 'Tarmoq', priceMonth: 1_500_000_00, modules: ['edo', 'reports', 'multi_branch', 'orders'], maxRegisters: 20, maxBranches: 10 }, auth)).id;
   const old = await call('POST', '/plans', { code: 'eski-2025', name: 'Eski tarif (2025)', priceMonth: 250_000_00, modules: ['reports'], maxRegisters: 2, maxBranches: 1 }, auth);
   await call('PUT', `/plans/${old.id}`, { code: 'eski-2025', name: 'Eski tarif (2025)', priceMonth: 250_000_00, modules: ['reports'], maxRegisters: 2, maxBranches: 1, active: false }, auth);
   const price: Record<string, number> = { boshlangich: 300_000_00, standart: 600_000_00, tarmoq: 1_500_000_00 };
@@ -80,6 +82,7 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
   // Haqiqiy namoyish tuguni ulanadigan dorixona: sinov muddati.
   await call('POST', '/tenants', { ...HUB_DEMO.tenant, contactName: 'Karimov Anvar', phone: '+998 90 000 00 00', address: 'Toshkent sh., Namuna ko\'chasi 1', planId: plan.standart, trialDays: 14 }, auth);
 
+  const nodeTokens: Record<string, string> = {};
   for (const t of TENANTS) {
     const created = await call('POST', '/tenants', { name: t.name, tin: t.tin, contactName: t.contact, phone: t.phone, address: t.address, planId: plan[t.plan], trialDays: 14, note: t.note ?? null }, auth);
     for (const [monthsAgo, months] of t.payments ?? []) {
@@ -99,6 +102,7 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
       }
       const { code } = await call('POST', `/nodes/${nodeIds[i]}/enroll-code`, undefined, auth);
       const enrolled = await call('POST', '/node/enroll', { code, tin: t.tin, appVersion: n.version ?? '0.1.0' });
+      if (i === 0) nodeTokens[t.tin] = enrolled.token as string;
       const seen = new Date(Date.now() - n.silentMinutes * 60_000);
       await call('POST', '/node/heartbeat', {
         appVersion: n.version ?? '0.1.0',
@@ -118,5 +122,80 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
     }
     if (t.status) await call('PATCH', `/tenants/${created.id}`, { status: t.status.value, statusReason: t.status.reason }, auth);
   }
+  await seedOrdersDemo(call, auth, nodeTokens);
   return { seeded: true, token };
+}
+
+/* ------------------------------------------------------------------ distribyutorlar, prays-listlar, buyurtmalar */
+
+/**
+ * Distribyutorlar — namoyish tugunidagi hamkorlar bilan bir xil STIR (300000002–5): buyurtmadan kirim qilinganda yetkazib beruvchi
+ * to'g'ri topiladi. Prays-listlar namoyish tovarlari (shtrix-kod, MXIK) bo'yicha; bir nechta qator ataylab shtrix-kodsiz
+ * (operator bog'lashini ko'rsatish uchun). Telegram — namoyish rejimi (xabarlar operator panelida, tashqariga hech narsa ketmaydi).
+ */
+async function seedOrdersDemo(call: <T = any>(method: string, url: string, body?: unknown, auth?: string) => Promise<T>, auth: string, nodeTokens: Record<string, string>) {
+  const catalog = demoPriceCatalog();
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648);
+  const year = new Date().getFullYear();
+  const dists = [
+    { name: 'Namuna Farm Savdo MChJ', tin: '300000002', phone: '+998 71 000 00 02', minOrderAmount: 500_000_00, markup: 1.0, share: 0.9, contacts: ['Sardor Aliyev', 'Kamola Tosheva'] },
+    { name: 'Sinov Pharm Distribyutsiya MChJ', tin: '300000003', phone: '+998 71 000 00 03', minOrderAmount: 0, markup: 0.97, share: 0.7, contacts: ['Javohir Ergashev'] },
+    { name: 'Misol Healthcare Trade MChJ', tin: '300000004', phone: '+998 66 000 00 04', minOrderAmount: 1_000_000_00, markup: 1.04, share: 0.5, contacts: ['Dilnoza Rahimova'], clientsOnly: true },
+    { name: 'Namuna Med Ta\'minot MChJ', tin: '300000005', phone: null, minOrderAmount: 0, markup: 1, share: 0, contacts: [] },
+  ];
+  const ids: string[] = [];
+  for (const d of dists) {
+    const id = (await call('POST', '/distributors', {
+      name: d.name, tin: d.tin, phone: d.phone, minOrderAmount: d.minOrderAmount, visibility: d.clientsOnly ? 'clients' : 'all', responseMinutes: 60,
+      licenseNo: `FL-${d.tin.slice(-4)}`, licenseUntil: `${year + 2}-06-30`,
+    }, auth)).id as string;
+    ids.push(id);
+    for (const fullName of d.contacts) {
+      const c = await call('POST', `/distributors/${id}/contacts`, { fullName }, auth);
+      const link = await call('POST', `/contacts/${c.id}/link-code`, undefined, auth);
+      await call('POST', '/telegram/demo/message', { text: `/start ${link.code}`, name: fullName }, auth);
+    }
+    if (d.share > 0) {
+      const rows: (string | number | null)[][] = [[`${d.name} — prays-list`], [`Sana: ${new Date().toLocaleDateString('ru-RU')}`], [], ['Код', 'Наименование', 'Производитель', 'Штрих-код', 'ИКПУ', 'Цена', 'Срок годности', 'Остаток']];
+      catalog.forEach((x, i) => {
+        if (rnd() > d.share) return;
+        const price = Math.round((x.purchase / 100) * d.markup * (0.95 + rnd() * 0.1) / 10) * 10;
+        const noBarcode = i % 11 === 3; // shtrix-kodsiz va MXIKsiz qator — operator bog'laydi
+        const month = 1 + Math.floor(rnd() * 12);
+        rows.push([`${d.tin.slice(-1)}${String(i + 1).padStart(4, '0')}`, x.name, x.maker, noBarcode ? '' : x.gtin, noBarcode ? '' : x.mxik, price, `${String(month).padStart(2, '0')}.${year + 1 + (i % 2)}`, Math.floor(rnd() * 400) + (i % 9 === 0 ? 0 : 5)]);
+      });
+      const fileBase64 = writeXlsx(rows).toString('base64');
+      const preview = await call('POST', `/distributors/${id}/price-lists/preview`, { fileBase64 }, auth);
+      await call('POST', `/distributors/${id}/price-lists`, { fileBase64, fileName: `prays-${d.tin}.xlsx`, mapping: preview.mapping }, auth);
+    }
+  }
+  // Mijozlar ro'yxati: «Misol Healthcare» faqat ikki dorixonaga ko'rinadi (biri — namoyish tuguni dorixonasi).
+  const tenants = (await call<{ items: { id: string; tin: string }[] }>('GET', '/tenants', undefined, auth)).items;
+  await call('PUT', `/distributors/${ids[2]}/clients`, { tenantIds: tenants.filter((t) => ['300000001', '301100221'].includes(t.tin)).map((t) => t.id) }, auth);
+
+  // Sun'iy dorixonalardan bir nechta buyurtma (turli holatda) — operator panelida kuzatuvni ko'rsatish uchun.
+  const node = (tin: string) => `Node ${nodeTokens[tin]}`;
+  const orders: { tin: string; dist: number; take: number[]; action?: 'accept' | 'reject' | 'ship'; comment?: string }[] = [
+    { tin: '301100221', dist: 0, take: [0, 3, 5, 8, 12], action: 'accept', comment: 'Ertaga 10:00 gacha yetkazamiz' },
+    { tin: '301100221', dist: 1, take: [1, 2, 9], action: 'ship' },
+    { tin: '302200332', dist: 0, take: [4, 6, 7, 10, 14, 15], action: 'reject', comment: 'Omborda qolmagan, ertaga yangi prays' },
+    { tin: '302200332', dist: 1, take: [11, 13] },
+  ];
+  let no = 100;
+  for (const o of orders) {
+    if (!nodeTokens[o.tin]) continue;
+    const offers = (await call<{ items: { priceItemId: string; distributorId: string }[] }>('POST', '/node/orders/offers', { mxik: catalog.map((c) => c.mxik), gtin: catalog.map((c) => c.gtin) }, node(o.tin))).items.filter((x) => x.distributorId === ids[o.dist]);
+    const lines = o.take.map((k) => offers[k]).filter(Boolean).map((x, k) => ({ priceItemId: x!.priceItemId, qty: 20 + k * 10 }));
+    if (!lines.length) continue;
+    no += 1;
+    const r = await call('POST', '/node/orders/submit', { clientOrderId: crypto.randomUUID(), number: `B-${String(no).padStart(5, '0')}`, distributorId: ids[o.dist], branchName: 'Markaziy filial', contactName: 'Mudir', lines }, node(o.tin));
+    if (!o.action) continue;
+    const msgs = (await call<{ items: { id: number; orderId: string; kind: string; buttons: { data: string }[][] | null }[] }>('GET', `/telegram/messages?orderId=${r.id}`, undefined, auth)).items.filter((m) => m.kind === 'order');
+    const first = msgs[0];
+    if (!first) continue;
+    await call('POST', '/telegram/demo/press', { messageId: first.id, data: `o:${o.action === 'ship' ? 'accept' : o.action}:${r.id}` }, auth);
+    if (o.action === 'ship') await call('POST', '/telegram/demo/press', { messageId: first.id, data: `o:ship:${r.id}` }, auth);
+    if (o.comment) await call('POST', '/telegram/demo/message', { replyTo: first.id, text: o.comment }, auth);
+  }
 }

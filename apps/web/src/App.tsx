@@ -6,6 +6,7 @@ import { AdminPage } from './pages/Admin.tsx';
 import { AlertsPage, AuditPage, Dashboard } from './pages/Dashboard.tsx';
 import { DocumentEditor, DocumentsPage } from './pages/Documents.tsx';
 import { EdoPage } from './pages/Edo.tsx';
+import { OrdersPage } from './pages/Orders.tsx';
 import { PartnersPage, ProductsPage } from './pages/Catalog.tsx';
 import { ReportsPage, SalesPage } from './pages/Sales.tsx';
 import { StockPage } from './pages/Stock.tsx';
@@ -22,6 +23,7 @@ const ROUTES: Route[] = [
   { path: 'bosh', label: 'Bosh sahifa', group: '', permission: 'stock.read', render: (s) => <Dashboard session={s} /> },
   { path: 'kirim', label: 'Kirim', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="receipt" id={p} /> : <DocumentsPage session={s} kind="receipt" />) },
   { path: 'ehf', label: 'EHF (Didox)', group: 'Ombor', permission: 'edo.use', render: (s) => <EdoPage session={s} /> },
+  { path: 'buyurtma', label: 'Buyurtma (distribyutor)', group: 'Ombor', permission: 'orders.use', render: (s) => <OrdersPage session={s} /> },
   { path: 'qoldiq', label: 'Qoldiq va narxlar', group: 'Ombor', permission: 'stock.read', render: (s) => <StockPage session={s} /> },
   { path: 'kochirish', label: 'Ko\'chirish', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="transfer" id={p} /> : <DocumentsPage session={s} kind="transfer" />) },
   { path: 'chiqarish', label: 'Hisobdan chiqarish', group: 'Ombor', permission: 'stock.read', render: (s, p) => (p ? <DocumentEditor session={s} kind="write_off" id={p} /> : <DocumentsPage session={s} kind="write_off" />) },
@@ -84,8 +86,8 @@ export function App() {
   if (!session) return <Login onDone={load} />;
 
   // Tarifga kirmaydigan bo'limlar menyuda ko'rsatilmaydi.
-  const lacks = (module: 'edo' | 'reports') => Boolean(session.license && !session.license.modules.includes(module));
-  const routes = ROUTES.filter((r) => allowed(session, r.permission) && !(r.path === 'ehf' && lacks('edo')) && !(r.path === 'hisobotlar' && lacks('reports')));
+  const lacks = (module: 'edo' | 'reports' | 'orders') => Boolean(session.license && !session.license.modules.includes(module));
+  const routes = ROUTES.filter((r) => allowed(session, r.permission) && !(r.path === 'ehf' && lacks('edo')) && !(r.path === 'buyurtma' && lacks('orders')) && !(r.path === 'hisobotlar' && lacks('reports')));
   const route = routes.find((r) => r.path === path) ?? routes[0]!;
   const groups = [...new Set(routes.map((r) => r.group))];
 

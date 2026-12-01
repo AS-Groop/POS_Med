@@ -207,6 +207,14 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
     const read = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     if (path.startsWith('/reports')) return license.assert('reports');
     if (read) return;
+    if (path.startsWith('/orders')) {
+      // Buyurtma holatini yangilash — o'qish (hech qachon yopilmaydi); bekor qilish — oddiy yozish; kirim — `receive`;
+      // narx so'rash, qoralama va yuborish — tarifdagi `orders` moduli (docs/BUYURTMA.md).
+      if (path === '/orders/refresh') return;
+      if (path.endsWith('/cancel')) return license.assert('write');
+      if (path.endsWith('/create-receipt')) return license.assert('receive');
+      return license.assert('orders');
+    }
     await license.assert(path.startsWith('/edo') ? 'edo' : 'write');
   });
 

@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPgDb } from '@pos-med/db';
 import { buildHub, hubConfigFromEnv, migrateHub } from './app.ts';
+import { loadHubCatalog } from './catalog.ts';
 import { serveUi } from './static.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -26,13 +27,18 @@ if (!https && !['127.0.0.1', 'localhost', '::1'].includes(host)) {
   console.warn("DIQQAT: markaz HTTPS siz tashqi manzilda tinglayapti. Ishchi muhitda TLS_CERT_FILE/TLS_KEY_FILE bering yoki teskari proksi ishlating.");
 }
 
+const catalog = await loadHubCatalog(db);
+if (catalog.status === 'loaded') console.log(`Dorilar ma'lumotnomasi yuklandi: ${catalog.rows} ta MXIK`);
 const hub = await buildHub(db, { ...hubConfigFromEnv(), https });
+// Telegram bot: chiquvchi navbat va (webhook bo'lmasa) long-polling.
+hub.telegram.start();
 await serveUi(hub.http, join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'operator', 'dist'));
 const port = Number(process.env.PORT ?? 3100);
 await hub.http.listen({ port, host });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
+    hub.telegram.stop();
     await hub.http.close();
     await db.close();
     process.exit(0);

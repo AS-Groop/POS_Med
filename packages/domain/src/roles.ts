@@ -30,6 +30,7 @@ export const PERMISSIONS = [
   'reports.read',
   'edo.use',
   'edo.sign', // kiruvchi EHF ni Didox'da qabul qilish yoki rad etish (E-IMZO imzosi bilan)
+  'orders.use', // distribyutor narxlarini ko'rish, buyurtma tuzish va yuborish
   'audit.read',
   'recall.manage', // seriyani bloklash
 ] as const;
@@ -49,6 +50,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'stock.move',
     'stock.inventory',
     'edo.use',
+    'orders.use',
   ],
   accountant: ['catalog.read', 'stock.read', 'sales.read', 'reports.read', 'edo.use', 'edo.sign', 'audit.read'],
   viewer: ['catalog.read', 'stock.read', 'sales.read', 'reports.read'],

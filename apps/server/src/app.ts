@@ -9,6 +9,7 @@ import { registerDashboardRoutes } from './modules/dashboard.ts';
 import { registerDocumentRoutes } from './modules/documents.ts';
 import { registerEdoRoutes } from './modules/edo.ts';
 import { registerMarkirovkaRoutes } from './modules/markirovka.ts';
+import { registerOrderRoutes } from './modules/orders.ts';
 import { registerPosRoutes } from './modules/pos.ts';
 import { registerWarehouseRoutes } from './modules/warehouse.ts';
 
@@ -26,6 +27,7 @@ export async function buildApp(db: Db, config: AppConfig): Promise<App> {
   registerPosRoutes(app);
   registerEdoRoutes(app);
   registerMarkirovkaRoutes(app);
+  registerOrderRoutes(app);
   return app;
 }
 

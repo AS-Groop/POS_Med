@@ -32,6 +32,10 @@ pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
   kislotasi, Shprits, Vitamin D3) kodsiz sotiladi. Markirovkali dorini sotish uchun boshqaruv panelida Kirim → o'tkazilgan hujjat →
   qatordagi «Kodlar» tugmasini bosing, ro'yxat OXIRIDAGI kodlardan birini nusxalab (ular hali sotilmagan), kassaning qidiruv maydoniga
   joylang va Enter bosing. Kodni qo'lda terishda ajratuvchi belgi o'rniga `<GS>` yozish mumkin.
+- **Distribyutorlarga buyurtma** (namoyish): operator panelida «Distribyutorlar», «Buyurtmalar», «Telegram bot» (namoyish rejimi —
+  xabarlar shu yerda, menejer tugmalari shu yerdan bosiladi). Tugun markazga ulangach boshqaruv panelida «Buyurtma (distribyutor)».
+  Diqqat: `apps/hub/data` 2026-12-01 dan oldin yaratilgan bo'lsa, distribyutorlar namoyishi yaratilmaydi (seed faqat yangi bazada) —
+  ko'rish uchun ajratilgan muhit: `pnpm exec tsx scripts/sandbox-orders.mts` (tartibi fayl boshida; markaz 3119, tugun 3029, xotirada).
 - Ma'lumotlar: `apps/hub/data/`, `apps/server/data/`, `apps/pos/data/` — uchalasi git'ga tushmaydi.
   Noldan boshlash uchun shu papkalarni o'chiring (kassa bazasi bilan birga faollashtirish, tugun bazasi bilan birga ulanish ham o'chadi).
 - Qo'llanmalarni PDF qilish: `node scripts/qollanma-pdf.mjs` → `docs/qollanma/pdf/` (git'ga kiritilmaydi, istalgan payt qayta yaratiladi).
@@ -83,6 +87,10 @@ Birinchi administrator: `POST /setup`. HTTPS shart — tugunlar internet orqali 
 yoki `TLS_CERT_FILE` + `TLS_KEY_FILE` (PEM) bering (server o'zi HTTPS), yoki standart `HOST=127.0.0.1` da qoldirib oldiga teskari proksi
 (nginx/Caddy, Let's Encrypt) qo'ying. HTTPS siz tashqi manzilda tinglasa server ogohlantiradi. Bazani kunlik zaxiralang:
 unda to'lovlar tarixi, litsenziya kaliti va barcha dorixonalar nusxasi bor.
+
+Telegram bot (buyurtmalar, docs/BUYURTMA.md): operator panelida «Telegram bot» → «Sozlash» (BotFather tokeni). Webhook uchun
+`HUB_PUBLIC_URL=https://<markaz domeni>` muhit o'zgaruvchisi kerak; bo'lmasa «long-polling» (markaz Telegram'ga o'zi ulanadi).
+Markazda dorilar ma'lumotnomasi `apps/server/reference/` dan ishga tushishda yuklanadi (prays qatorlarini bog'lash uchun).
 
 ## Tugunni PostgreSQL bilan ishga tushirish (ilgari "ishchi server")
 

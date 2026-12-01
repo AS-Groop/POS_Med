@@ -14,13 +14,14 @@
  */
 
 /** Tarif bilan yoqiladigan qo'shimcha modullar. Kassa va ombor asosi har doim bor. */
-export const LICENSE_MODULES = ['edo', 'reports', 'multi_branch'] as const;
+export const LICENSE_MODULES = ['edo', 'reports', 'multi_branch', 'orders'] as const;
 export type LicenseModule = (typeof LICENSE_MODULES)[number];
 
 export const LICENSE_MODULE_LABELS_UZ: Record<LicenseModule, string> = {
   edo: 'EHF (Didox) orqali kirim',
   reports: 'Hisobotlar',
   multi_branch: 'Bir nechta filial',
+  orders: 'Distribyutorlarga buyurtma',
 };
 
 export interface LicensePayload {
@@ -69,7 +70,7 @@ export interface LicenseStatus {
 }
 
 /** Litsenziyaga bog'liq imkoniyatlar. `read` va `export` hech qachon yopilmaydi. */
-export type LicenseCapability = 'sell' | 'write' | 'receive' | 'edo' | 'reports' | 'read' | 'export';
+export type LicenseCapability = 'sell' | 'write' | 'receive' | 'edo' | 'reports' | 'orders' | 'read' | 'export';
 
 export const LICENSE_WARN_DAYS = 7;
 const DAY = 86_400_000;
@@ -145,13 +146,15 @@ export function licenseAllows(status: LicenseStatus, capability: LicenseCapabili
       return full && status.modules.includes('edo');
     case 'reports':
       return full && status.modules.includes('reports');
+    case 'orders':
+      return full && status.modules.includes('orders');
   }
 }
 
 /** Imkoniyat yopiq bo'lsa foydalanuvchiga ko'rsatiladigan sabab. */
 export function licenseDenialMessage(status: LicenseStatus, capability: LicenseCapability): string {
   const full = status.stage === 'active' || status.stage === 'grace';
-  if (full && (capability === 'edo' || capability === 'reports')) {
+  if (full && (capability === 'edo' || capability === 'reports' || capability === 'orders')) {
     return `Bu bo'lim tarifingizga kirmaydi (${LICENSE_MODULE_LABELS_UZ[capability]}).`;
   }
   return status.message;

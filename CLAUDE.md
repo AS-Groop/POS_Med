@@ -48,6 +48,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    Imzo faqat brauzerda (apps/web/src/eimzo.ts). EHF qabul qilish — kirim o'tkazilgandan keyin. Sinalmagan joylar: `docs/DIDOX.md`.
    Namoyish rejimi (`environment = 'demo'`, apps/hub/src/didox-demo.ts) — soxta Didox; uning hujjatlari har joyda «NAMOYISH» deb belgilanadi.
    Ishchi markazda namoyish standart bo'lmaydi (`didoxDemoFallback` faqat `demo.ts` da).
+15. **Distribyutorlarga buyurtma: buyurtma va prays markazda, Telegram faqat aloqa kanali** (docs/BUYURTMA.md). Bot tokeni faqat markazda
+   (`telegram_settings`, shifrlangan). Tugun markazga faqat `HubOrders` (apps/server/src/orders/hub.ts) → `POST /node/orders/:op` orqali.
+   Buyurtma faqat joriy praysdan, narx muzlatiladi; Telegram tugmasini faqat shu distribyutorning bog'langan xodimi bosa oladi. Excel
+   o'qish/yozish — `apps/hub/src/xlsx.ts` (kutubxonasiz, cheklovlar bilan). Namoyish rejimida (`mode = 'demo'`) tashqariga hech narsa ketmaydi.
 13. **Kassa lokal bazasini faqat `Store` orqali o'zgartiring** (virtual kassa talabi: tashqi o'zgartirish → avtomatik blok, `docs/XAVFSIZLIK.md`).
    Xavfsizlikka ta'sir qiladigan yangi meta kalit → `store.ts` dagi `SEALED_META` ga; faqat sinxron bilan o'zgaradigan yangi jadval →
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).
@@ -58,26 +62,29 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 
 ```
 packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, markaz ham AYNAN shu kodni ishlatadi.
-                  money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), wire (kassa↔tugun formatlari), units (tovar birliklarining standart ro'yxati)
+                  money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), orders (buyurtma), wire (kassa↔tugun formatlari), units (tovar birliklarining standart ro'yxati)
                   security (versiya, kassa seriya raqami, kirish bloki, server vaqti bilan farq)
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi, keystore (kalitlar Windows DPAPI da)   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi) + fiscalLock (nosoz/xotira/24 soat blok)
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
-                  src/edo/* (Didox — faqat markaz orqali), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
+                  src/edo/* (Didox — faqat markaz orqali), src/orders/hub.ts + src/modules/orders.ts (distribyutorlarga buyurtma), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
                   App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish, scanner.ts)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi; Dashboard.tsx — bosh sahifa (grafiklar: charts.tsx, kutubxonasiz SVG)
-apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa, Didox shlyuzi (src/didox.ts). src/app.ts, migrations/
+apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa, Didox shlyuzi (src/didox.ts),
+                  distribyutorlar/prays/buyurtmalar (src/orders.ts), Telegram bot (src/telegram.ts), Excel (src/xlsx.ts), ma'lumotnoma nusxasi (src/catalog.ts). src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner),
                   DORILAR-MALUMOTNOMASI (umumiy dorilar bazasi: manbalar, ustunlar, yangilash tartibi),
                   ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama),
                   XAVFSIZLIK (virtual kassa texnik talablari jadvali, baza himoyasi, qoldiq xavflar — ekspertiza uchun ham)
+                  BUYURTMA (distribyutorlarga buyurtma, prays-list, Telegram bot: tahlil, arxitektura, qarorlar, sinov ro'yxati)
                   DIDOX (EHF: token markazda, shlyuz, kirish/olish/qabul qilish/rad etish oqimi, E-IMZO cheklovi, haqiqiy sinov ro'yxati)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
+                  sandbox-orders.mts — markaz (3119) + tugun (3029) xotirada: buyurtma zanjirini sinash;
                   dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
                   screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
@@ -124,4 +131,4 @@ tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan key
 uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), joylashtirish (domen, sertifikat), Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, baza faylining to'liq shifrlanishi (SQLCipher). Xavfsizlik talablari (seriya raqami, bloklar, bazani tashqi
-o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.
+o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Distribyutorlarga buyurtma (prays-list markazda, Telegram bot) yozilgan, haqiqiy bot bilan sinalmagan (docs/BUYURTMA.md). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

@@ -20,6 +20,8 @@ import { canonicalJson, generateLicenseKeyPair, hashPassword, signLicense, verif
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { registerDidoxRoutes } from './didox.ts';
+import { registerOrderRoutes } from './orders.ts';
+import { TelegramGateway } from './telegram.ts';
 
 export const HUB_VERSION = '0.1.0';
 const MIGRATIONS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
@@ -38,12 +40,18 @@ export interface HubConfig {
   didoxFetch?: typeof fetch;
   /** Didox sozlanmagan bo'lsa ichki namoyish Didox'i ishlatilsinmi (faqat `pnpm demo:hub`). */
   didoxDemoFallback?: boolean;
+  /** Testlarda Telegram Bot API ga so'rovlarni soxta serverga yo'naltirish uchun. */
+  telegramFetch?: typeof fetch;
+  /** Markazning tashqi HTTPS manzili (Telegram webhook uchun), masalan https://hub.example.uz */
+  publicUrl?: string;
 }
 
 export interface Hub {
   db: Db;
   http: FastifyInstance;
   publicKey: string;
+  /** Telegram bot: fon ishlari `telegram.start()` bilan (main.ts / demo.ts), testlarda chaqirilmaydi. */
+  telegram: TelegramGateway;
 }
 
 export type OperatorRole = 'admin' | 'billing' | 'support';
@@ -562,7 +570,21 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     },
   });
 
-  return { db, http, publicKey };
+  /* ============================================================ Distribyutorlarga buyurtma va Telegram bot (orders.ts, telegram.ts) */
+
+  const telegram = new TelegramGateway({ db, secretsKey: config.secretsKey, fetchImpl: config.telegramFetch ?? fetch, now, publicUrl: config.publicUrl, log: (m) => http.log.warn(m) });
+  telegram.registerRoutes(http, op, (status, code, message) => new HubError(status, code, message), audit);
+  registerOrderRoutes({
+    http, db, telegram, now, op, node, audit,
+    makeError: (status, code, message, details) => new HubError(status, code, message, details),
+    tenantAccess: async (tenantId) => {
+      const tenant = await loadTenant(db, tenantId);
+      const status = stageOf(tenant);
+      return { name: tenant.name, tin: tenant.tin, allowed: licenseAllows(status, 'orders'), message: licenseDenialMessage(status, 'orders') };
+    },
+  });
+
+  return { db, http, publicKey, telegram };
 }
 
 export function hubConfigFromEnv(env: NodeJS.ProcessEnv = process.env): HubConfig {
@@ -570,5 +592,8 @@ export function hubConfigFromEnv(env: NodeJS.ProcessEnv = process.env): HubConfi
   const secretsKey = env.SECRETS_KEY;
   if (!jwtSecret || jwtSecret.length < 32) throw new Error('JWT_SECRET kamida 32 belgi bo\'lishi kerak');
   if (!secretsKey || !/^[0-9a-f]{64}$/i.test(secretsKey)) throw new Error('SECRETS_KEY 64 ta hex belgi bo\'lishi kerak');
-  return { jwtSecret, secretsKey, tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS ?? 8 * 3600), corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [], logger: env.LOG !== 'off' };
+  return {
+    jwtSecret, secretsKey, tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS ?? 8 * 3600), corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [], logger: env.LOG !== 'off',
+    ...(env.HUB_PUBLIC_URL ? { publicUrl: env.HUB_PUBLIC_URL.replace(/\/+$/, '') } : {}),
+  };
 }

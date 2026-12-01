@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-11-29 (xavfsizlik talablari yopilgandan keyin; batafsil `docs/XAVFSIZLIK.md`). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-12-01 (distribyutorlarga buyurtma va Telegram bot, `docs/BUYURTMA.md`). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 144 ta test (16 fayl; 2026-11-29 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 188 ta test (20 fayl; 2026-12-01 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -72,7 +72,8 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Asl Belgisi API: kalit sozlamasi, kassada sotuvdan oldin kod tekshiruvi (egalik, holat), kirimda tekshiruv (egalik, holat, muddat, seriya), quti (SSCC) kodini ochish, chek uchun `label` (31 belgi) | **Qoralama** (2026-11-28) — kod va testlar bor (soxta API bilan, 21 test), panel brauzerda soxta API bilan ko'rilgan; 2026-11-29 da **ishchi muhitda Azizning kaliti bilan qisman sinaldi**: kalit tekshiruvi, kirimdagi egalik/holat/muddat/seriya tekshiruvi haqiqiy javob bilan to'g'ri ishladi (13.2a-bo'lim); kassadagi tekshiruv, §9.4, quti kodini ochish hali sinalmagan. Kalit bo'lmasa hammasi avvalgidek ichki tekshiruv bilan ishlaydi. Tafsilot va sinov ro'yxati: `docs/ASL-BELGISI.md` 13-bo'lim |
 | Asl Belgisi: sotilgan kodni chiqarish | Fiskal chek orqali (`label`) — fiskal integratsiyaga bog'liq, **yo'q**. Cheklar qayta ishlanishini kuzatish (§11), kalitni avtomatik yangilash — **yo'q** |
 | Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan; retsept raqami chek bilan qayd qilinadi |
-| Buyurtma taklifi, buxgalteriya eksporti, Excel/1C dan import | **Yo'q** |
+| Distribyutorlarga buyurtma: buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi), markazdagi prays-listlardan takliflar, savat, qoralama (internetsiz), markaz orqali yuborish, holat, bekor qilish, buyurtmadan kirim | **Yozilgan, testlar bilan** (2026-12-01; `docs/BUYURTMA.md`). Panelda ajratilgan sinov muhitida (`scripts/sandbox-orders.mts`) brauzerda sinalgan: takliflar → savat → yuborish → operator panelida «Qabul qilish» |
+| Buxgalteriya eksporti, Excel/1C dan tovar importi | **Yo'q** |
 | Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
 | Markaziy serverga ulanish, holat yuborish, ma'lumot nusxasini yuborish | Tayyor |
 | Boshqaruv panelini tugunning o'zidan berish; CSV eksport (tovar, qoldiq, cheklar) | Tayyor |
@@ -142,6 +143,8 @@ tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'
 | Nusxadan tugunni tiklash vositasi | **Yo'q** |
 | To'lov tizimlari (Click, Payme) bilan avtomatik bog'lash, hisob-faktura chiqarish | **Yo'q** — to'lov qo'lda qayd qilinadi |
 | Xabarnomalar (muddat tugashi, tugun oflayn) — SMS/Telegram/e-pochta | **Yo'q** — faqat panelda ko'rinadi |
+| Distribyutorlar, prays-list (.xlsx/.csv, ustunlarni moslash, ma'lumotnomaga bog'lash), buyurtmalarni kuzatish | **Tayyor (test bilan)**, 2026-12-01. Prays hozircha operator yuklaydi; distribyutor o'zi yuklashi (bot/kabinet) — 2-bosqich |
+| Telegram bot: xodimni bir martalik havola bilan bog'lash, buyurtma xabari + .xlsx, «Qabul / Rad / Jo'natildi», javob izohi, navbat va qayta urinish, webhook/polling | **Yozilgan, soxta Bot API va namoyish rejimi bilan sinalgan; haqiqiy bot bilan SINALMAGAN** (token yo'q). Tekshiruv ro'yxati: `docs/BUYURTMA.md` 10-bo'lim |
 | Tugunlarga masofadan buyruq (yangilash, sozlama yuborish) | **Yo'q** |
 | Ikki bosqichli kirish (operatorlar uchun) | **Yo'q** |
 

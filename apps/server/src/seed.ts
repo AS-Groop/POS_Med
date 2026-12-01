@@ -118,6 +118,16 @@ const PRODUCTS: P[] = [
 ];
 
 /** Narxlar tiyinda: kirim = baza × 1,15 (QQS bilan); sotuv — Rx uchun chegaradan past, qolganiga 30% ustama. */
+/**
+ * Namoyish tovarlarining distribyutor prays-listi uchun ma'lumoti (markaz namoyishi — apps/hub/src/seed.ts ishlatadi):
+ * nomi, ishlab chiqaruvchi, shtrix-kod va MXIK aynan shu tugundagi kartochkalar bilan bir xil, narx — kirim narxi (tiyin).
+ */
+export function demoPriceCatalog(): { name: string; maker: string; gtin: string; mxik: string; purchase: number }[] {
+  return PRODUCTS.map((x, i) => ({
+    name: x.name, maker: x.maker, gtin: gtin14(`047800010${String(i + 1).padStart(4, '0')}`), mxik: `0300400${String(i + 1).padStart(4, '0')}000000`, purchase: prices(x).purchase,
+  }));
+}
+
 function prices(x: P) {
   const base = x.base * 100;
   const purchase = Math.round((x.base * 1.15) / 100) * 100 * 100;
