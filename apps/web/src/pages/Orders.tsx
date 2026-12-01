@@ -75,17 +75,34 @@ function PriceRange(props: { offers: Offer[] }) {
   const min = Math.min(...prices);
   const max = Math.max(...prices);
   const n = new Set(props.offers.map((o) => o.distributorId)).size;
+  // Farq foizi — faqat ko'rsatish uchun, butun sonda.
+  const pct = min > 0 ? Math.round(((max - min) * 100) / min) : 0;
   return (
-    <span>
-      <b>{money(min)}</b>{max !== min && <> – {money(max)}</>} <span className="small muted">· {n} distribyutor</span>
+    <span className="price-range">
+      <span className="price-min" title="Eng arzon">{money(min)}</span>
+      {max !== min && <>
+        <span className="muted"> – </span><span className="price-max" title="Eng qimmat">{money(max)}</span>
+        <span className="price-diff" title="Eng qimmat va eng arzon narx farqi">+{money(max - min)} ({pct}%)</span>
+      </>}
+      <span className="small muted"> · {n} distribyutor</span>
     </span>
   );
 }
+
+/** Narx rangi: eng arzon — yashil, eng qimmat — sariq, oradagilari narxiga qarab oraliq rang. */
+const priceTone = (price: number, min: number, max: number): { background: string; color: string } => {
+  const t = max > min ? Math.round(((price - min) * 100) / (max - min)) : 0;
+  return {
+    background: `color-mix(in srgb, var(--warn-soft) ${t}%, var(--ok-soft))`,
+    color: `color-mix(in srgb, var(--warn) ${t}%, var(--ok))`,
+  };
+};
 
 /** Akkordeon ichi: har bir distribyutordagi taklif, miqdor va «Savatga». */
 function OfferRows(props: { offers: Offer[]; defaultQty: number; productName: string | null; cart: CartLine[]; add: (o: Offer, qty: number, name: string | null) => void }) {
   const [qty, setQty] = useState<Record<string, number>>({});
   const cheapest = Math.min(...props.offers.map((o) => o.price));
+  const dearest = Math.max(...props.offers.map((o) => o.price));
   return (
     <table className="table offers">
       <thead><tr><th>Distribyutor</th><th>Distribyutordagi nomi</th><th className="num">Narx</th><th className="num">Qoldig'i</th><th>Muddat</th><th className="num">Qadoq</th><th /></tr></thead>
@@ -97,7 +114,7 @@ function OfferRows(props: { offers: Offer[]; defaultQty: number; productName: st
             <tr key={o.priceItemId}>
               <td><b>{o.distributorName}</b><div className="small muted">prays {dateUz(o.priceDate)}</div></td>
               <td>{o.name}<div className="small muted">{[o.manufacturer, o.code].filter(Boolean).join(' · ')}</div>{o.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</td>
-              <td className="num">{o.price === cheapest ? <span className="badge ok">{money(o.price)}</span> : money(o.price)}</td>
+              <td className="num"><span className="price-chip" style={priceTone(o.price, cheapest, dearest)} title={o.price === cheapest ? 'Eng arzon' : o.price === dearest ? 'Eng qimmat' : `Eng arzonidan +${money(o.price - cheapest)}`}>{money(o.price)}</span>{o.price > cheapest && <div className="small price-diff">+{money(o.price - cheapest)}</div>}</td>
               <td className="num">{o.stock ?? '—'}{o.stock !== null && o.stock < q && <div className="small" style={{ color: 'var(--danger)' }}>yetmaydi</div>}</td>
               <td>{monthYear(o.expiry)}</td>
               <td className="num"><input className="input" type="number" min={1} style={{ width: 80 }} value={q} onClick={(e) => e.stopPropagation()} onChange={(e) => setQty({ ...qty, [o.priceItemId]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>

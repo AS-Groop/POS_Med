@@ -230,6 +230,9 @@ Panel → «Buyurtma (distribyutor)» → «Narxlar va savat» ikki ko'rinishda;
 ma'lumot va «eng arzon – eng qimmat · N distribyutor». Qatorni bossa **akkordeon** ochiladi: har bir distribyutorning nomi (praysdagi),
 narxi (eng arzoni belgilangan), qoldig'i, muddati, prays sanasi, qadoq soni va «Savatga».
 
+Ranglar (Aziz talabi): ro'yxatda eng arzon narx — yashil, eng qimmat — sariq, farqi (so'm va %) — qizil; akkordeonda har bir
+distribyutor narxi eng arzonidan (yashil) eng qimmatigacha (sariq) narxiga qarab oraliq rangda, eng arzonidan farqi qizil bilan.
+
 - **Dorixonadagi tovarlar** — dorixonaning BARCHA faol tovarlari (qoldiq, 30 kunlik sotuv, yo'ldagi, taklif qilingan qadoq); kam qolganlari
   «Kam qolgan» belgisi bilan, defektura — «So'ralgan: N». «Faqat kam qolganlar» belgisi ixtiyoriy filtr. `GET /orders/needs` endi standart
   holda hammasini qaytaradi (`low` belgisi bilan; `onlyLow=true` — faqat kam qolganlar).
