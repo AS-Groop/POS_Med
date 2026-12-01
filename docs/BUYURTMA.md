@@ -2,7 +2,7 @@
 
 Holati (2026-12-01): **1-bosqich yozilgan va testlar bilan tekshirilgan; haqiqiy Telegram bot bilan SINALMAGAN** (bot tokeni yo'q —
 namoyish rejimida butun zanjir ishlaydi). Amalga oshirilgan qism — 9-bo'lim, haqiqiy sinov ro'yxati — 10-bo'lim.
-Azizdan kutilayotgan qarorlar — 8-bo'lim (kod tavsiya etilgan variantlar bo'yicha yozildi, boshqacha qaror bo'lsa o'zgartiriladi).
+Aziz qarorlari — 8-bo'lim (kod shularga mos).
 
 ## 1. G'oya (Aziz, 2026-12-01)
 
@@ -149,7 +149,16 @@ defektura; javob muddati va eskalatsiya.
 
 **3-bosqich:** EHF bilan avtomatik bog'lash, narx tarixi va ogohlantirishlar, reyting, API.
 
-## 8. Azizdan kutilayotgan qarorlar
+## 8. Qarorlar (Aziz, 2026-12-01)
+
+1. Prays-listni **hozircha markaziy server (operator) yuklaydi**.
+2. Narxni qaysi dorixonalar ko'rishini **markaziy server (operator) hal qiladi** — distribyutor kartochkasida «Narxlarni kim ko'radi»:
+   barcha obunachilar yoki faqat ro'yxatdagi mijozlar.
+3. Tarifda **alohida «Buyurtma» moduli**; distribyutordan haq olish **keyinroq** hal qilinadi.
+
+Kod shu qarorlarga mos (DECISIONS 38). Quyidagi asl savollar tarix uchun qoldirildi.
+
+### 8.1 Asl savollar
 
 1. Prays-listni kim yuklaydi: sizning jamoa (operator) yoki distribyutor o'zi (bot / kabinet)? Tavsiya: ikkalasi bitta import
    mexanizmi orqali; MVP — operator, keyin distribyutor o'zi.
@@ -159,8 +168,8 @@ defektura; javob muddati va eskalatsiya.
 
 ## 9. Amalga oshirilgan (1-bosqich, 2026-12-01)
 
-Qarorlar 8-bo'limdagi tavsiyalar bo'yicha qabul qilindi (Aziz boshqacha desa o'zgartiriladi): prays-listni hozircha operator yuklaydi;
-narxni obunasi bor barcha dorixonalar ko'radi, distribyutor «faqat mijozlar» rejimiga o'tkazilishi mumkin; tarifda alohida modul `orders`.
+Aziz qarorlari (8-bo'lim): prays-listni hozircha operator yuklaydi; narxni kim ko'rishini operator distribyutor kartochkasida belgilaydi
+(barcha obunachilar / faqat mijozlar); tarifda alohida «Buyurtma» moduli (`orders`).
 
 | Qism | Fayl |
 |---|---|

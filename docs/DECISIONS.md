@@ -91,17 +91,17 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     Buyurtmaning asl nusxasi va holati markaziy serverda (`orders`), Telegram bot uni yetkazadi va javobni olib keladi; bot ishlamasa buyurtma
     yo'qolmaydi. Bot tokeni faqat markazda (Didox naqshi). Menejer bir martalik havola bilan bog'lanadi (telefon raqami bilan emas).
     Buyurtma faqat joriy praysdan, narx yuborishda muzlatiladi. Yuridik hujjat — EHF (Didox).
-38. **Buyurtma 1-bosqichi tavsiya etilgan variantlar bilan qurildi; Aziz qarori kutilmoqda** (2026-12-01): prays-listni hozircha operator yuklaydi
-    (distribyutor o'zi yuklashi — 2-bosqich, o'sha import mexanizmi bilan); narxni obunasi bor barcha dorixonalar ko'radi, distribyutor
-    «faqat mijozlar» rejimiga o'tkazilishi mumkin; tarifda alohida modul `orders`. Excel o'qish/yozish tashqi kutubxonasiz (`apps/hub/src/xlsx.ts`):
+38. **Buyurtma: prays va ko'rinish markazda, alohida «Buyurtma» moduli** (Aziz qarori, 2026-12-01): prays-listni hozircha markaziy server
+    (operator) yuklaydi — distribyutor o'zi yuklashi keyinroq, o'sha import mexanizmi bilan; narxni qaysi dorixonalar ko'rishini markaziy server
+    (operator) hal qiladi — distribyutor kartochkasida «barcha obunachilar» yoki «faqat ro'yxatdagi mijozlar»; tarifda alohida «Buyurtma»
+    moduli (`orders`); distribyutordan haq olish keyinroq hal qilinadi. Excel o'qish/yozish tashqi kutubxonasiz (`apps/hub/src/xlsx.ts`):
     SheetJS ning npm versiyasi eskirgan, yangisi faqat o'z CDN idan — ta'minot zanjiri xavfi; eski .xls qo'llab-quvvatlanmaydi.
 
 36. **EHF ni Didox'da qabul qilish faqat kirim o'tkazilgandan keyin** (2026-11-30): imzo — tovarni olganini yuridik tasdiqlash. Tovarsiz hujjat (xizmat) uchun ochiq belgi bilan istisno. Yangi huquq `edo.sign` (egasi, mudir, buxgalter); omborchida yo'q.
 
 ## Azizdan kutilayotgan qarorlar
 
-- Distribyutorlarga buyurtma (`docs/BUYURTMA.md` 8-bo'lim): prays-listni kim yuklaydi; narxni kim ko'radi; alohida modulmi va
-  distribyutordan haq olinadimi. Hozirgi kod tavsiyalar bo'yicha (DECISIONS 38).
+- Distribyutordan buyurtma uchun haq olinadimi va qanday (DECISIONS 38 — keyinroq).
 
 - Didox API ga kirishni sotib olish — «bitta tashkilot» nimani anglatishi aniqlangach (`docs/DIDOX.md`).
 

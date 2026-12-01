@@ -21,7 +21,7 @@ export const LICENSE_MODULE_LABELS_UZ: Record<LicenseModule, string> = {
   edo: 'EHF (Didox) orqali kirim',
   reports: 'Hisobotlar',
   multi_branch: 'Bir nechta filial',
-  orders: 'Distribyutorlarga buyurtma',
+  orders: 'Buyurtma',
 };
 
 export interface LicensePayload {

@@ -52,7 +52,7 @@ export const STAGE: Record<string, { cls: string; label: string }> = {
   restricted: { cls: 'danger', label: 'Cheklangan' },
   suspended: { cls: 'danger', label: 'To\'xtatilgan' },
 };
-export const MODULE: Record<string, string> = { edo: 'EHF (Didox)', reports: 'Hisobotlar', multi_branch: 'Bir nechta filial', orders: 'Distribyutorlarga buyurtma' };
+export const MODULE: Record<string, string> = { edo: 'EHF (Didox)', reports: 'Hisobotlar', multi_branch: 'Bir nechta filial', orders: 'Buyurtma' };
 export const canBill = (op: Operator) => op.role === 'admin' || op.role === 'billing';
 
 /** "3 daqiqa oldin" ko'rinishidagi nisbiy vaqt. */
