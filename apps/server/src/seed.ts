@@ -438,6 +438,14 @@ export async function seedDemo(app: App): Promise<{ seeded: boolean }> {
     // Bugungi smena ochiq qoladi; bir kuni kassada 5 000 so'm kamomad chiqqan.
     if (day > 0) events.push({ kind: 'shift_closed', id: randomUUID(), shiftId, cashierId, at: at(date, '20:10:00'), countedCash: day === 5 ? cash - 5_000_00 : cash, expectedCash: cash });
   }
+  // Defektura (kassada «So'raldi»): kartochkasiz — nom bilan, ma'lumotnomadan (MXIK bilan) va hech qaysi praysda yo'q dori.
+  const asked: [number, string, string | null][] = [
+    [1, 'Sumamed 500 mg', null], [3, 'Sumamed 500 mg', null], [2, 'Seftriakson 1 g', `0300400${String(5).padStart(4, '0')}000000`],
+    [0, 'Insulin glargin 100 TB/ml', null], [4, 'Insulin glargin 100 TB/ml', null], [6, 'Insulin glargin 100 TB/ml', null],
+  ];
+  for (const [day, name, mxikCode] of asked) {
+    events.push({ kind: 'defectura', id: randomUUID(), at: at(dayIso(-day), '11:20:00'), cashierId: cashier1, productId: null, mxikCode, name });
+  }
   for (let i = 0; i < events.length; i += 100) {
     const res = await call<{ results: { status: string; error?: string }[] }>('POST', '/pos/push', { events: events.slice(i, i + 100) }, regAuth);
     const bad = res.results.find((r) => r.status !== 'accepted');

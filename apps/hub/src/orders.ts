@@ -650,6 +650,7 @@ export function registerOrderRoutes(d: OrdersDeps): void {
     catalog: z.object({
       q: z.string().trim().max(100).default(''),
       gtin: z.string().regex(/^\d{14}$/).nullable().default(null),
+      mxik: z.string().regex(/^\d{17}$/).nullable().default(null),
       page: z.number().int().min(1).max(10_000).default(1),
       pageSize: z.number().int().min(10).max(100).default(50),
     }),
@@ -731,6 +732,10 @@ export function registerOrderRoutes(d: OrdersDeps): void {
         if (body.gtin) {
           params.push(body.gtin);
           where.push(`(p.gtin = $${params.length} or c.gtin = $${params.length})`);
+        }
+        if (body.mxik) {
+          params.push(body.mxik);
+          where.push(`coalesce(p.match_mxik, p.mxik_code) = $${params.length}`);
         }
         for (const w of normalizeSearch(body.q).split(' ').filter(Boolean).slice(0, 5)) {
           params.push(`%${w}%`);

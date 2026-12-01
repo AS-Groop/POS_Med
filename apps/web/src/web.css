@@ -108,3 +108,4 @@ a.tile.link:hover { border-color: var(--border-strong); box-shadow: var(--shadow
 .price-diff { color: var(--danger); font-weight: 600; margin-left: 6px; }
 div.price-diff { margin-left: 0; }
 .price-chip { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 5px; font-variant-numeric: tabular-nums; }
+.list-title { padding: 10px 12px; border-bottom: 1px solid var(--border); }

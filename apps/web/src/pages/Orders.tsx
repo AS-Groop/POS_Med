@@ -224,15 +224,7 @@ function StockList(props: { branchId: string; distributors: Distributor[]; cart:
       </div>
       {splitNote && <div className="alert info small">{splitNote.map((t, i) => <div key={i}>{t}</div>)}</div>}
 
-      {requested.length > 0 && (
-        <div className="card stack">
-          <b>Dorixonada yo'q, lekin so'ralgan (defektura, 30 kun)</b>
-          <div className="row wrap">
-            {requested.map((r) => <button key={r.key} className="btn sm" title={`Oxirgi marta: ${dateTimeUz(r.lastAt)}`} onClick={() => props.onSearch(r.name)}>{r.name} · {r.count} marta</button>)}
-          </div>
-          <div className="small muted">Bosing — barcha distribyutorlar praysidan qidiriladi.</div>
-        </div>
-      )}
+      {requested.length > 0 && <RequestedList branchId={props.branchId} requested={requested} cart={props.cart} add={props.add} onSearch={props.onSearch} />}
 
       {needs && (
         <div className="card flush table-wrap">
@@ -268,6 +260,69 @@ function StockList(props: { branchId: string; distributors: Distributor[]; cart:
           {visible.length === 0 && <div className="empty">{onlyLow ? 'Kam qolgan tovar yo\'q.' : 'Tovar topilmadi.'}</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Dorixonada yo'q, lekin kassada so'ralgan dorilar (defektura) — buyurtma ro'yxati kabi: narx oralig'i, qatorni bossa akkordeonda
+ * distribyutorlar takliflari. Takliflar ma'lumotnomadagi MXIK bo'yicha (kassada ma'lumotnomadan tanlangan bo'lsa), aks holda nom bo'yicha.
+ */
+function RequestedList(props: { branchId: string; requested: Requested[]; cart: CartLine[]; add: (o: Offer, qty: number, name: string | null) => void; onSearch: (q: string) => void }) {
+  const [offers, setOffers] = useState<Record<string, Offer[] | null>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const list = props.requested.slice(0, 50);
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      // Bir vaqtda 5 tadan so'rov: markazni ortiqcha yuklamaslik uchun.
+      for (let i = 0; i < list.length; i += 5) {
+        const part = await Promise.all(list.slice(i, i + 5).map(async (r) => {
+          const words = r.name.replace(/[^\p{L}\p{N} -]/gu, ' ').trim().split(/\s+/).slice(0, 2).join(' ');
+          try {
+            const res = await api<{ groups: { items: Offer[] }[] }>('POST', '/orders/catalog', { branchId: props.branchId, ...(r.mxikCode ? { mxikCode: r.mxikCode } : { q: words }) });
+            return [r.key, res.groups.slice(0, 5).flatMap((g) => g.items).filter((o) => !o.annulled).sort((a, b) => a.price - b.price)] as const;
+          } catch {
+            return [r.key, []] as const;
+          }
+        }));
+        if (cancelled) return;
+        setOffers((prev) => ({ ...prev, ...Object.fromEntries(part) }));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.branchId, props.requested]);
+  return (
+    <div className="card flush table-wrap">
+      <div className="list-title"><b>Dorixonada yo'q, lekin so'ralgan (defektura, 30 kun)</b> <span className="small muted">· qatorni bosing — distribyutorlar takliflari</span></div>
+      <table className="table">
+        <thead><tr><th>So'ralgan dori</th><th className="num">So'raldi</th><th>Oxirgi marta</th><th>Narx: eng arzon – eng qimmat</th></tr></thead>
+        <tbody>
+          {list.map((r) => {
+            const items = offers[r.key];
+            const isOpen = open === r.key;
+            return (
+              <FragmentRows key={r.key}>
+                <tr className={`clickable${isOpen ? ' open' : ''}`} onClick={() => setOpen(isOpen ? null : r.key)}>
+                  <td><span className="small muted">{isOpen ? '▾' : '▸'}</span> <b>{r.name}</b> <span className="badge info">So'ralgan</span>{r.mxikCode && <div className="small muted">MXIK {r.mxikCode}</div>}</td>
+                  <td className="num">{r.count} marta</td><td className="small">{dateTimeUz(r.lastAt)}</td>
+                  <td>{items === undefined ? <span className="small muted">Yuklanmoqda…</span> : <PriceRange offers={items ?? []} />}</td>
+                </tr>
+                {isOpen && (
+                  <tr className="accordion"><td colSpan={4}>
+                    {items && items.length
+                      ? <OfferRows offers={items} defaultQty={Math.max(1, r.count)} productName={null} cart={props.cart} add={props.add} />
+                      : <div className="small muted">Prayslarda topilmadi. <button className="btn sm" onClick={() => props.onSearch(r.name)}>Boshqacha qidirish</button></div>}
+                  </td></tr>
+                )}
+              </FragmentRows>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

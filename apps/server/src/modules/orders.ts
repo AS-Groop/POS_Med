@@ -136,14 +136,14 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
    */
   http.post('/orders/catalog', async (req) => {
     const ctx = requireUser(req, 'orders.use');
-    const b = parse(z.object({ branchId: zUuid, q: z.string().max(400).default(''), page: z.number().int().min(1).max(10_000).default(1) }), req.body);
+    const b = parse(z.object({ branchId: zUuid, q: z.string().max(400).default(''), mxikCode: z.string().regex(/^\d{17}$/).nullable().default(null), page: z.number().int().min(1).max(10_000).default(1) }), req.body);
     assertBranch(ctx, b.branchId);
     const raw = b.q.trim();
     const digits = /^\d{8,14}$/.test(raw) ? raw.padStart(14, '0') : null;
     const gtin = gtinFromScan(raw) ?? (digits && isValidGtin(digits) ? digits : null);
     let res: { total: number; page: number; pageSize: number; groups: { key: string; mxikCode: string | null; gtin: string | null; items: HubOffer[] }[] };
     try {
-      res = await hub.call('catalog', gtin ? { gtin, page: b.page } : { q: raw.slice(0, 100), page: b.page });
+      res = await hub.call('catalog', b.mxikCode ? { mxik: b.mxikCode, page: b.page } : gtin ? { gtin, page: b.page } : { q: raw.slice(0, 100), page: b.page });
     } catch (err) {
       return hubError(err);
     }

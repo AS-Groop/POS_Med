@@ -236,6 +236,9 @@ distribyutor narxi eng arzonidan (yashil) eng qimmatigacha (sariq) narxiga qarab
 - **Dorixonadagi tovarlar** — dorixonaning BARCHA faol tovarlari (qoldiq, 30 kunlik sotuv, yo'ldagi, taklif qilingan qadoq); kam qolganlari
   «Kam qolgan» belgisi bilan, defektura — «So'ralgan: N». «Faqat kam qolganlar» belgisi ixtiyoriy filtr. `GET /orders/needs` endi standart
   holda hammasini qaytaradi (`low` belgisi bilan; `onlyLow=true` — faqat kam qolganlar).
+- **Dorixonada yo'q, lekin so'ralgan (defektura)** — «Dorixonadagi tovarlar» ustida xuddi shu ro'yxat ko'rinishida: so'ralgan dori, necha marta,
+  oxirgi vaqt, narx oralig'i; akkordeonda distribyutor takliflari va «Savatga» (takliflar MXIK bo'yicha — kassada ma'lumotnomadan tanlangan
+  bo'lsa, aks holda nomning birinchi ikki so'zi bo'yicha; 50 tagacha dori). Namoyish ma'lumotida 3 ta shunday dori bor.
 - **Barcha prays-listlar** — barcha (dorixonaga ko'rinadigan) distribyutorlarning joriy praysi, dorixonada hech qachon bo'lmagan dorilar ham;
   bo'sh qidiruvda hammasi (50 tadan, «Yana yuklash»). Qidiruv nom bo'yicha (lotin/kirill) yoki skaner bilan: shtrix-kod (8–14 raqam) yoki
   markirovka kodi (DataMatrix — undagi GTIN); skaner bilan bitta dori topilsa akkordeon darhol ochiladi. Guruhlash kaliti markazda:
