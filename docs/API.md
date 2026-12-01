@@ -86,7 +86,8 @@ Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_o
 |---|---|
 | `GET /orders/distributors` | Markazdan: dorixonaga ko'rinadigan distribyutorlar, prays sanasi, minimal summa, Telegram ulanganmi |
 | `POST /orders/offers {productIds[] \| q}` | Markazdan takliflar (kartochkalar MXIK/shtrix-kodi bo'yicha yoki matn) + dorixonadagi `productId` |
-| `GET /orders/needs?branchId&days=30&cover=14&all` | Lokal buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi) — internetsiz |
+| `GET /orders/needs?branchId&days=30&cover=14&onlyLow` | Dorixonaning barcha tovarlari + buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi), `low` belgisi — internetsiz |
+| `POST /orders/catalog {branchId, q, page}` | Barcha prayslar dori bo'yicha guruhlangan (eng arzon/qimmat, takliflar); `q` — nom, shtrix-kod yoki markirovka kodi |
 | `GET /orders` · `GET /orders/:id` · `POST /orders` · `PUT /orders/:id` · `DELETE /orders/:id` | Buyurtmalar; qoralama (bitta distribyutor — bitta buyurtma) |
 | `POST /orders/:id/send` · `POST /orders/:id/cancel` · `POST /orders/refresh` | Markazga yuborish, bekor qilish, holatni olish (kirim o'tkazilgan bo'lsa «qabul qilib olindi» yuboriladi) |
 | `POST /orders/:id/create-receipt {locationId, docDate}` | `stock.receive`: buyurtmadan kirim qoralamasi |
@@ -142,7 +143,7 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 | `POST /node/heartbeat` `{ appVersion, telemetry }` | tugun | Holatni qabul qiladi, joriy litsenziyani qaytaradi |
 | `POST /node/replicate` `{ batches: [{ table, rows: [{ pk, data }] }] }` | tugun | Ma'lumot nusxasi (kalit bo'yicha ustidan yoziladi) |
 | `POST /node/didox/:op` | tugun | Didox shlyuzi: `timestamp`, `login`, `list`, `get`, `documentBase64`, `toSign`, `joinSignatures`, `sign`, `reject`, `pdf` → `{ data, environment }`. Hamkorlik tokeni markazda qo'shiladi; kirish faqat dorixona STIR i nomidan; obuna (EHF moduli) tekshiriladi; tugunga 120 so'rov/daqiqa |
-| `POST /node/orders/:op` | tugun | Buyurtma (docs/BUYURTMA.md): `distributors`, `offers {mxik[], gtin[]}`, `search {q}`, `submit {clientOrderId, number, distributorId, lines[{priceItemId, qty}], ...}`, `status {clientOrderIds}`, `cancel`, `received`. Obuna (`orders` moduli) tekshiriladi (`status`, `cancel`, `received` dan tashqari); 120 so'rov/daqiqa |
+| `POST /node/orders/:op` | tugun | Buyurtma (docs/BUYURTMA.md): `distributors`, `offers {mxik[], gtin[]}`, `search {q}`, `catalog {q, gtin, page, pageSize}` (dori bo'yicha guruhlangan), `submit {clientOrderId, number, distributorId, lines[{priceItemId, qty}], ...}`, `status {clientOrderIds}`, `cancel`, `received`. Obuna (`orders` moduli) tekshiriladi (`status`, `cancel`, `received` dan tashqari); 120 so'rov/daqiqa |
 | `GET/POST /distributors` · `GET/PUT /distributors/:id` · `PUT /distributors/:id/clients` | operator · support | Distribyutorlar, ko'rinish (`all`/`clients`), minimal buyurtma, javob muddati |
 | `POST /distributors/:id/contacts` · `PATCH /contacts/:id` · `POST /contacts/:id/link-code` | support | Buyurtma oladigan xodimlar; bir martalik Telegram havolasi (48 soat, kod faqat javobda) |
 | `POST /distributors/:id/price-lists/preview` · `POST /distributors/:id/price-lists` `{ fileBase64, fileName?, validDate?, mapping }` | support | Prays (.xlsx/.csv): ustunlar taklifi → import, ma'lumotnomaga bog'lash |

@@ -224,6 +224,21 @@ menejer «Qabul qilish» / «Rad etish» / «Jo'natildi», xabarga javob qilib i
 | Buyurtmadan bir bosishda kirim | «Tovar keldi — kirim qilish»: narx — buyurtma narxi, muddat — praysdagi, seriya kirimda kiritiladi | `POST /orders/:id/create-receipt` |
 | Buyurtma / EHF / kelgan tovar solishtiruvi | Buyurtma oynasida «Solishtirish»: shu distribyutordan (STIR) kelgan EHF bog'lanadi (nomzodlar ko'rsatiladi); qatorlar: kam/ortiqcha keldi, kelmadi, buyurtmada yo'q, EHF dagi miqdor kirimdan farq qiladi, narx oshgan/tushgan; jami narx farqi. EHF dan kirim qilingan bo'lsa buyurtmaning kirimi ham o'sha | `compareOrder`, `GET /orders/:id/compare`, `POST /orders/:id/link-edo` |
 
+## 9b. Narxlar ekrani (Aziz talabi, 2026-12-01)
+
+Panel → «Buyurtma (distribyutor)» → «Narxlar va savat» ikki ko'rinishda; ikkalasida ham **bitta dori — bitta qator**: nomi, umumiy
+ma'lumot va «eng arzon – eng qimmat · N distribyutor». Qatorni bossa **akkordeon** ochiladi: har bir distribyutorning nomi (praysdagi),
+narxi (eng arzoni belgilangan), qoldig'i, muddati, prays sanasi, qadoq soni va «Savatga».
+
+- **Dorixonadagi tovarlar** — dorixonaning BARCHA faol tovarlari (qoldiq, 30 kunlik sotuv, yo'ldagi, taklif qilingan qadoq); kam qolganlari
+  «Kam qolgan» belgisi bilan, defektura — «So'ralgan: N». «Faqat kam qolganlar» belgisi ixtiyoriy filtr. `GET /orders/needs` endi standart
+  holda hammasini qaytaradi (`low` belgisi bilan; `onlyLow=true` — faqat kam qolganlar).
+- **Barcha prays-listlar** — barcha (dorixonaga ko'rinadigan) distribyutorlarning joriy praysi, dorixonada hech qachon bo'lmagan dorilar ham;
+  bo'sh qidiruvda hammasi (50 tadan, «Yana yuklash»). Qidiruv nom bo'yicha (lotin/kirill) yoki skaner bilan: shtrix-kod (8–14 raqam) yoki
+  markirovka kodi (DataMatrix — undagi GTIN); skaner bilan bitta dori topilsa akkordeon darhol ochiladi. Guruhlash kaliti markazda:
+  MXIK (ma'lumotnomaga bog'langan yoki praysdagi) → shtrix-kod → normallashtirilgan nom (`POST /node/orders/:op` → `catalog`; tugunda
+  `POST /orders/catalog` — guruhga dorixonadagi tovar va uning qoldig'i qo'shiladi).
+
 ## 10. Haqiqiy Telegram bilan tekshirish ro'yxati (bot tokeni olingach)
 
 1. BotFather'da bot yaratish, tokenni «Telegram bot» → «Ishchi rejim» ga kiritish (`getMe` o'tishi kerak).

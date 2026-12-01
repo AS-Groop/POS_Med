@@ -647,6 +647,12 @@ export function registerOrderRoutes(d: OrdersDeps): void {
       gtin: z.array(z.string().regex(/^\d{14}$/)).max(2000).default([]),
     }),
     search: z.object({ q: z.string().trim().min(2).max(100), limit: z.number().int().min(1).max(200).default(60) }),
+    catalog: z.object({
+      q: z.string().trim().max(100).default(''),
+      gtin: z.string().regex(/^\d{14}$/).nullable().default(null),
+      page: z.number().int().min(1).max(10_000).default(1),
+      pageSize: z.number().int().min(10).max(100).default(50),
+    }),
     submit: z.object({
       clientOrderId: zUuid,
       number: z.string().trim().min(1).max(40),
@@ -715,6 +721,44 @@ export function registerOrderRoutes(d: OrdersDeps): void {
             params,
           )).rows,
         };
+      }
+
+      case 'catalog': {
+        // Barcha distribyutorlar praysi — bitta dori bitta qator: bir xil MXIK (bo'lmasa shtrix-kod, bo'lmasa nom) guruhlanadi,
+        // eng arzon va eng qimmat narx; ichida har bir distribyutor taklifi. Dorixonada bo'lmagan dorilar ham chiqadi.
+        const params: unknown[] = [t];
+        const where: string[] = [VISIBLE];
+        if (body.gtin) {
+          params.push(body.gtin);
+          where.push(`(p.gtin = $${params.length} or c.gtin = $${params.length})`);
+        }
+        for (const w of normalizeSearch(body.q).split(' ').filter(Boolean).slice(0, 5)) {
+          params.push(`%${w}%`);
+          where.push(`(p.search like $${params.length} or c.search like $${params.length})`);
+        }
+        const base = `
+          with o as (
+            select p.*, coalesce(p.match_mxik, p.mxik_code) as mx, d.name as distributor_name, pl.valid_date, c.annulled,
+                   coalesce(coalesce(p.match_mxik, p.mxik_code), 'g:' || p.gtin, 'n:' || p.search) as gkey
+            ${OFFER_FROM} where ${where.join(' and ')}
+          )`;
+        const total = (await db.query<{ n: number }>(`${base} select count(distinct gkey)::int as n from o`, params)).rows[0]!.n;
+        const groups = (await db.query<{ key: string; name: string; manufacturer: string | null; mxikCode: string | null; gtin: string | null; minPrice: number; maxPrice: number; offers: number; annulled: boolean }>(
+          `${base}
+           select o.gkey as key, min(o.name) as name, min(o.manufacturer) as manufacturer, max(o.mx) as "mxikCode", max(o.gtin) as gtin,
+                  min(o.price)::float8 as "minPrice", max(o.price)::float8 as "maxPrice", count(*)::int as offers, bool_or(coalesce(o.annulled, false)) as annulled
+           from o group by o.gkey order by lower(min(o.name)), o.gkey limit $${params.length + 1} offset $${params.length + 2}`,
+          [...params, body.pageSize, (body.page - 1) * body.pageSize],
+        )).rows;
+        const keys = groups.map((g) => g.key);
+        const offers = keys.length ? (await db.query<{ gkey: string }>(
+          `${base} select o.gkey, o.id as "priceItemId", o.distributor_id as "distributorId", o.distributor_name as "distributorName", o.code, o.name,
+                  o.manufacturer, o.gtin, o.mx as "mxikCode", o.price::float8 as price, o.vat_bp as "vatBp", o.stock, o.expiry::text as expiry,
+                  o.valid_date::text as "priceDate", o.annulled
+           from o where o.gkey in (select jsonb_array_elements_text($${params.length + 1}::jsonb)) order by o.price`,
+          [...params, json(keys)],
+        )).rows : [];
+        return { total, page: body.page, pageSize: body.pageSize, groups: groups.map((g) => ({ ...g, items: offers.filter((x) => x.gkey === g.key) })) };
       }
 
       case 'submit': {

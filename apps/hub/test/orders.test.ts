@@ -255,6 +255,22 @@ describe('Dorixona: narxlarni taqqoslash va buyurtma', () => {
     expect(s.items[0]).toMatchObject({ mxikCode: MX_NOSHPA, productId: null, price: 4_500_000 });
   });
 
+  it("barcha prayslar: bitta dori — bitta qator (eng arzon/qimmat), dorixonada yo'qlari ham; nom va skaner bilan qidiruv", async () => {
+    const all = await N('POST', '/orders/catalog', { branchId: ids.branch });
+    const para = all.groups.find((g: any) => g.mxikCode === MX_PARA);
+    expect(para).toMatchObject({ offers: 2, minPrice: 1_190_000, maxPrice: 1_200_000, productId: ids.productPara, product: { tradeName: 'Paratsetamol 500', stockUnits: 0 } });
+    expect(para.items.map((o: any) => o.distributorName)).toEqual(['Oson Farm', '"GRAND PHARM" MChJ']);
+    // Dorixonada kartochkasi yo'q dori ham ko'rinadi.
+    expect(all.groups.find((g: any) => g.mxikCode === MX_NOSHPA)).toMatchObject({ productId: null, product: null });
+    expect(all.total).toBe(all.groups.length);
+    // Skaner: markirovka kodi (DataMatrix) yoki shtrix-kod — GTIN bo'yicha.
+    const scan = await N('POST', '/orders/catalog', { branchId: ids.branch, q: `01${G_ANAL}21ABC123` });
+    expect(scan).toMatchObject({ scannedGtin: G_ANAL, total: 1 });
+    expect(scan.groups[0].items[0]).toMatchObject({ distributorName: '"GRAND PHARM" MChJ', productId: ids.productAnal });
+    expect((await N('POST', '/orders/catalog', { branchId: ids.branch, q: G_ANAL.slice(1) })).total).toBe(1);
+    expect((await N('POST', '/orders/catalog', { branchId: ids.branch, q: 'но-шпа' })).groups.map((g: any) => g.name)).toEqual(['Но-шпа 40мг №24']);
+  });
+
   it('buyurtma taklifi: minimal qoldiq va yo\'ldagi buyurtma hisobga olinadi', async () => {
     const r = await N('GET', `/orders/needs?branchId=${ids.branch}`);
     expect(r.items.find((i: any) => i.productId === ids.productPara)).toMatchObject({ stockUnits: 0, minStockUnits: 200, suggestedPacks: 10 });

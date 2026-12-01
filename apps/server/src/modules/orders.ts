@@ -8,7 +8,7 @@
  *
  * Tarmoq so'rovlari baza tranzaksiyasidan TASHQARIDA (8-qoida). Pul — tiyinda butun son.
  */
-import { type CompareSide, ORDER_CANCELLABLE, ORDER_FINAL, ORDER_STATUS_UZ, type OrderStatus, compareOrder, isValidGtin, suggestPacks } from '@pos-med/domain';
+import { type CompareSide, ORDER_CANCELLABLE, ORDER_FINAL, ORDER_STATUS_UZ, type OrderStatus, compareOrder, gtinFromScan, isValidGtin, suggestPacks } from '@pos-med/domain';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import { ApiError, type App, type UserCtx, assertBranch, audit, badRequest, conflict, notFound, parse, requireUser, zDate, zUuid } from '../http.ts';
@@ -129,11 +129,56 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
     return { items: mapped };
   });
 
+  /**
+   * Barcha distribyutorlar praysi, dori bo'yicha guruhlangan (bitta dori — bitta qator, eng arzon / eng qimmat narx, ichida takliflar).
+   * Qidiruv nom bo'yicha yoki skaner bilan: shtrix-kod (8–14 raqam) yoki markirovka kodi (DataMatrix) — undagi GTIN bo'yicha.
+   * Har bir guruhga dorixonadagi tovar (`productId`) va uning shu filialdagi qoldig'i biriktiriladi; dorixonada yo'q dorilar ham chiqadi.
+   */
+  http.post('/orders/catalog', async (req) => {
+    const ctx = requireUser(req, 'orders.use');
+    const b = parse(z.object({ branchId: zUuid, q: z.string().max(400).default(''), page: z.number().int().min(1).max(10_000).default(1) }), req.body);
+    assertBranch(ctx, b.branchId);
+    const raw = b.q.trim();
+    const digits = /^\d{8,14}$/.test(raw) ? raw.padStart(14, '0') : null;
+    const gtin = gtinFromScan(raw) ?? (digits && isValidGtin(digits) ? digits : null);
+    let res: { total: number; page: number; pageSize: number; groups: { key: string; mxikCode: string | null; gtin: string | null; items: HubOffer[] }[] };
+    try {
+      res = await hub.call('catalog', gtin ? { gtin, page: b.page } : { q: raw.slice(0, 100), page: b.page });
+    } catch (err) {
+      return hubError(err);
+    }
+    return db.tenant(ctx.orgId, async (q) => {
+      const mx = [...new Set(res.groups.flatMap((g) => g.items.map((o) => o.mxikCode)).filter(Boolean))];
+      const gt = [...new Set(res.groups.flatMap((g) => g.items.map((o) => o.gtin)).filter(Boolean))];
+      const byMxik = new Map((await q.query<{ id: string; mxik_code: string }>('select distinct on (mxik_code) id, mxik_code from products where active and mxik_code in (select jsonb_array_elements_text($1::jsonb)) order by mxik_code, created_at', [json(mx)])).rows.map((r) => [r.mxik_code, r.id]));
+      const byGtin = new Map((await q.query<{ product_id: string; gtin: string }>('select product_id, gtin from product_barcodes where active and gtin in (select jsonb_array_elements_text($1::jsonb))', [json(gt)])).rows.map((r) => [r.gtin, r.product_id]));
+      const pid = (o: { gtin: string | null; mxikCode: string | null }) => (o.gtin && byGtin.get(o.gtin)) || (o.mxikCode && byMxik.get(o.mxikCode)) || null;
+      const groups = res.groups.map((g) => {
+        const items = g.items.map((o) => ({ ...o, productId: pid(o) }));
+        return { ...g, items, productId: items.find((o) => o.productId)?.productId ?? null };
+      });
+      const ids = [...new Set(groups.map((g) => g.productId).filter(Boolean))];
+      const stock = new Map((await q.query<{ id: string; trade_name: string; pack_size: number; unit_name: string; min_stock_units: number; units: number }>(
+        `select p.id, p.trade_name, p.pack_size, p.unit_name, p.min_stock_units,
+                coalesce((select sum(sb.units) from stock_balances sb join locations l on l.id = sb.location_id where sb.product_id = p.id and l.branch_id = $2 and l.kind <> 'quarantine'), 0)::int as units
+         from products p where p.id in (select jsonb_array_elements_text($1::jsonb)::uuid)`, [json(ids), b.branchId],
+      )).rows.map((r) => [r.id, r]));
+      return {
+        total: res.total, page: res.page, pageSize: res.pageSize, scannedGtin: gtin,
+        groups: groups.map((g) => {
+          const p = g.productId ? stock.get(g.productId) : undefined;
+          return { ...g, product: p ? { tradeName: p.trade_name, stockUnits: p.units, packSize: p.pack_size, unitName: p.unit_name, low: p.units <= p.min_stock_units } : null };
+        }),
+      };
+    });
+  });
+
   /* ------------------------------------------------------------------ buyurtma taklifi (lokal) */
 
   http.get('/orders/needs', async (req) => {
     const ctx = requireUser(req, 'orders.use');
-    const f = parse(z.object({ branchId: zUuid, days: z.coerce.number().int().min(7).max(180).default(30), cover: z.coerce.number().int().min(1).max(120).default(14), all: z.coerce.boolean().default(false) }), req.query);
+    // Standart — dorixonaning BARCHA faol tovarlari; kam qolganlari `low` belgisi bilan. `onlyLow=true` — faqat kam qolganlar.
+    const f = parse(z.object({ branchId: zUuid, days: z.coerce.number().int().min(7).max(180).default(30), cover: z.coerce.number().int().min(1).max(120).default(14), onlyLow: z.enum(['true', 'false']).default('false') }), req.query);
     assertBranch(ctx, f.branchId);
     const now = config.now?.() ?? new Date();
     const since = new Date(now.getTime() - f.days * 86_400_000);
@@ -156,7 +201,7 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
         const packs = r.asked > 0 && r.stock <= 0 && r.on_order <= 0 ? Math.max(base, Math.min(r.asked, 10)) : base;
         return {
           productId: r.id, tradeName: r.trade_name, form: r.form, manufacturer: r.manufacturer, mxikCode: r.mxik_code, packSize: r.pack_size, unitName: r.unit_name,
-          stockUnits: r.stock, soldUnits: r.sold, onOrderUnits: r.on_order, minStockUnits: r.min_stock_units, askedCount: r.asked, suggestedPacks: packs,
+          stockUnits: r.stock, soldUnits: r.sold, onOrderUnits: r.on_order, minStockUnits: r.min_stock_units, askedCount: r.asked, suggestedPacks: packs, low: packs > 0 || r.asked > 0,
         };
       });
       // Kartochkasi yo'q dorilar defekturasi (ma'lumotnomadan yoki faqat nom bilan) — narxini qidiruvdan topish uchun.
@@ -166,7 +211,7 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
          group by coalesce(d.mxik_code, lower(d.name)), d.mxik_code order by count(*) desc, max(d.at) desc limit 100`,
         [f.branchId, since],
       )).rows;
-      return { days: f.days, cover: f.cover, items: f.all ? items : items.filter((i) => i.suggestedPacks > 0 || i.askedCount > 0), requested };
+      return { days: f.days, cover: f.cover, items: f.onlyLow === 'true' ? items.filter((i) => i.low) : items, requested };
     });
   });
 

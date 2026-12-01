@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 195 ta test (20 fayl; 2026-12-01 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 196 ta test (20 fayl; 2026-12-01 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -72,7 +72,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Asl Belgisi API: kalit sozlamasi, kassada sotuvdan oldin kod tekshiruvi (egalik, holat), kirimda tekshiruv (egalik, holat, muddat, seriya), quti (SSCC) kodini ochish, chek uchun `label` (31 belgi) | **Qoralama** (2026-11-28) — kod va testlar bor (soxta API bilan, 21 test), panel brauzerda soxta API bilan ko'rilgan; 2026-11-29 da **ishchi muhitda Azizning kaliti bilan qisman sinaldi**: kalit tekshiruvi, kirimdagi egalik/holat/muddat/seriya tekshiruvi haqiqiy javob bilan to'g'ri ishladi (13.2a-bo'lim); kassadagi tekshiruv, §9.4, quti kodini ochish hali sinalmagan. Kalit bo'lmasa hammasi avvalgidek ichki tekshiruv bilan ishlaydi. Tafsilot va sinov ro'yxati: `docs/ASL-BELGISI.md` 13-bo'lim |
 | Asl Belgisi: sotilgan kodni chiqarish | Fiskal chek orqali (`label`) — fiskal integratsiyaga bog'liq, **yo'q**. Cheklar qayta ishlanishini kuzatish (§11), kalitni avtomatik yangilash — **yo'q** |
 | Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan; retsept raqami chek bilan qayd qilinadi |
-| Distribyutorlarga buyurtma: buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi), markazdagi prays-listlardan takliflar, savat, qoralama (internetsiz), markaz orqali yuborish, holat, bekor qilish, buyurtmadan kirim | **Yozilgan, testlar bilan** (2026-12-01; `docs/BUYURTMA.md`). Panelda ajratilgan sinov muhitida (`scripts/sandbox-orders.mts`) brauzerda sinalgan: takliflar → savat → yuborish → operator panelida «Qabul qilish». Qo'shimcha (2026-12-01, testlar bilan, brauzerda ko'rilmagan): savatni minimal summa bilan bo'lish, defektura (kassada «So'raldi»), buyurtma / EHF / kirim solishtiruvi |
+| Distribyutorlarga buyurtma: buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi), markazdagi prays-listlardan takliflar, savat, qoralama (internetsiz), markaz orqali yuborish, holat, bekor qilish, buyurtmadan kirim | **Yozilgan, testlar bilan** (2026-12-01; `docs/BUYURTMA.md`). Panelda ajratilgan sinov muhitida (`scripts/sandbox-orders.mts`) brauzerda sinalgan: takliflar → savat → yuborish → operator panelida «Qabul qilish». Narxlar ekrani (2026-12-01, Aziz talabi): bitta dori — bitta qator, eng arzon/qimmat narx, akkordeonda distribyutorlar; «Barcha prays-listlar» nom va skaner bilan — sinov muhitida brauzerda ko'rilgan. Qo'shimcha (testlar bilan, brauzerda ko'rilmagan): savatni minimal summa bilan bo'lish, defektura (kassada «So'raldi»), buyurtma / EHF / kirim solishtiruvi |
 | Buxgalteriya eksporti, Excel/1C dan tovar importi | **Yo'q** |
 | Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
 | Markaziy serverga ulanish, holat yuborish, ma'lumot nusxasini yuborish | Tayyor |

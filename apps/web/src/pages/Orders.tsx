@@ -1,20 +1,21 @@
 import { COMPARE_ISSUE_UZ, type CompareIssue, ORDER_STATUS_UZ, type OrderStatus, splitByMinOrder } from '@pos-med/domain';
 import { Field, Modal, dateTimeUz, dateUz, money, useAction } from '@pos-med/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { go } from '../App.tsx';
 import { type Session, allowed, api, todayIso, useLoad } from '../api.ts';
 
 /**
  * Distribyutorlarga buyurtma (docs/BUYURTMA.md).
  * Narxlar markaziy serverdagi kunlik prays-listlardan; buyurtma markaz orqali distribyutor menejeriga (Telegram) yetkaziladi.
- * Savat shu brauzer oynasida (sessionStorage) turadi; «Yuborish» bosilganda har bir distribyutor uchun alohida buyurtma tuziladi.
+ * Narxlar dori bo'yicha guruhlangan (bitta dori — bitta qator, eng arzon / eng qimmat narx), qatorni bossa — har bir distribyutor
+ * taklifi (akkordeon). Savat shu brauzer oynasida (sessionStorage) turadi; «Yuborish» bosilganda har bir distribyutor uchun alohida buyurtma tuziladi.
  */
 
 interface Offer {
   priceItemId: string; distributorId: string; distributorName: string; code: string | null; name: string; manufacturer: string | null;
   gtin: string | null; mxikCode: string | null; price: number; stock: number | null; expiry: string | null; priceDate: string; annulled: boolean | null; productId: string | null;
 }
-interface Need { productId: string; tradeName: string; form: string | null; manufacturer: string | null; packSize: number; unitName: string; stockUnits: number; soldUnits: number; onOrderUnits: number; minStockUnits: number; askedCount: number; suggestedPacks: number }
+interface Need { productId: string; tradeName: string; form: string | null; manufacturer: string | null; packSize: number; unitName: string; stockUnits: number; soldUnits: number; onOrderUnits: number; minStockUnits: number; askedCount: number; suggestedPacks: number; low: boolean }
 interface Requested { key: string; name: string; mxikCode: string | null; count: number; lastAt: string }
 interface Distributor { id: string; name: string; tin: string; phone: string | null; minOrderAmount: number; responseMinutes: number; priceDate: string | null; priceRows: number | null; reachable: boolean }
 interface CartLine { offer: Offer; qty: number; productName: string | null }
@@ -67,50 +68,116 @@ export function OrdersPage(props: { session: Session }) {
 
 /* ------------------------------------------------------------------ narxlar va savat */
 
+/** Narx oralig'i: «12 500 – 14 200 · 3 distribyutor». */
+function PriceRange(props: { offers: Offer[] }) {
+  if (!props.offers.length) return <span className="small muted">Praysda yo'q</span>;
+  const prices = props.offers.map((o) => o.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const n = new Set(props.offers.map((o) => o.distributorId)).size;
+  return (
+    <span>
+      <b>{money(min)}</b>{max !== min && <> – {money(max)}</>} <span className="small muted">· {n} distribyutor</span>
+    </span>
+  );
+}
+
+/** Akkordeon ichi: har bir distribyutordagi taklif, miqdor va «Savatga». */
+function OfferRows(props: { offers: Offer[]; defaultQty: number; productName: string | null; cart: CartLine[]; add: (o: Offer, qty: number, name: string | null) => void }) {
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const cheapest = Math.min(...props.offers.map((o) => o.price));
+  return (
+    <table className="table offers">
+      <thead><tr><th>Distribyutor</th><th>Distribyutordagi nomi</th><th className="num">Narx</th><th className="num">Qoldig'i</th><th>Muddat</th><th className="num">Qadoq</th><th /></tr></thead>
+      <tbody>
+        {props.offers.map((o) => {
+          const q = qty[o.priceItemId] ?? Math.max(1, props.defaultQty);
+          const inCart = props.cart.some((l) => l.offer.priceItemId === o.priceItemId);
+          return (
+            <tr key={o.priceItemId}>
+              <td><b>{o.distributorName}</b><div className="small muted">prays {dateUz(o.priceDate)}</div></td>
+              <td>{o.name}<div className="small muted">{[o.manufacturer, o.code].filter(Boolean).join(' · ')}</div>{o.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</td>
+              <td className="num">{o.price === cheapest ? <span className="badge ok">{money(o.price)}</span> : money(o.price)}</td>
+              <td className="num">{o.stock ?? '—'}{o.stock !== null && o.stock < q && <div className="small" style={{ color: 'var(--danger)' }}>yetmaydi</div>}</td>
+              <td>{monthYear(o.expiry)}</td>
+              <td className="num"><input className="input" type="number" min={1} style={{ width: 80 }} value={q} onClick={(e) => e.stopPropagation()} onChange={(e) => setQty({ ...qty, [o.priceItemId]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
+              <td><button className={`btn sm ${inCart ? 'primary' : ''}`} disabled={Boolean(o.annulled)} onClick={() => props.add(o, q, props.productName)}>{inCart ? 'Savatda ✓' : 'Savatga'}</button></td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
 function PricesTab(props: { session: Session; distributors: Distributor[]; cart: CartLine[]; setCart: (c: CartLine[]) => void; onSent: () => void }) {
   const { session, cart, setCart } = props;
   const branches = session.branches.filter((b) => b.active && (!session.user.branchId || b.id === session.user.branchId));
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
-  const [mode, setMode] = useState<'needs' | 'search'>('needs');
-  const [q, setQ] = useState('');
-  const [needs, setNeeds] = useState<Need[] | null>(null);
-  const [requested, setRequested] = useState<Requested[]>([]);
-  const [offers, setOffers] = useState<Offer[] | null>(null);
-  const [qty, setQty] = useState<Record<string, number>>({});
-  const [showAll, setShowAll] = useState(false);
-  const [splitNote, setSplitNote] = useState<string[] | null>(null);
-  const [busy, run] = useAction();
-
-  const loadNeeds = () => run(async () => {
-    const n = await api<{ items: Need[]; requested: Requested[] }>('GET', `/orders/needs?branchId=${branchId}${showAll ? '&all=true' : ''}`);
-    setNeeds(n.items);
-    setRequested(n.requested ?? []);
-    setQty(Object.fromEntries(n.items.map((i) => [i.productId, i.suggestedPacks])));
-    setOffers(n.items.length ? (await api<{ items: Offer[] }>('POST', '/orders/offers', { productIds: n.items.slice(0, 500).map((i) => i.productId) })).items : []);
-  });
-  const search = (text = q) => run(async () => {
-    setNeeds(null);
-    setOffers((await api<{ items: Offer[] }>('POST', '/orders/offers', { q: text })).items);
-  });
-  const searchFor = (text: string) => {
-    const t = text.replace(/[^\p{L}\p{N} -]/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
-    setQ(t);
-    setMode('search');
-    void search(t);
-  };
-  useEffect(() => {
-    if (mode === 'needs' && branchId) void loadNeeds();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, branchId, showAll]);
-
-  const inCart = (id: string) => cart.find((l) => l.offer.priceItemId === id);
+  const [mode, setMode] = useState<'stock' | 'all'>('stock');
+  // «So'ralgan» ro'yxatidan prays qidiruviga o'tish: qidiruv matni.
+  const [catalogQuery, setCatalogQuery] = useState('');
   const add = (offer: Offer, packs: number, productName: string | null) => {
     if (packs <= 0) return;
-    // Bitta tovar uchun bitta taklif: boshqa distribyutordagisi almashtiriladi.
+    // Bitta dori uchun bitta taklif: boshqa distribyutordagisi almashtiriladi.
     const rest = cart.filter((l) => l.offer.priceItemId !== offer.priceItemId && !(offer.productId && l.offer.productId === offer.productId));
     setCart([...rest, { offer, qty: packs, productName }]);
   };
-  const offersFor = (productId: string) => (offers ?? []).filter((o) => o.productId === productId && !o.annulled).sort((a, b) => a.price - b.price);
+  return (
+    <div className="stack">
+      <div className="filters">
+        {branches.length > 1 && <Field label="Filial"><select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>}
+        <div className="segmented" role="group">
+          <button className={mode === 'stock' ? 'on' : ''} onClick={() => setMode('stock')}>Dorixonadagi tovarlar</button>
+          <button className={mode === 'all' ? 'on' : ''} onClick={() => setMode('all')}>Barcha prays-listlar</button>
+        </div>
+      </div>
+      {props.distributors.length > 0 && (
+        <div className="small muted">
+          Distribyutorlar: {props.distributors.map((d) => `${d.name} (prays ${d.priceDate ? dateUz(d.priceDate) : 'yo\'q'}${d.minOrderAmount ? `, kamida ${money(d.minOrderAmount)}` : ''})`).join(' · ')}
+        </div>
+      )}
+      {mode === 'stock'
+        ? <StockList branchId={branchId} distributors={props.distributors} cart={cart} setCart={setCart} add={add} onSearch={(text) => { setCatalogQuery(text); setMode('all'); }} />
+        : <PriceCatalog key={`${branchId}:${catalogQuery}`} branchId={branchId} cart={cart} add={add} initialQuery={catalogQuery} />}
+      <Cart session={session} branchId={branchId} distributors={props.distributors} cart={cart} setCart={setCart} onSent={props.onSent} />
+    </div>
+  );
+}
+
+/** Dorixonaning barcha tovarlari: kam qolganlari belgi bilan; qatorni bossa — distribyutorlardagi takliflar (akkordeon). */
+function StockList(props: { branchId: string; distributors: Distributor[]; cart: CartLine[]; setCart: (c: CartLine[]) => void; add: (o: Offer, qty: number, name: string | null) => void; onSearch: (q: string) => void }) {
+  const [needs, setNeeds] = useState<Need[] | null>(null);
+  const [requested, setRequested] = useState<Requested[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [onlyLow, setOnlyLow] = useState(false);
+  const [splitNote, setSplitNote] = useState<string[] | null>(null);
+  const [busy, run] = useAction();
+
+  useEffect(() => {
+    if (!props.branchId) return;
+    void run(async () => {
+      const n = await api<{ items: Need[]; requested: Requested[] }>('GET', `/orders/needs?branchId=${props.branchId}`);
+      setNeeds(n.items);
+      setRequested(n.requested ?? []);
+      setQty(Object.fromEntries(n.items.map((i) => [i.productId, i.suggestedPacks])));
+      // Takliflar bo'laklab (bir so'rovda 400 tagacha tovar).
+      const all: Offer[] = [];
+      for (let i = 0; i < n.items.length; i += 400) {
+        all.push(...(await api<{ items: Offer[] }>('POST', '/orders/offers', { productIds: n.items.slice(i, i + 400).map((x) => x.productId) })).items);
+      }
+      setOffers(all);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.branchId]);
+
+  const offersFor = (productId: string) => offers.filter((o) => o.productId === productId && !o.annulled).sort((a, b) => a.price - b.price);
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = (needs ?? []).filter((n) => (!onlyLow || n.low) && words.every((w) => `${n.tradeName} ${n.manufacturer ?? ''}`.toLowerCase().includes(w)));
+  const lowCount = (needs ?? []).filter((n) => n.low).length;
 
   const pickAllCheapest = () => {
     if (!needs) return;
@@ -118,9 +185,9 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
     const lines = needs.filter((n) => (qty[n.productId] ?? 0) > 0).map((n) => ({ key: n.productId, packs: qty[n.productId] ?? 0, name: n.tradeName }));
     const mins = new Map(props.distributors.map((d) => [d.id, d.minOrderAmount]));
     const r = splitByMinOrder(lines, (l) => offersFor(l.key), (id) => mins.get(id) ?? 0, minExpiry);
-    const next = cart.filter((c) => !lines.some((l) => l.key === c.offer.productId));
+    const next = props.cart.filter((c) => !lines.some((l) => l.key === c.offer.productId));
     for (const [, items] of r.byDistributor) for (const { line, offer } of items) next.push({ offer: offer as Offer, qty: line.packs, productName: line.name });
-    setCart(next);
+    props.setCart(next);
     const name = (id: string) => props.distributors.find((d) => d.id === id)?.name ?? id;
     setSplitNote([
       `${lines.length - r.missing.length} ta dori ${r.byDistributor.size} ta distribyutorga bo'lindi (muddati 6 oydan kam va qoldig'i yetmaydigan takliflar olinmadi).`,
@@ -132,99 +199,133 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
 
   return (
     <div className="stack">
-      <div className="filters">
-        {branches.length > 1 && <Field label="Filial"><select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field>}
-        <div className="segmented" role="group">
-          <button className={mode === 'needs' ? 'on' : ''} onClick={() => setMode('needs')}>Kam qolganlar</button>
-          <button className={mode === 'search' ? 'on' : ''} onClick={() => setMode('search')}>Qidiruv</button>
-        </div>
-        {mode === 'search' && (
-          <form className="row" onSubmit={(e) => { e.preventDefault(); if (q.trim().length >= 2) search(); }}>
-            <input className="input" style={{ width: 320 }} autoFocus placeholder="Dori nomi (lotin yoki kirill)" value={q} onChange={(e) => setQ(e.target.value)} />
-            <button className="btn primary" disabled={busy || q.trim().length < 2}>Qidirish</button>
-          </form>
-        )}
-        {mode === 'needs' && <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Barcha tovarlar</label>}
-        {mode === 'needs' && needs && needs.length > 0 && <button className="btn" disabled={busy} onClick={pickAllCheapest}>Eng arzonlarini savatga</button>}
+      <div className="row wrap">
+        <input className="input" style={{ width: 300 }} placeholder="Ro'yxatdan qidirish" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <label className="check"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Faqat kam qolganlar ({lowCount})</label>
+        <button className="btn" disabled={busy || !needs} onClick={pickAllCheapest} title="Buyurtma miqdori belgilangan barcha tovarlar eng arzon distribyutorlarga bo'linadi">Eng arzonlarini savatga</button>
+        {busy && <span className="small muted">Yuklanmoqda…</span>}
       </div>
-
       {splitNote && <div className="alert info small">{splitNote.map((t, i) => <div key={i}>{t}</div>)}</div>}
-      {props.distributors.length > 0 && (
-        <div className="small muted">
-          Distribyutorlar: {props.distributors.map((d) => `${d.name} (prays ${d.priceDate ? dateUz(d.priceDate) : 'yo\'q'}${d.minOrderAmount ? `, kamida ${money(d.minOrderAmount)}` : ''})`).join(' · ')}
-        </div>
-      )}
 
-      {mode === 'needs' && requested.length > 0 && (
+      {requested.length > 0 && (
         <div className="card stack">
           <b>Dorixonada yo'q, lekin so'ralgan (defektura, 30 kun)</b>
           <div className="row wrap">
-            {requested.map((r) => (
-              <button key={r.key} className="btn sm" title={`Oxirgi marta: ${dateTimeUz(r.lastAt)}`} onClick={() => searchFor(r.name)}>{r.name} · {r.count} marta</button>
-            ))}
+            {requested.map((r) => <button key={r.key} className="btn sm" title={`Oxirgi marta: ${dateTimeUz(r.lastAt)}`} onClick={() => props.onSearch(r.name)}>{r.name} · {r.count} marta</button>)}
           </div>
-          <div className="small muted">Bosing — distribyutorlar praysidan qidiriladi. Kirimda kartochka dorilar ma'lumotnomasidan ochiladi.</div>
+          <div className="small muted">Bosing — barcha distribyutorlar praysidan qidiriladi.</div>
         </div>
       )}
 
-      {mode === 'needs' && needs && (
+      {needs && (
         <div className="card flush table-wrap">
           <table className="table">
-            <thead><tr><th>Tovar</th><th className="num">Qoldiq</th><th className="num">Sotuv (30 kun)</th><th className="num">Yo'lda</th><th className="num">Buyurtma (qadoq)</th><th>Takliflar (arzonidan)</th></tr></thead>
+            <thead><tr><th>Tovar</th><th className="num">Qoldiq</th><th className="num">Sotuv (30 kun)</th><th className="num">Yo'lda</th><th className="num">Buyurtma (qadoq)</th><th>Narx: eng arzon – eng qimmat</th></tr></thead>
             <tbody>
-              {needs.map((n) => {
+              {visible.map((n) => {
                 const list = offersFor(n.productId);
+                const isOpen = open === n.productId;
                 return (
-                  <tr key={n.productId}>
-                    <td><b>{n.tradeName}</b>{n.askedCount > 0 && <> <span className="badge warn" title="Kassada «So'raldi» deb qayd qilingan (defektura)">So'ralgan: {n.askedCount}</span></>}<div className="small muted">{[n.form, n.manufacturer].filter(Boolean).join(' · ')}{n.minStockUnits ? ` · min ${n.minStockUnits} ${n.unitName}` : ''}</div></td>
-                    <td className="num">{n.stockUnits}</td><td className="num">{n.soldUnits}</td><td className="num">{n.onOrderUnits || ''}</td>
-                    <td className="num"><input className="input" type="number" min={0} style={{ width: 80 }} value={qty[n.productId] ?? 0} onChange={(e) => setQty({ ...qty, [n.productId]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></td>
-                    <td>
-                      {list.length === 0 ? <span className="small muted">Praysda yo'q</span> : (
-                        <div className="row wrap">
-                          {list.slice(0, 4).map((o, i) => {
-                            const chosen = inCart(o.priceItemId);
-                            return (
-                              <button key={o.priceItemId} className={`btn sm ${chosen ? 'primary' : ''}`} title={`${o.name}${o.manufacturer ? ` · ${o.manufacturer}` : ''}\nQoldiq: ${o.stock ?? 'noma\'lum'} · muddat ${monthYear(o.expiry)} · prays ${dateUz(o.priceDate)}`}
-                                onClick={() => add(o, qty[n.productId] ?? 0, n.tradeName)}>
-                                {i === 0 && '★ '}{o.distributorName}: {money(o.price)}{o.stock !== null && o.stock < (qty[n.productId] ?? 0) ? ' (yetmaydi)' : ''}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
+                  <FragmentRows key={n.productId}>
+                    <tr className={`clickable${isOpen ? ' open' : ''}`} onClick={() => setOpen(isOpen ? null : n.productId)}>
+                      <td>
+                        <span className="small muted">{isOpen ? '▾' : '▸'}</span> <b>{n.tradeName}</b>
+                        {n.low && <> <span className="badge warn">Kam qolgan</span></>}
+                        {n.askedCount > 0 && <> <span className="badge info" title="Kassada «So'raldi» deb qayd qilingan (defektura)">So'ralgan: {n.askedCount}</span></>}
+                        <div className="small muted">{[n.form, n.manufacturer].filter(Boolean).join(' · ')}{n.minStockUnits ? ` · min ${n.minStockUnits} ${n.unitName}` : ''}</div>
+                      </td>
+                      <td className="num">{n.stockUnits}</td><td className="num">{n.soldUnits}</td><td className="num">{n.onOrderUnits || ''}</td>
+                      <td className="num"><input className="input" type="number" min={0} style={{ width: 80 }} value={qty[n.productId] ?? 0} onClick={(e) => e.stopPropagation()} onChange={(e) => setQty({ ...qty, [n.productId]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></td>
+                      <td><PriceRange offers={list} /></td>
+                    </tr>
+                    {isOpen && (
+                      <tr className="accordion"><td colSpan={6}>
+                        {list.length ? <OfferRows offers={list} defaultQty={qty[n.productId] || 1} productName={n.tradeName} cart={props.cart} add={props.add} /> : <div className="small muted">Bu dori hozir hech bir distribyutor praysida yo'q.</div>}
+                      </td></tr>
+                    )}
+                  </FragmentRows>
                 );
               })}
             </tbody>
           </table>
-          {needs.length === 0 && <div className="empty">Hozir buyurtma kerak bo'lgan tovar yo'q (qoldiq minimal va 14 kunlik sotuvdan yuqori). «Barcha tovarlar» ni belgilang yoki kerakli dorini «Qidiruv» orqali toping.</div>}
+          {visible.length === 0 && <div className="empty">{onlyLow ? 'Kam qolgan tovar yo\'q.' : 'Tovar topilmadi.'}</div>}
         </div>
       )}
+    </div>
+  );
+}
 
-      {mode === 'search' && offers && (
-        <div className="card flush table-wrap">
-          <table className="table">
-            <thead><tr><th>Distribyutordagi nom</th><th>Distribyutor</th><th className="num">Narx</th><th className="num">Qoldiq</th><th>Muddat</th><th>Kartochka</th><th className="num">Qadoq</th><th /></tr></thead>
-            <tbody>
-              {offers.map((o) => (
-                <tr key={o.priceItemId}>
-                  <td>{o.name}<div className="small muted">{[o.manufacturer, o.code].filter(Boolean).join(' · ')}</div>{o.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</td>
-                  <td>{o.distributorName}<div className="small muted">prays {dateUz(o.priceDate)}</div></td>
-                  <td className="num"><b>{money(o.price)}</b></td><td className="num">{o.stock ?? '—'}</td><td>{monthYear(o.expiry)}</td>
-                  <td className="small">{o.productId ? <span className="badge ok">Bor</span> : <span className="badge" title="Kirimda kartochka ma'lumotnomadan ochiladi">Yo'q</span>}</td>
-                  <td className="num"><input className="input" type="number" min={1} style={{ width: 70 }} value={qty[o.priceItemId] ?? 1} onChange={(e) => setQty({ ...qty, [o.priceItemId]: Math.max(1, Math.floor(Number(e.target.value) || 1)) })} /></td>
-                  <td><button className={`btn sm ${inCart(o.priceItemId) ? 'primary' : ''}`} disabled={Boolean(o.annulled)} onClick={() => add(o, qty[o.priceItemId] ?? 1, null)}>{inCart(o.priceItemId) ? 'Savatda' : 'Savatga'}</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {offers.length === 0 && <div className="empty">Prays-listlarda topilmadi.</div>}
-        </div>
-      )}
+function FragmentRows(props: { children: ReactNode }) {
+  return <>{props.children}</>;
+}
 
-      <Cart session={session} branchId={branchId} distributors={props.distributors} cart={cart} setCart={setCart} onSent={props.onSent} />
+interface CatalogGroup {
+  key: string; name: string; manufacturer: string | null; mxikCode: string | null; gtin: string | null; minPrice: number; maxPrice: number; offers: number; annulled: boolean;
+  productId: string | null; product: { tradeName: string; stockUnits: number; packSize: number; unitName: string; low: boolean } | null; items: Offer[];
+}
+
+/** Barcha distribyutorlar praysi: dorixonada bo'lmagan dorilar ham. Nom yoki skaner (shtrix-kod / markirovka kodi) bilan qidiruv. */
+function PriceCatalog(props: { branchId: string; cart: CartLine[]; add: (o: Offer, qty: number, name: string | null) => void; initialQuery: string }) {
+  const [q, setQ] = useState(props.initialQuery);
+  const [groups, setGroups] = useState<CatalogGroup[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const [scanned, setScanned] = useState<string | null>(null);
+  const [busy, run] = useAction();
+  const load = (text: string, p: number) => run(async () => {
+    const r = await api<{ total: number; groups: CatalogGroup[]; scannedGtin: string | null }>('POST', '/orders/catalog', { branchId: props.branchId, q: text, page: p });
+    setGroups(p === 1 ? r.groups : [...groups, ...r.groups]);
+    setTotal(r.total);
+    setPage(p);
+    setScanned(r.scannedGtin);
+    // Skaner bilan bitta dori topilsa — darhol ochiladi.
+    if (p === 1) setOpen(r.groups.length === 1 ? r.groups[0]!.key : null);
+  });
+  useEffect(() => {
+    void load(props.initialQuery, 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="stack">
+      <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void load(q, 1); }}>
+        <input className="input" style={{ width: 380 }} autoFocus placeholder="Dori nomi yoki skaner (shtrix-kod / markirovka kodi)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="btn primary" disabled={busy}>Qidirish</button>
+        {q && <button type="button" className="btn" disabled={busy} onClick={() => { setQ(''); void load('', 1); }}>Hammasi</button>}
+        <span className="small muted">{total !== null ? `${total} ta dori${scanned ? ` · shtrix-kod ${scanned}` : ''}` : ''}</span>
+      </form>
+      <div className="card flush table-wrap">
+        <table className="table">
+          <thead><tr><th>Dori</th><th>Dorixonada</th><th>Narx: eng arzon – eng qimmat</th></tr></thead>
+          <tbody>
+            {groups.map((g) => {
+              const isOpen = open === g.key;
+              const list = g.items.filter((o) => !o.annulled);
+              return (
+                <FragmentRows key={g.key}>
+                  <tr className={`clickable${isOpen ? ' open' : ''}`} onClick={() => setOpen(isOpen ? null : g.key)}>
+                    <td>
+                      <span className="small muted">{isOpen ? '▾' : '▸'}</span> <b>{g.name}</b>{g.annulled && <> <span className="badge danger">Guvohnoma bekor qilingan</span></>}
+                      <div className="small muted">{[g.manufacturer, g.gtin].filter(Boolean).join(' · ')}</div>
+                    </td>
+                    <td className="small">
+                      {g.product ? <>{g.product.tradeName}: {g.product.stockUnits} {g.product.unitName}{g.product.low && <> <span className="badge warn">Kam qolgan</span></>}</> : <span className="muted">Kartochka yo'q (kirimda ma'lumotnomadan ochiladi)</span>}
+                    </td>
+                    <td><PriceRange offers={list.length ? list : g.items} /></td>
+                  </tr>
+                  {isOpen && (
+                    <tr className="accordion"><td colSpan={3}>
+                      <OfferRows offers={g.items} defaultQty={1} productName={g.product?.tradeName ?? null} cart={props.cart} add={props.add} />
+                    </td></tr>
+                  )}
+                </FragmentRows>
+              );
+            })}
+          </tbody>
+        </table>
+        {total === 0 && <div className="empty">Prays-listlarda topilmadi.</div>}
+        {total !== null && groups.length < total && <div className="empty"><button className="btn" disabled={busy} onClick={() => void load(q, page + 1)}>Yana yuklash ({total - groups.length} ta qoldi)</button></div>}
+      </div>
     </div>
   );
 }

@@ -97,3 +97,8 @@ a.tile.link:hover { border-color: var(--border-strong); box-shadow: var(--shadow
 .viz-heat-cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
 .viz-heat-key { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
 .viz-list { display: flex; flex-direction: column; gap: 12px; }
+
+/* Buyurtma: dori qatori → distribyutor takliflari (akkordeon) */
+.table tr.open > td { background: var(--accent-soft); }
+.table tr.accordion > td { background: var(--surface-2); padding: 6px 10px 12px 28px; }
+.table.offers { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
