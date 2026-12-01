@@ -34,8 +34,9 @@ pnpm demo:pos        # http://127.0.0.1:4310 — kassa (sinov fiskal rejimi)
   joylang va Enter bosing. Kodni qo'lda terishda ajratuvchi belgi o'rniga `<GS>` yozish mumkin.
 - **Distribyutorlarga buyurtma** (namoyish): operator panelida «Distribyutorlar», «Buyurtmalar», «Telegram bot» (namoyish rejimi —
   xabarlar shu yerda, menejer tugmalari shu yerdan bosiladi). Tugun markazga ulangach boshqaruv panelida «Buyurtma (distribyutor)».
-  Diqqat: `apps/hub/data` 2026-12-01 dan oldin yaratilgan bo'lsa, distribyutorlar namoyishi yaratilmaydi (seed faqat yangi bazada) —
-  ko'rish uchun ajratilgan muhit: `pnpm exec tsx scripts/sandbox-orders.mts` (tartibi fayl boshida; markaz 3119, tugun 3029, xotirada).
+  Eski `apps/hub/data` bazasi (buyurtma bo'limidan oldingi) birinchi ishga tushishda o'zi to'ldiriladi: 5 ta distribyutor, prays-listlar,
+  «standart»/«tarmoq» tariflarida «Buyurtma» moduli (bir martalik, boshqa ma'lumotga tegmaydi; namunaviy buyurtmalar faqat yangi bazada).
+  Ajratilgan muhit: `pnpm exec tsx scripts/sandbox-orders.mts` (tartibi fayl boshida; markaz 3119, tugun 3029, xotirada).
 - Ma'lumotlar: `apps/hub/data/`, `apps/server/data/`, `apps/pos/data/` — uchalasi git'ga tushmaydi.
   Noldan boshlash uchun shu papkalarni o'chiring (kassa bazasi bilan birga faollashtirish, tugun bazasi bilan birga ulanish ham o'chadi).
 - Qo'llanmalarni PDF qilish: `node scripts/qollanma-pdf.mjs` → `docs/qollanma/pdf/` (git'ga kiritilmaydi, istalgan payt qayta yaratiladi).

@@ -456,13 +456,16 @@ describe('Namoyish ma\'lumotlari (pnpm demo:hub)', () => {
       const { token } = await seedHubDemo(demo, db);
       const get = async (url: string) => JSON.parse((await demo.http.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } })).body);
       const dists = (await get('/distributors')).items;
-      expect(dists).toHaveLength(4);
-      expect(dists.filter((d: any) => d.priceRows > 0)).toHaveLength(3);
-      expect(dists.find((d: any) => d.tin === '300000005')).toMatchObject({ linkedContacts: 0, priceRows: null });
+      expect(dists).toHaveLength(5);
+      expect(dists.filter((d: any) => d.priceRows > 0)).toHaveLength(5);
+      expect(dists.find((d: any) => d.tin === '300000005')).toMatchObject({ linkedContacts: 0 });
       expect(dists.find((d: any) => d.tin === '300000002').priceMatched).toBeLessThan(dists.find((d: any) => d.tin === '300000002').priceRows);
       const statuses = (await get('/orders')).items.map((o: any) => o.status).sort();
       expect(statuses).toEqual(['accepted', 'delivered', 'rejected', 'shipped']);
       expect((await get('/telegram/settings')).mode).toBe('demo');
+      // Eski namoyish bazasi: distribyutorlar o'chirilgandek holatda qayta ishga tushirish — qo'shimcha yaratilmaydi (bir martalik).
+      await seedHubDemo(demo, db);
+      expect((await get('/distributors')).items).toHaveLength(5);
     } finally {
       await demo.http.close();
       await db.close();

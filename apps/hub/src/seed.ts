@@ -64,7 +64,10 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
   const fresh = (await db.query<{ n: number }>('select count(*)::int as n from operators')).rows[0]!.n === 0;
   if (fresh) await call('POST', '/setup', { login: HUB_DEMO.operator.login, fullName: 'Aziz (administrator)', password: HUB_DEMO.operator.password });
   const token = (await call('POST', '/auth/login', HUB_DEMO.operator)).token as string;
-  if (!fresh) return { seeded: false, token };
+  if (!fresh) {
+    await upgradeOrdersDemo(call, `Bearer ${token}`);
+    return { seeded: false, token };
+  }
   const auth = `Bearer ${token}`;
   const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
 
@@ -129,6 +132,20 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
 /* ------------------------------------------------------------------ distribyutorlar, prays-listlar, buyurtmalar */
 
 /**
+ * Buyurtma bo'limidan OLDIN yaratilgan namoyish bazasi (`apps/hub/data`): distribyutorlar hali yo'q bo'lsa ular va prays-listlar qo'shiladi,
+ * «standart» va «tarmoq» tariflariga «Buyurtma» moduli yoqiladi. Mavjud ma'lumotga boshqa tegilmaydi; bir marta ishlaydi.
+ */
+async function upgradeOrdersDemo(call: <T = any>(method: string, url: string, body?: unknown, auth?: string) => Promise<T>, auth: string) {
+  if ((await call<{ items: unknown[] }>('GET', '/distributors', undefined, auth)).items.length > 0) return;
+  const plans = (await call<{ items: { id: string; code: string; name: string; priceMonth: number; modules: string[]; maxRegisters: number; maxBranches: number; active: boolean }[] }>('GET', '/plans', undefined, auth)).items;
+  for (const p of plans.filter((x) => ['standart', 'tarmoq'].includes(x.code) && !x.modules.includes('orders'))) {
+    await call('PUT', `/plans/${p.id}`, { code: p.code, name: p.name, priceMonth: Number(p.priceMonth), modules: [...p.modules, 'orders'], maxRegisters: p.maxRegisters, maxBranches: p.maxBranches, active: p.active }, auth);
+  }
+  await seedOrdersDemo(call, auth, {});
+  console.log('Namoyish: 5 ta distribyutor va prays-listlar qo\'shildi, «standart»/«tarmoq» tariflarida «Buyurtma» moduli yoqildi.');
+}
+
+/**
  * Distribyutorlar — namoyish tugunidagi hamkorlar bilan bir xil STIR (300000002–5): buyurtmadan kirim qilinganda yetkazib beruvchi
  * to'g'ri topiladi. Prays-listlar namoyish tovarlari (shtrix-kod, MXIK) bo'yicha; bir nechta qator ataylab shtrix-kodsiz
  * (operator bog'lashini ko'rsatish uchun). Telegram — namoyish rejimi (xabarlar operator panelida, tashqariga hech narsa ketmaydi).
@@ -142,7 +159,9 @@ async function seedOrdersDemo(call: <T = any>(method: string, url: string, body?
     { name: 'Namuna Farm Savdo MChJ', tin: '300000002', phone: '+998 71 000 00 02', minOrderAmount: 500_000_00, markup: 1.0, share: 0.9, contacts: ['Sardor Aliyev', 'Kamola Tosheva'] },
     { name: 'Sinov Pharm Distribyutsiya MChJ', tin: '300000003', phone: '+998 71 000 00 03', minOrderAmount: 0, markup: 0.97, share: 0.7, contacts: ['Javohir Ergashev'] },
     { name: 'Misol Healthcare Trade MChJ', tin: '300000004', phone: '+998 66 000 00 04', minOrderAmount: 1_000_000_00, markup: 1.04, share: 0.5, contacts: ['Dilnoza Rahimova'], clientsOnly: true },
-    { name: 'Namuna Med Ta\'minot MChJ', tin: '300000005', phone: null, minOrderAmount: 0, markup: 1, share: 0, contacts: [] },
+    // Telegram xodimi ulanmagan distribyutor: buyurtma markazda saqlanadi, operator «Telegram xato / ulanmagan» ni ko'radi.
+    { name: 'Namuna Med Ta\'minot MChJ', tin: '300000005', phone: '+998 71 000 00 05', minOrderAmount: 0, markup: 1.02, share: 0.6, contacts: [] },
+    { name: 'Shifo Distribyutsiya MChJ', tin: '300000007', phone: '+998 71 000 00 07', minOrderAmount: 300_000_00, markup: 0.99, share: 0.8, contacts: ['Bekzod Usmonov'] },
   ];
   const ids: string[] = [];
   for (const d of dists) {

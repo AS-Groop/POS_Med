@@ -207,8 +207,8 @@ menejer «Qabul qilish» / «Rad etish» / «Jo'natildi», xabarga javob qilib i
 - Obuna: narx so'rash, qoralama, yuborish — `orders` moduli (tugunda ham, markazda ham); holatni yangilash hech qachon yopilmaydi,
   bekor qilish — `write`, kirim — `receive` (8-qoida).
 - Namoyish rejimi (`telegram_settings` yo'q yoki `mode = 'demo'`): tashqariga hech narsa ketmaydi; operator panelidagi «Telegram bot» bo'limida
-  xabarlar ko'rinadi va tugmalar u yerdan bosiladi. `pnpm demo:hub` 4 ta distribyutor, prays-listlar, ulangan xodimlar va turli holatdagi
-  buyurtmalar yaratadi (namoyish tovarlari soxta MXIK bilan — ma'lumotnomaga bog'lanmaydi, «Bog'langan 0%» kutilgan holat).
+  xabarlar ko'rinadi va tugmalar u yerdan bosiladi. `pnpm demo:hub` 5 ta distribyutor (biri Telegram'siz), prays-listlar, ulangan xodimlar va turli holatdagi
+  buyurtmalar yaratadi (eski namoyish bazasiga ham distribyutor va prayslar bir marta qo'shiladi) (namoyish tovarlari soxta MXIK bilan — ma'lumotnomaga bog'lanmaydi, «Bog'langan 0%» kutilgan holat).
 
 **Sozlash (ishchi markaz):** operator paneli → «Telegram bot» → «Sozlash»: BotFather tokeni (saqlashdan oldin `getMe` bilan tekshiriladi),
 «Long-polling» (tashqi manzil shart emas) yoki «Webhook» (`HUB_PUBLIC_URL=https://...` muhit o'zgaruvchisi kerak; `secret_token` avtomatik).
