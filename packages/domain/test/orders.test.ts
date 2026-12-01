@@ -74,3 +74,46 @@ describe('Buyurtma qoidalari', () => {
     expect(distributorActionAllowed('reject', 'shipped')).toBe(false);
   });
 });
+
+describe('Savatni minimal summa bilan bo\'lish', () => {
+  const o = (id: string, d: string, price: number) => ({ priceItemId: id, distributorId: d, price, stock: null, expiry: null });
+  it('minimal summaga yetmagan distribyutor qatorlari keyingi arzon, talabga javob beruvchiga o\'tadi', async () => {
+    const { splitByMinOrder } = await import('../src/orders.ts');
+    const offers: Record<string, ReturnType<typeof o>[]> = {
+      a: [o('1', 'A', 100), o('2', 'B', 110)],
+      b: [o('3', 'A', 200)],
+      c: [o('4', 'C', 50), o('5', 'B', 55)],
+    };
+    const lines = [{ key: 'a', packs: 10 }, { key: 'b', packs: 10 }, { key: 'c', packs: 2 }];
+    const mins: Record<string, number> = { A: 1000, B: 0, C: 500 };
+    const r = splitByMinOrder(lines, (l) => offers[l.key]!, (d) => mins[d] ?? 0);
+    // C (100 < 500) → B ga o'tadi (+10); A (3000) talabga javob beradi.
+    expect([...r.byDistributor.keys()].sort()).toEqual(['A', 'B']);
+    expect(r).toMatchObject({ moved: 1, extraCost: 10, belowMin: [] });
+  });
+  it('o\'tkazib bo\'lmasa — odamga ko\'rsatiladi (yarim buyurtma qilinmaydi)', async () => {
+    const { splitByMinOrder } = await import('../src/orders.ts');
+    const r = splitByMinOrder([{ key: 'x', packs: 1 }], () => [o('1', 'A', 100)], () => 1000);
+    expect(r.belowMin).toEqual([{ distributorId: 'A', total: 100, min: 1000 }]);
+    expect(r.moved).toBe(0);
+  });
+});
+
+describe('Buyurtma / EHF / kirim solishtiruvi', () => {
+  it('kam kelgan, ortiqcha, buyurtmada yo\'q, narx oshgan qatorlar topiladi', async () => {
+    const { compareOrder } = await import('../src/orders.ts');
+    const r = compareOrder(
+      [{ key: 'a', name: 'A', qty: 10, price: 100 }, { key: 'b', name: 'B', qty: 5, price: 200 }, { key: 'c', name: 'C', qty: 1, price: 50 }],
+      [{ key: 'a', name: 'A', qty: 10, price: 110 }, { key: 'b', name: 'B', qty: 5, price: 200 }, { key: 'd', name: 'D', qty: 2, price: 10 }],
+      [{ key: 'a', name: 'A', qty: 8, price: 110 }, { key: 'b', name: 'B', qty: 5, price: 200 }, { key: 'd', name: 'D', qty: 2, price: 10 }],
+    );
+    const by = Object.fromEntries(r.rows.map((x) => [x.key, x.issues]));
+    expect(by).toEqual({ a: ['short', 'edo_qty', 'price_up'], b: [], c: ['not_received'], d: ['not_ordered'] });
+    expect(r.priceDiff).toBe(80); // A: (110-100) × 8
+    expect(r.problems).toBe(3);
+  });
+  it('EHF va kirim hali yo\'q — faqat buyurtma', async () => {
+    const { compareOrder } = await import('../src/orders.ts');
+    expect(compareOrder([{ key: 'a', name: 'A', qty: 1, price: 1 }], null, null)).toMatchObject({ problems: 0, rows: [{ issues: [] }] });
+  });
+});

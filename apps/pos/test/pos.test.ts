@@ -184,6 +184,18 @@ describe('kassa yadrosi', () => {
     expect(regIssue()).toBeUndefined();
   });
 
+  it("defektura: kassir «So'raldi» ni bosadi → imzoli navbat orqali tugunga yetadi", async () => {
+    expect(() => engine.recordDefectura({ name: '  ' })).toThrow(/nomini/);
+    engine.recordDefectura({ productId: ids.otc!, name: 'Paratsetamol' });
+    engine.recordDefectura({ mxikCode: '03004999999999001', name: "Ma'lumotnomadagi dori" });
+    await engine.sync();
+    const rows = (await db.query<{ name: string; product_id: string | null; mxik_code: string | null }>('select name, product_id, mxik_code from defectura order by name')).rows;
+    expect(rows).toEqual([
+      { name: "Ma'lumotnomadagi dori", product_id: null, mxik_code: '03004999999999001' },
+      { name: 'Paratsetamol', product_id: ids.otc!, mxik_code: null },
+    ]);
+  });
+
   it('savat hisobi: FEFO bo\'linishi va tekshiruvlar', async () => {
     const quote = engine.quote({ lines: [{ productId: ids.otc!, units: 7 }] });
     expect(quote.lines.map((l) => [l.series, l.units, l.total])).toEqual([['OLD', 5, 20_000_00], ['NEW', 2, 9_000_00]]);

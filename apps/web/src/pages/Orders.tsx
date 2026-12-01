@@ -1,4 +1,4 @@
-import { ORDER_STATUS_UZ, type OrderStatus, pickCheapest } from '@pos-med/domain';
+import { COMPARE_ISSUE_UZ, type CompareIssue, ORDER_STATUS_UZ, type OrderStatus, splitByMinOrder } from '@pos-med/domain';
 import { Field, Modal, dateTimeUz, dateUz, money, useAction } from '@pos-med/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { go } from '../App.tsx';
@@ -14,7 +14,8 @@ interface Offer {
   priceItemId: string; distributorId: string; distributorName: string; code: string | null; name: string; manufacturer: string | null;
   gtin: string | null; mxikCode: string | null; price: number; stock: number | null; expiry: string | null; priceDate: string; annulled: boolean | null; productId: string | null;
 }
-interface Need { productId: string; tradeName: string; form: string | null; manufacturer: string | null; packSize: number; unitName: string; stockUnits: number; soldUnits: number; onOrderUnits: number; minStockUnits: number; suggestedPacks: number }
+interface Need { productId: string; tradeName: string; form: string | null; manufacturer: string | null; packSize: number; unitName: string; stockUnits: number; soldUnits: number; onOrderUnits: number; minStockUnits: number; askedCount: number; suggestedPacks: number }
+interface Requested { key: string; name: string; mxikCode: string | null; count: number; lastAt: string }
 interface Distributor { id: string; name: string; tin: string; phone: string | null; minOrderAmount: number; responseMinutes: number; priceDate: string | null; priceRows: number | null; reachable: boolean }
 interface CartLine { offer: Offer; qty: number; productName: string | null }
 
@@ -73,21 +74,30 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
   const [mode, setMode] = useState<'needs' | 'search'>('needs');
   const [q, setQ] = useState('');
   const [needs, setNeeds] = useState<Need[] | null>(null);
+  const [requested, setRequested] = useState<Requested[]>([]);
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [showAll, setShowAll] = useState(false);
+  const [splitNote, setSplitNote] = useState<string[] | null>(null);
   const [busy, run] = useAction();
 
   const loadNeeds = () => run(async () => {
-    const n = await api<{ items: Need[] }>('GET', `/orders/needs?branchId=${branchId}${showAll ? '&all=true' : ''}`);
+    const n = await api<{ items: Need[]; requested: Requested[] }>('GET', `/orders/needs?branchId=${branchId}${showAll ? '&all=true' : ''}`);
     setNeeds(n.items);
+    setRequested(n.requested ?? []);
     setQty(Object.fromEntries(n.items.map((i) => [i.productId, i.suggestedPacks])));
     setOffers(n.items.length ? (await api<{ items: Offer[] }>('POST', '/orders/offers', { productIds: n.items.slice(0, 500).map((i) => i.productId) })).items : []);
   });
-  const search = () => run(async () => {
+  const search = (text = q) => run(async () => {
     setNeeds(null);
-    setOffers((await api<{ items: Offer[] }>('POST', '/orders/offers', { q })).items);
+    setOffers((await api<{ items: Offer[] }>('POST', '/orders/offers', { q: text })).items);
   });
+  const searchFor = (text: string) => {
+    const t = text.replace(/[^\p{L}\p{N} -]/gu, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+    setQ(t);
+    setMode('search');
+    void search(t);
+  };
   useEffect(() => {
     if (mode === 'needs' && branchId) void loadNeeds();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,10 +116,18 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
     if (!needs) return;
     const minExpiry = new Date(Date.now() + 180 * 86_400_000).toISOString().slice(0, 10);
     const lines = needs.filter((n) => (qty[n.productId] ?? 0) > 0).map((n) => ({ key: n.productId, packs: qty[n.productId] ?? 0, name: n.tradeName }));
-    const r = pickCheapest(lines, (l) => offersFor(l.key), minExpiry);
+    const mins = new Map(props.distributors.map((d) => [d.id, d.minOrderAmount]));
+    const r = splitByMinOrder(lines, (l) => offersFor(l.key), (id) => mins.get(id) ?? 0, minExpiry);
     const next = cart.filter((c) => !lines.some((l) => l.key === c.offer.productId));
     for (const [, items] of r.byDistributor) for (const { line, offer } of items) next.push({ offer: offer as Offer, qty: line.packs, productName: line.name });
     setCart(next);
+    const name = (id: string) => props.distributors.find((d) => d.id === id)?.name ?? id;
+    setSplitNote([
+      `${lines.length - r.missing.length} ta dori ${r.byDistributor.size} ta distribyutorga bo'lindi (muddati 6 oydan kam va qoldig'i yetmaydigan takliflar olinmadi).`,
+      ...(r.moved ? [`Minimal buyurtma summasi sababli ${r.moved} ta qator boshqa distribyutorga o'tkazildi (+${money(r.extraCost)} so'm).`] : []),
+      ...r.belowMin.map((b) => `«${name(b.distributorId)}»: ${money(b.total)} so'm — minimal summa ${money(b.min)} ga yetmaydi. Qator qo'shing yoki boshqa taklifni tanlang.`),
+      ...(r.missing.length ? [`Mos taklif topilmadi: ${r.missing.map((m) => m.name).join(', ')}.`] : []),
+    ]);
   };
 
   return (
@@ -130,9 +148,22 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
         {mode === 'needs' && needs && needs.length > 0 && <button className="btn" disabled={busy} onClick={pickAllCheapest}>Eng arzonlarini savatga</button>}
       </div>
 
+      {splitNote && <div className="alert info small">{splitNote.map((t, i) => <div key={i}>{t}</div>)}</div>}
       {props.distributors.length > 0 && (
         <div className="small muted">
           Distribyutorlar: {props.distributors.map((d) => `${d.name} (prays ${d.priceDate ? dateUz(d.priceDate) : 'yo\'q'}${d.minOrderAmount ? `, kamida ${money(d.minOrderAmount)}` : ''})`).join(' · ')}
+        </div>
+      )}
+
+      {mode === 'needs' && requested.length > 0 && (
+        <div className="card stack">
+          <b>Dorixonada yo'q, lekin so'ralgan (defektura, 30 kun)</b>
+          <div className="row wrap">
+            {requested.map((r) => (
+              <button key={r.key} className="btn sm" title={`Oxirgi marta: ${dateTimeUz(r.lastAt)}`} onClick={() => searchFor(r.name)}>{r.name} · {r.count} marta</button>
+            ))}
+          </div>
+          <div className="small muted">Bosing — distribyutorlar praysidan qidiriladi. Kirimda kartochka dorilar ma'lumotnomasidan ochiladi.</div>
         </div>
       )}
 
@@ -145,7 +176,7 @@ function PricesTab(props: { session: Session; distributors: Distributor[]; cart:
                 const list = offersFor(n.productId);
                 return (
                   <tr key={n.productId}>
-                    <td><b>{n.tradeName}</b><div className="small muted">{[n.form, n.manufacturer].filter(Boolean).join(' · ')}{n.minStockUnits ? ` · min ${n.minStockUnits} ${n.unitName}` : ''}</div></td>
+                    <td><b>{n.tradeName}</b>{n.askedCount > 0 && <> <span className="badge warn" title="Kassada «So'raldi» deb qayd qilingan (defektura)">So'ralgan: {n.askedCount}</span></>}<div className="small muted">{[n.form, n.manufacturer].filter(Boolean).join(' · ')}{n.minStockUnits ? ` · min ${n.minStockUnits} ${n.unitName}` : ''}</div></td>
                     <td className="num">{n.stockUnits}</td><td className="num">{n.soldUnits}</td><td className="num">{n.onOrderUnits || ''}</td>
                     <td className="num"><input className="input" type="number" min={0} style={{ width: 80 }} value={qty[n.productId] ?? 0} onChange={(e) => setQty({ ...qty, [n.productId]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></td>
                     <td>
@@ -354,7 +385,49 @@ function OrderDialog(props: { session: Session; id: string; onClose: () => void 
           </table>
         </div>
         <div className="row spread"><span className="small muted">Narxlar buyurtma paytidagi prays bo'yicha. Seriya va aniq muddat kirimda kiritiladi.</span><b>Jami: {money(Number(o.total))} so'm</b></div>
+        {!['draft', 'cancelled', 'sent', 'delivered'].includes(o.status) && <CompareSection orderId={o.id} />}
       </div>
     </Modal>
+  );
+}
+
+/** Buyurtma ↔ distribyutor EHF i ↔ haqiqiy kirim: kam/ortiqcha kelgan, buyurtmada yo'q, narxi oshgan qatorlar (da'vo uchun asos). */
+function CompareSection(props: { orderId: string }) {
+  const { data, reload } = useLoad<any>(`/orders/${props.orderId}/compare`);
+  const [busy, run] = useAction();
+  if (!data) return null;
+  const link = (edoDocumentId: string | null) => run(async () => { await api('POST', `/orders/${props.orderId}/link-edo`, { edoDocumentId }); reload(); }, edoDocumentId ? 'EHF bog\'landi' : 'Bog\'lanish olib tashlandi');
+  const cell = (v: { qty: number; price: number } | null) => (v ? <>{v.qty} × {money(v.price)}</> : <span className="muted">—</span>);
+  const tone = (i: CompareIssue) => (i === 'price_down' ? 'ok' : i === 'price_up' || i === 'short' || i === 'not_received' ? 'danger' : 'warn');
+  return (
+    <div className="card stack">
+      <div className="row spread wrap">
+        <h3>Solishtirish: buyurtma · EHF · kelgan tovar</h3>
+        {data.problems > 0 ? <span className="badge danger">{data.problems} ta farq</span> : data.receipt ? <span className="badge ok">Farq yo'q</span> : null}
+      </div>
+      <div className="row wrap small">
+        <span>EHF: {data.edoDocument ? <><b>{data.edoDocument.number ?? '—'}</b> {dateUz(data.edoDocument.date)}{data.edoDocument.environment === 'demo' && <span className="badge danger"> NAMOYISH</span>} <button className="btn sm" disabled={busy} onClick={() => link(null)}>Ajratish</button></> : 'bog\'lanmagan'}</span>
+        <span>Kirim: {data.receipt ? <a href={`#/kirim/${data.receipt.id}`}>{data.receipt.number}</a> : 'hali yo\'q'}{data.receipt && data.receipt.status !== 'posted' && <span className="badge warn"> qoralama</span>}</span>
+        {data.priceDiff !== 0 && <span>Narx farqi: <b style={{ color: data.priceDiff > 0 ? 'var(--danger)' : 'var(--ok)' }}>{data.priceDiff > 0 ? '+' : ''}{money(data.priceDiff)} so'm</b></span>}
+      </div>
+      {!data.edoDocument && data.candidates.length > 0 && (
+        <div className="row wrap small">
+          <span className="muted">Shu distribyutordan kelgan EHF ni bog'lang:</span>
+          {data.candidates.map((c: any) => <button key={c.id} className="btn sm" disabled={busy} onClick={() => link(c.id)}>{c.number ?? 'EHF'} · {dateUz(c.date)} · {money(Number(c.total ?? 0))}</button>)}
+        </div>
+      )}
+      <table className="table">
+        <thead><tr><th>Dori</th><th className="num">Buyurtma</th><th className="num">EHF</th><th className="num">Kelgan</th><th>Farq</th></tr></thead>
+        <tbody>
+          {data.rows.map((r: any) => (
+            <tr key={r.key}>
+              <td>{r.name}</td><td className="num">{cell(r.ordered)}</td><td className="num">{cell(r.edo)}</td><td className="num">{cell(r.received)}</td>
+              <td>{r.issues.map((i: CompareIssue) => <span key={i} className={`badge ${tone(i)}`} style={{ marginRight: 4 }}>{COMPARE_ISSUE_UZ[i]}</span>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="small muted">Miqdor — qadoqda, narx — bir qadoq uchun (QQS bilan). EHF va kirim bo'lmaguncha faqat buyurtma ko'rinadi.</div>
+    </div>
   );
 }

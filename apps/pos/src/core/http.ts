@@ -113,6 +113,9 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return { ok: true };
   });
 
+  app.post('/api/defectura', async (req) => engine.recordDefectura(z.object({
+    productId: z.string().uuid().nullable().optional(), mxikCode: z.string().regex(/^\d{17}$/).nullable().optional(), name: z.string().trim().min(1).max(300),
+  }).parse(req.body)));
   app.get('/api/search', async (req) => ({ items: engine.search(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
   app.get('/api/reference', async (req) => ({ items: await engine.referenceSearch(z.object({ q: z.string().max(100) }).parse(req.query).q) }));
   app.get('/api/catalog', async (req) => {

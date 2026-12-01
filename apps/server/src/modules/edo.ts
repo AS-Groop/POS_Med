@@ -56,7 +56,7 @@ export function documentMeta(raw: unknown): { status: string | null; toSign: str
 }
 
 /** Har bir qator uchun tovarni topadi: avval eslab qolingan bog'lanish, keyin shtrix-kod, keyin MXIK+qadoq. */
-async function matchLines(q: Queryable, invoice: EdoInvoice) {
+export async function matchLines(q: Queryable, invoice: EdoInvoice) {
   const out = [];
   for (const line of invoice.lines) {
     const keys = matchKeys(line);

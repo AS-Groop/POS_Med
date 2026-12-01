@@ -117,6 +117,15 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   const [catalog, setCatalog] = useState<CatalogPage | null>(null);
   const [active, setActive] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
+  // Defektura: xaridor so'radi, dori yo'q — tugunga ma'lumot (buyurtma taklifi uchun). Bir chek davomida bitta dori bir marta.
+  const [asked, setAsked] = useState<Set<string>>(new Set());
+  const recordAsked = (key: string, body: { productId?: string; mxikCode?: string; name: string }) => (e?: { stopPropagation: () => void }) => {
+    e?.stopPropagation();
+    if (asked.has(key)) return;
+    void api('POST', '/defectura', body)
+      .then(() => { setAsked(new Set(asked).add(key)); toast(`«${body.name}» defekturaga yozildi`); })
+      .catch((err: Error) => toast(err.message, true));
+  };
   const [openingCash, setOpeningCash] = useState<number | null>(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusScan = () => setTimeout(() => inputRef.current?.focus(), 0);
@@ -471,7 +480,15 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
             <div className="col-price">Narx</div>
           </div>
           {list.length === 0 ? (
-            <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}</div>
+            <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}
+              {searching && query.trim().length >= 3 && reference.length === 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <button className="btn sm" disabled={asked.has(`q:${query.trim().toLowerCase()}`)} onClick={recordAsked(`q:${query.trim().toLowerCase()}`, { name: query.trim() })}>
+                    «{query.trim()}» so'raldi — defekturaga yozish
+                  </button>
+                </div>
+              )}
+            </div>
           ) : list.map((p, i) => {
             const expiry = nearestExpiry(p);
             return (
@@ -484,7 +501,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                 <div className="col-qty small">
                   {p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName)
                     : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
-                    : <span className="muted">Qoldiq yo'q</span>}
+                    : <span className="muted">Qoldiq yo'q <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(p.id)} onClick={recordAsked(p.id, { productId: p.id, name: p.tradeName })}>{asked.has(p.id) ? 'Yozildi' : "So'raldi"}</button></span>}
                 </div>
                 <div className="col-price"><b>{money(p.price)}</b></div>
               </div>
@@ -499,7 +516,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                     <div><span className="name">{r.name}</span> {r.rx === 'rx' && <span className="badge danger">Rx</span>} {r.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</div>
                     <div className="small muted">{[r.regInn ?? r.inn, r.form, r.regMaker ?? r.maker].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <div className="col-qty small muted">Kirim qilinmagan</div>
+                  <div className="col-qty small muted">Kirim qilinmagan <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(r.mxikCode)} onClick={recordAsked(r.mxikCode, { mxikCode: r.mxikCode, name: r.name })}>{asked.has(r.mxikCode) ? 'Yozildi' : "So'raldi"}</button></div>
                 </div>
               ))}
             </>

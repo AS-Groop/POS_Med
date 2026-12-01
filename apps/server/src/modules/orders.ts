@@ -8,12 +8,14 @@
  *
  * Tarmoq so'rovlari baza tranzaksiyasidan TASHQARIDA (8-qoida). Pul — tiyinda butun son.
  */
-import { ORDER_CANCELLABLE, ORDER_FINAL, ORDER_STATUS_UZ, type OrderStatus, isValidGtin, suggestPacks } from '@pos-med/domain';
+import { type CompareSide, ORDER_CANCELLABLE, ORDER_FINAL, ORDER_STATUS_UZ, type OrderStatus, compareOrder, isValidGtin, suggestPacks } from '@pos-med/domain';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import { ApiError, type App, type UserCtx, assertBranch, audit, badRequest, conflict, notFound, parse, requireUser, zDate, zUuid } from '../http.ts';
 import { type HubDistributor, type HubOffer, HubOrders, HubOrdersError } from '../orders/hub.ts';
+import { parseInvoice } from '../edo/provider.ts';
 import { createDraft } from './documents.ts';
+import { matchLines } from './edo.ts';
 
 const OPEN: OrderStatus[] = ['sent', 'delivered', 'accepted', 'shipped'];
 
@@ -136,25 +138,35 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
     const now = config.now?.() ?? new Date();
     const since = new Date(now.getTime() - f.days * 86_400_000);
     return db.tenant(ctx.orgId, async (q) => {
-      const rows = (await q.query<{ id: string; trade_name: string; form: string | null; manufacturer: string | null; mxik_code: string | null; pack_size: number; unit_name: string; min_stock_units: number; stock: number; sold: number; on_order: number }>(
+      const rows = (await q.query<{ id: string; trade_name: string; form: string | null; manufacturer: string | null; mxik_code: string | null; pack_size: number; unit_name: string; min_stock_units: number; stock: number; sold: number; on_order: number; asked: number }>(
         `select p.id, p.trade_name, p.form, p.manufacturer, p.mxik_code, p.pack_size, p.unit_name, p.min_stock_units,
                 coalesce((select sum(sb.units) from stock_balances sb join locations l on l.id = sb.location_id
                           where sb.product_id = p.id and l.branch_id = $1 and l.kind <> 'quarantine'), 0)::int as stock,
                 coalesce((select sum(case when s.type = 'sale' then sl.units else -sl.units end) from sale_lines sl join sales s on s.id = sl.sale_id
                           where sl.product_id = p.id and s.branch_id = $1 and s.created_at >= $2), 0)::int as sold,
                 coalesce((select sum(ol.qty * p.pack_size) from purchase_order_lines ol join purchase_orders o on o.id = ol.order_id
-                          where ol.product_id = p.id and o.branch_id = $1 and o.status in ('draft','sent','delivered','accepted','shipped')), 0)::int as on_order
+                          where ol.product_id = p.id and o.branch_id = $1 and o.status in ('draft','sent','delivered','accepted','shipped')), 0)::int as on_order,
+                (select count(*) from defectura d where d.product_id = p.id and d.branch_id = $1 and d.at >= $2)::int as asked
          from products p where p.active order by p.trade_name`,
         [f.branchId, since],
       )).rows;
       const items = rows.map((r) => {
-        const packs = suggestPacks({ stockUnits: r.stock, soldUnits: r.sold, days: f.days, coverDays: f.cover, minStockUnits: r.min_stock_units, onOrderUnits: r.on_order, packSize: r.pack_size });
+        const base = suggestPacks({ stockUnits: r.stock, soldUnits: r.sold, days: f.days, coverDays: f.cover, minStockUnits: r.min_stock_units, onOrderUnits: r.on_order, packSize: r.pack_size });
+        // Defektura: so'ralgan, lekin yo'q edi — qoldiq va yo'ldagi buyurtma bo'lmasa kamida so'rovlar soni qadar (1 qadoq dan).
+        const packs = r.asked > 0 && r.stock <= 0 && r.on_order <= 0 ? Math.max(base, Math.min(r.asked, 10)) : base;
         return {
           productId: r.id, tradeName: r.trade_name, form: r.form, manufacturer: r.manufacturer, mxikCode: r.mxik_code, packSize: r.pack_size, unitName: r.unit_name,
-          stockUnits: r.stock, soldUnits: r.sold, onOrderUnits: r.on_order, minStockUnits: r.min_stock_units, suggestedPacks: packs,
+          stockUnits: r.stock, soldUnits: r.sold, onOrderUnits: r.on_order, minStockUnits: r.min_stock_units, askedCount: r.asked, suggestedPacks: packs,
         };
       });
-      return { days: f.days, cover: f.cover, items: f.all ? items : items.filter((i) => i.suggestedPacks > 0) };
+      // Kartochkasi yo'q dorilar defekturasi (ma'lumotnomadan yoki faqat nom bilan) — narxini qidiruvdan topish uchun.
+      const requested = (await q.query(
+        `select coalesce(d.mxik_code, lower(d.name)) as key, max(d.name) as name, d.mxik_code as "mxikCode", count(*)::int as count, max(d.at) as "lastAt"
+         from defectura d where d.product_id is null and d.branch_id = $1 and d.at >= $2
+         group by coalesce(d.mxik_code, lower(d.name)), d.mxik_code order by count(*) desc, max(d.at) desc limit 100`,
+        [f.branchId, since],
+      )).rows;
+      return { days: f.days, cover: f.cover, items: f.all ? items : items.filter((i) => i.suggestedPacks > 0 || i.askedCount > 0), requested };
     });
   });
 
@@ -395,6 +407,88 @@ export function registerOrderRoutes({ http, db, config, license }: App): void {
       }, { source: 'manual' });
       await q.query('update purchase_orders set receipt_document_id = $2, updated_at = now() where id = $1', [id, draft.id]);
       return draft;
+    });
+  });
+
+  /**
+   * Uch tomonlama solishtirish: buyurtma ↔ distribyutor EHF i ↔ haqiqiy kirim. EHF — buyurtmaga bog'langan hujjat; bog'lanmagan bo'lsa
+   * shu distribyutor (STIR) dan buyurtmadan keyin kelgan EHF lar nomzod sifatida qaytariladi. Kirim — buyurtma yoki EHF dan yaratilgan
+   * hujjat (bekor qilinmagan). Qatorlar tovar kartochkasi bo'yicha, kartochkasiz qator — nomi bo'yicha.
+   */
+  http.get('/orders/:id/compare', async (req) => {
+    const ctx = requireUser(req, 'orders.use');
+    const { id } = parse(z.object({ id: zUuid }), req.params);
+    return db.tenant(ctx.orgId, async (q) => {
+      const o = (await q.query<{ branch_id: string; distributor_tin: string | null; created_at: Date; receipt_document_id: string | null; edo_document_id: string | null }>(
+        'select branch_id, distributor_tin, created_at, receipt_document_id, edo_document_id from purchase_orders where id = $1', [id],
+      )).rows[0];
+      if (!o) throw notFound('Buyurtma');
+      assertBranch(ctx, o.branch_id);
+      const key = (productId: string | null, name: string) => productId ?? `name:${name.toLowerCase()}`;
+      const ordered: CompareSide[] = (await q.query<{ product_id: string | null; name: string; product_name: string | null; qty: number; price: string }>(
+        'select l.product_id, l.name, p.trade_name as product_name, l.qty, l.price::text from purchase_order_lines l left join products p on p.id = l.product_id where l.order_id = $1', [id],
+      )).rows.map((l) => ({ key: key(l.product_id, l.name), name: l.product_name ?? l.name, qty: l.qty, price: Number(l.price) }));
+
+      let edo: CompareSide[] | null = null;
+      let edoDoc: Record<string, unknown> | null = null;
+      if (o.edo_document_id) {
+        const row = (await q.query<{ raw: unknown; external_id: string; number: string | null; doc_date: string | null; total: string | null; receipt_document_id: string | null; environment: string | null }>(
+          'select raw, external_id, number, doc_date::text, total::text, receipt_document_id, environment from edo_documents where id = $1', [o.edo_document_id],
+        )).rows[0];
+        if (row) {
+          const invoice = parseInvoice(row.raw, row.external_id);
+          const lines = await matchLines(q, invoice);
+          edo = lines.map((l) => {
+            const p = l.product as { tradeName: string } | null;
+            return { key: key(l.productId, l.name), name: p?.tradeName ?? l.name, qty: Math.round(l.packs), price: l.purchasePrice };
+          });
+          edoDoc = { id: o.edo_document_id, number: row.number, date: row.doc_date, total: row.total, environment: row.environment };
+        }
+      }
+      // Kirim: buyurtmadan yaratilgani, bo'lmasa EHF dan yaratilgani (bekor qilinmagan).
+      const receiptId = o.receipt_document_id ?? (o.edo_document_id ? (await q.query<{ receipt_document_id: string | null }>('select receipt_document_id from edo_documents where id = $1', [o.edo_document_id])).rows[0]?.receipt_document_id ?? null : null);
+      let received: CompareSide[] | null = null;
+      let receipt: Record<string, unknown> | null = null;
+      if (receiptId) {
+        const doc = (await q.query<{ id: string; number: string; status: string }>('select id, number, status from documents where id = $1', [receiptId])).rows[0];
+        if (doc && doc.status !== 'cancelled') {
+          received = (await q.query<{ product_id: string; trade_name: string; units: number; pack_size: number; purchase_price: string | null }>(
+            `select l.product_id, p.trade_name, l.units, p.pack_size, l.purchase_price::text from document_lines l join products p on p.id = l.product_id where l.document_id = $1`, [receiptId],
+          )).rows.map((l) => ({ key: l.product_id, name: l.trade_name, qty: Math.round(l.units / l.pack_size), price: Number(l.purchase_price ?? 0) }));
+          receipt = doc;
+        }
+      }
+      const candidates = o.edo_document_id || !o.distributor_tin ? [] : (await q.query(
+        `select e.id, e.number, e.doc_date as "date", e.total, e.environment from edo_documents e
+         where e.seller_tin = $1 and (e.doc_date is null or e.doc_date >= ($2::timestamptz - interval '3 days')::date)
+           and not exists (select 1 from purchase_orders po where po.edo_document_id = e.id)
+         order by e.doc_date desc nulls last limit 20`,
+        [o.distributor_tin, o.created_at],
+      )).rows;
+      return { edoDocument: edoDoc, receipt, candidates, ...compareOrder(ordered, edo, received) };
+    });
+  });
+
+  http.post('/orders/:id/link-edo', async (req) => {
+    const ctx = requireUser(req, 'orders.use');
+    const { id } = parse(z.object({ id: zUuid }), req.params);
+    const { edoDocumentId } = parse(z.object({ edoDocumentId: zUuid.nullable() }), req.body);
+    return db.tenant(ctx.orgId, async (q) => {
+      const o = (await q.query<{ branch_id: string; receipt_document_id: string | null }>('select branch_id, receipt_document_id from purchase_orders where id = $1 for update', [id])).rows[0];
+      if (!o) throw notFound('Buyurtma');
+      assertBranch(ctx, o.branch_id);
+      if (edoDocumentId) {
+        // Mijozdan kelgan id shu tashkilotniki ekani tekshiriladi (5-qoida).
+        const e = (await q.query<{ receipt_document_id: string | null }>('select receipt_document_id from edo_documents where id = $1', [edoDocumentId])).rows[0];
+        if (!e) throw notFound('EHF hujjati');
+        if ((await q.query('select 1 from purchase_orders where edo_document_id = $1 and id <> $2', [edoDocumentId, id])).rows.length) throw conflict('EDO_ALREADY_LINKED', 'Bu EHF boshqa buyurtmaga bog\'langan');
+        // EHF dan kirim qilingan bo'lsa — buyurtmaning kirimi ham shu (holat «qabul qilib olindi» ga shu orqali o'tadi).
+        await q.query('update purchase_orders set edo_document_id = $2, receipt_document_id = coalesce(receipt_document_id, $3), updated_at = now() where id = $1', [id, edoDocumentId, e.receipt_document_id]);
+      } else {
+        await q.query('update purchase_orders set edo_document_id = null, updated_at = now() where id = $1', [id]);
+      }
+      await audit(q, ctx, 'link_edo', 'purchase_order', id, { edoDocumentId });
+      return { ok: true };
     });
   });
 

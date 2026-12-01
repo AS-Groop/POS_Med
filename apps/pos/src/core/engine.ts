@@ -626,6 +626,23 @@ export class PosEngine {
     this.store.persistHead();
   }
 
+  /**
+   * Defektura: xaridor so'radi, lekin dori yo'q. Pul hodisasi emas — faqat tugunga ma'lumot (buyurtma taklifi uchun), shuning
+   * uchun smena ochiq bo'lishi shart emas va kassa bloklangan bo'lsa ham yoziladi (sotuvga ta'siri yo'q). Navbatga imzo bilan.
+   */
+  recordDefectura(input: { productId?: string | null; mxikCode?: string | null; name: string }): { id: string } {
+    const cashier = this.requireCashier();
+    const name = input.name.trim().slice(0, 300);
+    if (!name) throw new PosError('NAME_REQUIRED', 'Dori nomini kiriting');
+    const productId = input.productId && this.store.get('select 1 from products where id = ?', input.productId) ? input.productId : null;
+    const id = randomUUID();
+    this.store.tx(() => {
+      this.enqueue({ kind: 'defectura', id, at: this.isoNow(), cashierId: cashier.id, productId, mxikCode: input.mxikCode && /^\d{17}$/.test(input.mxikCode) ? input.mxikCode : null, name });
+    });
+    this.store.persistHead();
+    return { id };
+  }
+
   /* ================================================================ qidiruv va skaner */
 
   private batchesOf(productId: string): BatchRow[] {

@@ -90,6 +90,9 @@ Hujjat turlari (`kind`): `receipt` (huquq `stock.receive`), `transfer`, `write_o
 | `GET /orders` · `GET /orders/:id` · `POST /orders` · `PUT /orders/:id` · `DELETE /orders/:id` | Buyurtmalar; qoralama (bitta distribyutor — bitta buyurtma) |
 | `POST /orders/:id/send` · `POST /orders/:id/cancel` · `POST /orders/refresh` | Markazga yuborish, bekor qilish, holatni olish (kirim o'tkazilgan bo'lsa «qabul qilib olindi» yuboriladi) |
 | `POST /orders/:id/create-receipt {locationId, docDate}` | `stock.receive`: buyurtmadan kirim qoralamasi |
+| `GET /orders/:id/compare` · `POST /orders/:id/link-edo {edoDocumentId\|null}` | Buyurtma / EHF / kirim solishtiruvi; EHF nomzodlari (shu distribyutor STIR i) |
+
+`GET /orders/needs` javobida `askedCount` (defektura) va `requested` (kartochkasiz so'ralgan dorilar). Kassa: `POST /pos/push` dagi `defectura` hodisasi; kassa lokal API `POST /api/defectura {productId? | mxikCode?, name}`.
 
 ### Kassa uchun
 

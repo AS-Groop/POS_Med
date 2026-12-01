@@ -186,7 +186,13 @@ export type PosEvent =
    * Kassa xavfsizlik hodisasi: lokal baza buzilgani (TAMPERED), ketma-ket xato parol tufayli kirish yopilgani (LOGIN_LOCKED).
    * Tugunda `POS_SECURITY` ogohlantirishi yaratiladi. Eski tugun bu turni bilmaydi va POS_EVENT_REJECTED bilan qayd qiladi.
    */
-  | { kind: 'security'; id: string; at: string; code: string; message: string };
+  | { kind: 'security'; id: string; at: string; code: string; message: string }
+  /**
+   * Defektura: xaridor so'radi, lekin dori yo'q (qoldiq tugagan yoki dorixonada umuman yo'q). Pul hodisasi emas — faqat buyurtma
+   * taklifi uchun ma'lumot (docs/BUYURTMA.md). Tovar kartochkasi bo'lsa `productId`, ma'lumotnomadan bo'lsa `mxikCode`, aks holda faqat nom.
+   * Eski tugun bu turni bilmaydi va POS_EVENT_REJECTED bilan qayd qiladi.
+   */
+  | { kind: 'defectura'; id: string; at: string; cashierId: string; productId: string | null; mxikCode: string | null; name: string };
 
 export interface PosPushRequest { events: PosEvent[] }
 export interface PosPushResult {

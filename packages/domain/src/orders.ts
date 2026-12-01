@@ -267,3 +267,142 @@ export function pickCheapest<L extends { key: string; packs: number }>(
   }
   return { byDistributor, missing };
 }
+
+export interface SplitResult<L> {
+  byDistributor: Map<string, { line: L; offer: Offer }[]>;
+  missing: L[];
+  /** Minimal summaga yetmay qolgan distribyutorlar (qatorlarini boshqasiga o'tkazib bo'lmadi). */
+  belowMin: { distributorId: string; total: number; min: number }[];
+  /** Minimal summa sababli boshqa distribyutorga o'tkazilgan qatorlar soni va qo'shimcha xarajat (tiyin). */
+  moved: number;
+  extraCost: number;
+}
+
+/**
+ * Savatni distribyutorlarga bo'lish — minimal buyurtma summasini hisobga olib.
+ * 1) Har qator eng arzon mos taklifga (`pickCheapest` qoidalari bilan).
+ * 2) Minimal summaga yetmagan distribyutor (eng kichik summalisidan boshlab): uning barcha qatorlari boshqa, allaqachon
+ *    talabga javob beradigan (yoki minimal summasi yo'q) distribyutorlardagi keyingi eng arzon taklifga o'tkaziladi —
+ *    faqat HAMMASI o'tkazilsa (yarim buyurtma qoldirilmaydi). Bo'lmasa u `belowMin` da qoladi va odam hal qiladi.
+ * Ko'rib chiqish tartibi va natija aniq (bir xil kirishda bir xil natija).
+ */
+export function splitByMinOrder<L extends { key: string; packs: number }>(
+  lines: readonly L[],
+  offers: (line: L) => readonly Offer[],
+  minOrder: (distributorId: string) => number,
+  minExpiry: string | null = null,
+): SplitResult<L> {
+  const usable = (line: L) =>
+    offers(line)
+      .filter((o) => (o.stock === null || o.stock >= line.packs) && (!minExpiry || !o.expiry || o.expiry >= minExpiry))
+      .slice()
+      .sort((a, b) => a.price - b.price || (b.expiry ?? '9999').localeCompare(a.expiry ?? '9999') || a.distributorId.localeCompare(b.distributorId));
+  const first = pickCheapest(lines, offers, minExpiry);
+  const groups = new Map([...first.byDistributor].map(([k, v]) => [k, [...v]]));
+  const total = (id: string) => (groups.get(id) ?? []).reduce((s, x) => s + x.offer.price * x.line.packs, 0);
+  const ok = (id: string) => total(id) >= minOrder(id);
+  let moved = 0;
+  let extraCost = 0;
+  const settled = new Set<string>();
+  for (;;) {
+    const weak = [...groups.keys()].filter((id) => !settled.has(id) && !ok(id)).sort((a, b) => total(a) - total(b) || a.localeCompare(b));
+    const target = weak[0];
+    if (!target) break;
+    const plan: { item: { line: L; offer: Offer }; to: Offer }[] = [];
+    for (const item of groups.get(target)!) {
+      const alt = usable(item.line).find((o) => o.distributorId !== target && groups.has(o.distributorId) && ok(o.distributorId));
+      const altNoMin = usable(item.line).find((o) => o.distributorId !== target && minOrder(o.distributorId) <= 0);
+      const to = [alt, altNoMin].filter((x): x is Offer => Boolean(x)).sort((a, b) => a.price - b.price)[0];
+      if (!to) break;
+      plan.push({ item, to });
+    }
+    if (plan.length !== groups.get(target)!.length) {
+      settled.add(target);
+      continue;
+    }
+    groups.delete(target);
+    for (const { item, to } of plan) {
+      const list = groups.get(to.distributorId) ?? [];
+      list.push({ line: item.line, offer: to });
+      groups.set(to.distributorId, list);
+      moved += 1;
+      extraCost += (to.price - item.offer.price) * item.line.packs;
+    }
+  }
+  const belowMin = [...groups.keys()].filter((id) => !ok(id)).map((id) => ({ distributorId: id, total: total(id), min: minOrder(id) }));
+  return { byDistributor: groups, missing: first.missing, belowMin, moved, extraCost };
+}
+
+/* ------------------------------------------------------------------ buyurtma / EHF / kelgan tovar solishtiruvi */
+
+export interface CompareSide { key: string; name: string; qty: number; price: number }
+export type CompareIssue = 'short' | 'over' | 'not_ordered' | 'not_received' | 'price_up' | 'price_down' | 'edo_qty' | 'not_in_edo';
+export const COMPARE_ISSUE_UZ: Record<CompareIssue, string> = {
+  short: 'Kam keldi',
+  over: 'Ortiqcha keldi',
+  not_ordered: 'Buyurtmada yo\'q',
+  not_received: 'Kelmadi',
+  price_up: 'Narx oshgan',
+  price_down: 'Narx tushgan',
+  edo_qty: 'EHF dagi miqdor kirimdan farq qiladi',
+  not_in_edo: 'EHF da yo\'q',
+};
+export interface CompareRow {
+  key: string; name: string;
+  ordered: { qty: number; price: number } | null;
+  edo: { qty: number; price: number } | null;
+  received: { qty: number; price: number } | null;
+  issues: CompareIssue[];
+  /** Buyurtma narxiga nisbatan farq (tiyin, + — dorixona ko'p to'laydi): (haqiqiy narx − buyurtma narxi) × kelgan miqdor. */
+  priceDiff: number;
+}
+
+const sumSide = (rows: readonly CompareSide[] | null) => {
+  if (!rows) return null;
+  const m = new Map<string, { name: string; qty: number; amount: number }>();
+  for (const r of rows) {
+    const cur = m.get(r.key) ?? { name: r.name, qty: 0, amount: 0 };
+    cur.qty += r.qty;
+    cur.amount += r.price * r.qty;
+    m.set(r.key, cur);
+  }
+  return m;
+};
+
+/**
+ * Uch tomonlama solishtirish: buyurtma (narx muzlatilgan) ↔ EHF (distribyutor hujjati) ↔ kirim (haqiqatda kelgan).
+ * Miqdor — qadoqda, narx — bir qadoq uchun (o'rtacha, butun tiyinga yaxlitlangan). EHF yoki kirim yo'q bo'lsa (`null`) ular solishtirilmaydi.
+ * Natija da'vo uchun asos: kam kelgan, buyurtmadan tashqari, narxi oshgan qatorlar.
+ */
+export function compareOrder(ordered: readonly CompareSide[], edo: readonly CompareSide[] | null, received: readonly CompareSide[] | null): { rows: CompareRow[]; problems: number; priceDiff: number } {
+  const o = sumSide(ordered)!;
+  const e = sumSide(edo);
+  const r = sumSide(received);
+  const keys = [...new Set([...o.keys(), ...(e?.keys() ?? []), ...(r?.keys() ?? [])])];
+  const side = (m: Map<string, { name: string; qty: number; amount: number }> | null, k: string) => {
+    const v = m?.get(k);
+    return v ? { qty: v.qty, price: v.qty ? Math.round(v.amount / v.qty) : 0 } : null;
+  };
+  const rows = keys.map((key): CompareRow => {
+    const ordered_ = side(o, key);
+    const edo_ = side(e, key);
+    const received_ = side(r, key);
+    const issues: CompareIssue[] = [];
+    if (r) {
+      if (!ordered_ && received_) issues.push('not_ordered');
+      else if (ordered_ && !received_) issues.push('not_received');
+      else if (ordered_ && received_ && received_.qty < ordered_.qty) issues.push('short');
+      else if (ordered_ && received_ && received_.qty > ordered_.qty) issues.push('over');
+    }
+    if (e && r && received_ && !edo_) issues.push('not_in_edo');
+    if (e && r && edo_ && received_ && edo_.qty !== received_.qty) issues.push('edo_qty');
+    const actual = received_?.price ?? edo_?.price ?? null;
+    if (ordered_ && actual !== null && actual > ordered_.price) issues.push('price_up');
+    if (ordered_ && actual !== null && actual < ordered_.price) issues.push('price_down');
+    const qty = received_?.qty ?? edo_?.qty ?? 0;
+    const priceDiff = ordered_ && actual !== null ? (actual - ordered_.price) * qty : 0;
+    const name = o.get(key)?.name ?? e?.get(key)?.name ?? r?.get(key)?.name ?? key;
+    return { key, name, ordered: ordered_, edo: edo_, received: received_, issues, priceDiff };
+  });
+  return { rows, problems: rows.filter((x) => x.issues.some((i) => i !== 'price_down')).length, priceDiff: rows.reduce((s, x) => s + x.priceDiff, 0) };
+}

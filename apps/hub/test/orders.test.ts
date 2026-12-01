@@ -285,6 +285,19 @@ describe('Dorixona: narxlarni taqqoslash va buyurtma', () => {
     expect(r.body.error.code).toBe('REG_ANNULLED');
   });
 
+  it("defektura: kassada «So'raldi» tugmasi → buyurtma taklifida (kartochkali va kartochkasiz)", async () => {
+    const reg = (await N('POST', '/registers', { branchId: ids.branch, name: 'Kassa 1', saleLocationId: ids.sale, quarantineLocationId: ids.quarantine })).id;
+    const { code } = await N('POST', `/registers/${reg}/activation-code`);
+    const token = (await call(node, 'POST', '/pos/activate', { code })).body.token;
+    const ev = (o: object) => ({ kind: 'defectura', id: crypto.randomUUID(), at: new Date(clock - 3_600_000).toISOString(), cashierId: crypto.randomUUID(), productId: null, mxikCode: null, ...o });
+    const pushed = await call(node, 'POST', '/pos/push', { events: [ev({ productId: ids.productAnal, name: 'Analgin' }), ev({ productId: ids.productAnal, name: 'Analgin' }), ev({ name: 'Vitamin B12 ampula' }), ev({ productId: crypto.randomUUID(), name: 'Begona' })] }, { authorization: `Register ${token}` });
+    expect(pushed.body.results.map((r: any) => r.status)).toEqual(['accepted', 'accepted', 'accepted', 'accepted']);
+    const r = await N('GET', `/orders/needs?branchId=${ids.branch}`);
+    expect(r.items.find((i: any) => i.productId === ids.productAnal)).toMatchObject({ askedCount: 2, suggestedPacks: 2 });
+    // Boshqa tashkilot (yoki yo'q) kartochka id si qabul qilinmaydi — nom bilan qoladi.
+    expect(r.requested.map((x: any) => [x.name, x.count]).sort()).toEqual([['Begona', 1], ['Vitamin B12 ampula', 1]]);
+  });
+
   it('prays yangilansa eski narxdagi qoralama yuborilmaydi', async () => {
     const offer = (await N('POST', '/orders/offers', { productIds: [ids.productAnal] })).items[0];
     const draft = await N('POST', '/orders', { branchId: ids.branch, distributorId: ids.grand, distributorName: 'GRAND', lines: [{ priceItemId: offer.priceItemId, productId: ids.productAnal, name: offer.name, qty: 20, price: offer.price }] });
@@ -454,5 +467,33 @@ describe('Namoyish ma\'lumotlari (pnpm demo:hub)', () => {
       await demo.http.close();
       await db.close();
     }
+  });
+});
+
+describe('Buyurtma / EHF / kirim solishtiruvi', () => {
+  it('distribyutor EHF i bog\'lanadi: miqdor farqi va buyurtmadan tashqari dori ko\'rinadi', async () => {
+    await H('PUT', `/plans/${ids.plan}`, { code: 'standart', name: 'Standart', priceMonth: 100, modules: ['orders', 'edo'], maxRegisters: 1, maxBranches: 1, active: true });
+    await N('POST', '/node/sync');
+    let cmp = await N('GET', `/orders/${ids.order1}/compare`);
+    expect(cmp.rows).toEqual([expect.objectContaining({ name: 'Paratsetamol 500', ordered: { qty: 10, price: 1_200_000 }, received: { qty: 10, price: 1_200_000 }, issues: [] })]);
+    expect(cmp.candidates).toEqual([]);
+    const raw = {
+      FacturaId: 'ord-1', FacturaDoc: { FacturaNo: 'HF-77', FacturaDate: '2026-12-01' }, SellerTin: '305555555', Seller: { Name: 'GRAND PHARM' }, BuyerTin: ORG_TIN,
+      ProductList: { Products: [
+        { OrdNo: 1, Name: 'Paratsetamol 500mg №20', CatalogCode: MX_PARA, Count: '8', DeliverySumWithVat: '100000.00', VatRate: '12' },
+        { OrdNo: 2, Name: 'Bonus dori', CatalogCode: '03004002009000000', Count: '1', DeliverySumWithVat: '1000.00', VatRate: '12' },
+      ] },
+    };
+    const imported = await n('POST', '/edo/import-json', { raw });
+    expect(imported.status).toBe(200);
+    cmp = await N('GET', `/orders/${ids.order1}/compare`);
+    expect(cmp.candidates.map((c: any) => c.number)).toEqual(['HF-77']);
+    await N('POST', `/orders/${ids.order1}/link-edo`, { edoDocumentId: imported.body.id });
+    cmp = await N('GET', `/orders/${ids.order1}/compare`);
+    const para = cmp.rows.find((r: any) => r.name === 'Paratsetamol 500');
+    expect(para).toMatchObject({ edo: { qty: 8, price: 1_250_000 }, issues: ['edo_qty'] });
+    expect(cmp.rows.find((r: any) => r.name === 'Bonus dori')).toMatchObject({ ordered: null, received: null, edo: { qty: 1 } });
+    // Boshqa buyurtmaga ikkinchi marta bog'lab bo'lmaydi; boshqa tashkilot id si — topilmaydi.
+    expect((await n('POST', `/orders/${ids.order1}/link-edo`, { edoDocumentId: crypto.randomUUID() })).status).toBe(404);
   });
 });

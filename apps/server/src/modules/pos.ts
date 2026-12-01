@@ -96,6 +96,7 @@ const zEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('cash_operation'), id: zUuid, shiftId: zUuid, cashierId: zUuid, at: zIso, direction: z.enum(['in', 'out']), amount: zMoney.positive(), reason: z.string().min(1).max(300) }),
   z.object({ kind: z.literal('sale'), id: zUuid, sale: zSale }),
   z.object({ kind: z.literal('security'), id: zUuid, at: zIso, code: z.string().regex(/^[A-Z_]{2,40}$/), message: z.string().min(1).max(500) }),
+  z.object({ kind: z.literal('defectura'), id: zUuid, at: zIso, cashierId: zUuid, productId: zUuid.nullable(), mxikCode: z.string().regex(/^\d{17}$/).nullable(), name: z.string().trim().min(1).max(300) }),
 ]);
 
 class RejectEvent extends Error {}
@@ -282,6 +283,16 @@ async function ingestEvent(q: Queryable, reg: RegisterCtx, event: PosEvent): Pro
       await raiseAlert(q, reg.orgId, reg.branchId, 'POS_SECURITY', event.code === 'TAMPERED' ? 'critical' : 'warning', `${reg.name}: ${event.message}`, { code: event.code, at: event.at });
       await audit(q, { orgId: reg.orgId, registerId: reg.registerId }, 'security', 'register', reg.registerId, { code: event.code, message: event.message });
       return ['POS_SECURITY'];
+    case 'defectura': {
+      // Defektura (so'ralgan, lekin yo'q). Kassadan kelgan productId shu tashkilotniki ekani tekshiriladi (FK RLS ni chetlab o'tadi).
+      const productId = event.productId && (await q.query('select 1 from products where id = $1', [event.productId])).rows.length ? event.productId : null;
+      const cashierId = (await q.query('select 1 from users where id = $1', [event.cashierId])).rows.length ? event.cashierId : null;
+      await q.query(
+        'insert into defectura (id, org_id, branch_id, register_id, cashier_id, product_id, mxik_code, name, at) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (id) do nothing',
+        [event.id, reg.orgId, reg.branchId, reg.registerId, cashierId, productId, event.mxikCode, event.name, event.at],
+      );
+      return [];
+    }
   }
 }
 

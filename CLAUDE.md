@@ -52,6 +52,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    (`telegram_settings`, shifrlangan). Tugun markazga faqat `HubOrders` (apps/server/src/orders/hub.ts) → `POST /node/orders/:op` orqali.
    Buyurtma faqat joriy praysdan, narx muzlatiladi; Telegram tugmasini faqat shu distribyutorning bog'langan xodimi bosa oladi. Excel
    o'qish/yozish — `apps/hub/src/xlsx.ts` (kutubxonasiz, cheklovlar bilan). Namoyish rejimida (`mode = 'demo'`) tashqariga hech narsa ketmaydi.
+   Defektura (kassada «So'raldi») — pul hodisasi emas, `PosEvent 'defectura'` orqali tugunning `defectura` jadvaliga.
 13. **Kassa lokal bazasini faqat `Store` orqali o'zgartiring** (virtual kassa talabi: tashqi o'zgartirish → avtomatik blok, `docs/XAVFSIZLIK.md`).
    Xavfsizlikka ta'sir qiladigan yangi meta kalit → `store.ts` dagi `SEALED_META` ga; faqat sinxron bilan o'zgaradigan yangi jadval →
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).

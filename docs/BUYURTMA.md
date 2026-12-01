@@ -204,6 +204,17 @@ menejer «Qabul qilish» / «Rad etish» / «Jo'natildi», xabarga javob qilib i
 **Sozlash (ishchi markaz):** operator paneli → «Telegram bot» → «Sozlash»: BotFather tokeni (saqlashdan oldin `getMe` bilan tekshiriladi),
 «Long-polling» (tashqi manzil shart emas) yoki «Webhook» (`HUB_PUBLIC_URL=https://...` muhit o'zgaruvchisi kerak; `secret_token` avtomatik).
 
+## 9a. Qo'shimcha imkoniyatlar (Aziz so'rovi, 2026-12-01)
+
+| Imkoniyat | Qanday ishlaydi | Kod |
+|---|---|---|
+| Sotuv tezligiga qarab buyurtma taklifi | «Kam qolganlar»: max(30 kunlik sotuv × 14 kun / 30, minimal qoldiq) − qoldiq − yo'ldagi, butun qadoqda. «Barcha tovarlar» belgisi — hammasi | `suggestPacks`, `GET /orders/needs` |
+| Savatni eng arzon distribyutorlarga bo'lish | «Eng arzonlarini savatga»: har dori eng arzon mos taklifga (qoldig'i yetmaydigan va muddati 6 oydan kam takliflar olinmaydi), so'ng minimal summaga yetmagan distribyutorning HAMMA qatorlari keyingi arzon, talabga javob beradigan distribyutorga o'tkaziladi (yarim o'tkazilmaydi). Natija va qo'shimcha xarajat ekranda yoziladi; o'tkazib bo'lmaganini odam hal qiladi | `splitByMinOrder` |
+| Prays-listda yaroqlilik muddati | Praysdagi «Срок годности» ustuni (31.03.2028, 03.2028, Excel sana raqami) o'qiladi, takliflarda va buyurtmada ko'rinadi, kirim qoralamasiga o'tadi | `dateText` |
+| Defektura | Kassada qoldig'i yo'q dori, ma'lumotnomadagi (kirim qilinmagan) dori yoki topilmagan qidiruv matni yonida «So'raldi» tugmasi → kassa navbati (imzoli, pul hodisasi emas, smena shart emas) → tugunda `defectura` jadvali → «Kam qolganlar» da «So'ralgan: N» belgisi (qoldiq va yo'ldagi bo'lmasa kamida N qadoq taklif qilinadi); kartochkasi yo'qlari alohida ro'yxatda, bossangiz prayslardan qidiriladi | `PosEvent 'defectura'`, `recordDefectura`, `009_defectura.sql` |
+| Buyurtmadan bir bosishda kirim | «Tovar keldi — kirim qilish»: narx — buyurtma narxi, muddat — praysdagi, seriya kirimda kiritiladi | `POST /orders/:id/create-receipt` |
+| Buyurtma / EHF / kelgan tovar solishtiruvi | Buyurtma oynasida «Solishtirish»: shu distribyutordan (STIR) kelgan EHF bog'lanadi (nomzodlar ko'rsatiladi); qatorlar: kam/ortiqcha keldi, kelmadi, buyurtmada yo'q, EHF dagi miqdor kirimdan farq qiladi, narx oshgan/tushgan; jami narx farqi. EHF dan kirim qilingan bo'lsa buyurtmaning kirimi ham o'sha | `compareOrder`, `GET /orders/:id/compare`, `POST /orders/:id/link-edo` |
+
 ## 10. Haqiqiy Telegram bilan tekshirish ro'yxati (bot tokeni olingach)
 
 1. BotFather'da bot yaratish, tokenni «Telegram bot» → «Ishchi rejim» ga kiritish (`getMe` o'tishi kerak).
