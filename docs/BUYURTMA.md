@@ -234,3 +234,28 @@ menejer «Qabul qilish» / «Rad etish» / «Jo'natildi», xabarga javob qilib i
 6. Guruh chatida ishlash (bot guruhga qo'shilsa, `/start <kod>` guruhda) — sinalmagan.
 7. 80+ qatorli buyurtma: xabar qisqaradi, fayl to'liq.
 8. Webhook rejimi (HTTPS domen bilan) va polling rejimi; markaz qayta ishga tushganda navbatdagi xabarlar ketadi.
+
+## 11. Xavfsizlik tekshiruvi (2026-12-01) va keyingi sessiya uchun
+
+**Tekshirilgan (kodda va testda):**
+- Sirlar: bot tokeni va webhook siri faqat markazda, AES-256-GCM; API javobida, `hub_audit` da va xato matnida yo'q (test tekshiradi).
+  Telegram manzilida token bo'lgani uchun tarmoq xatosi matni tashqariga chiqarilmaydi (`TelegramGateway.api`).
+- Kirish: tugun yo'llari faqat `Node` tokeni bilan, har so'rovda obuna (`orders` moduli) va 120 so'rov/daqiqa chegarasi; operator yo'llari rol bilan
+  (o'zgartirish — `support`/`admin`, bot sozlamasi — faqat `admin`); webhook — `X-Telegram-Bot-Api-Secret-Token`, doimiy vaqtli solishtirish.
+- Ajratish: dorixona faqat o'z buyurtmalari (`tenant_id` sharti + tugunda RLS); distribyutor tugmasi faqat shu distribyutorning faol, bog'langan
+  xodimidan (begona chat — rad, test bor); «faqat mijozlar» distribyutori boshqa dorixonaga ko'rinmaydi va buyurtma qabul qilmaydi.
+- Mijozdan kelgan identifikatorlar (`productId`, `edoDocumentId`, kassa `defectura.productId`) `select` bilan tekshiriladi (5-qoida).
+- Kirish ma'lumoti: Telegram xabaridagi barcha matn `escapeHtml`; operator panelida bot xabari faqat `<b>` tegini saqlab ko'rsatiladi (XSS yo'q);
+  fayl nomi (`content-disposition`) faqat `[A-Za-z0-9-]`.
+- Fayllar: .xlsx/.csv hajmi 10 MB, ochilgan qism 80 MB (`maxOutputLength` — ZIP-bomba), 50 000 qator, 60 ustun, katak 500 belgi; formulalar hisoblanmaydi.
+- Pul: tiyinda butun son, Excel matni BigInt bilan; buyurtma narxi muzlatiladi; summa `Number.isSafeInteger` bilan tekshiriladi.
+- 8-qoida: tarmoq so'rovlari tranzaksiyadan tashqarida; kassada defektura sotuvga ta'sir qilmaydi (navbat orqali, imzoli — 13-qoida).
+
+**Ma'lum cheklovlar:** «Qayta yuborish» allaqachon xabar olgan xodimga ham yangi nusxa yuboradi; Telegram «parol»siz — bog'langan Telegram
+hisobini o'g'irlagan odam tugmani bosa oladi (distribyutor xodimni operator panelida darhol «Uzish» bilan ajratadi); markaz bot polling'i
+bitta jarayonda (bir nechta markaz nusxasi bo'lsa webhook ishlatilsin).
+
+**Keyingi qadamlar (2-bosqich, Aziz so'raganda):** bot tokeni bilan 10-bo'limdagi sinov; distribyutor praysni botga fayl qilib o'zi yuborishi
+(`telegram.ts` da `document` xabarini qabul qilish → `parsePriceRows` + saqlangan `price_mapping`); distribyutor veb-kabineti; dorixonaga ham
+Telegram xabari (Aziz hali javob bermagan); javob muddati o'tganda ikkinchi xodimga eskalatsiya; narx tarixi va «arzonlashdi» xabari;
+distribyutordan haq olish (keyin hal qilinadi). Kod joylari va oqim — 9 va 9a-bo'limlar; sinov muhiti — `scripts/sandbox-orders.mts`.

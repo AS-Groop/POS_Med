@@ -176,4 +176,5 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 3. Markaziy serverni joylashtirish: haqiqiy PostgreSQL, HTTPS, zaxira nusxa, xabarnomalar (muddat, oflayn tugun).
 4. Didox: API arizasi (markaziy server statik IP manzili bilan) → hamkorlik tokeni → operator panelida «Didox (EHF)» → sinov muhitida `docs/DIDOX.md` dagi tekshiruv ro'yxati (1–9).
 5. Bitta dorixonada sinov: tovar bazasini import qilish (Excel/1C), boshlang'ich qoldiq.
+7. Distribyutorlarga buyurtma: BotFather tokeni → `docs/BUYURTMA.md` 10-bo'limdagi sinov; keyin 2-bosqich (11-bo'lim).
 6. Asl Belgisi: sinov muhitida tekshirish (`docs/ASL-BELGISI.md` 13.3 ro'yxati; dorixona API kaliti va CRPT Turon dan sinov muhiti kerak), keyin `block` rejimi haqida qaror. Elektron retsept integratsiyasi (hujjat olingach).
