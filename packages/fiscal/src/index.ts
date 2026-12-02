@@ -238,7 +238,8 @@ export function validateFiscalRequest(req: FiscalReceiptRequest): string[] {
     if (!/^\d{17}$/.test(item.mxikCode)) errors.push(`${i + 1}-qator: MXIK kodi 17 raqam bo'lishi kerak ("${item.name}")`);
     if (!item.packageCode) errors.push(`${i + 1}-qator: MXIK bo'yicha o'lchov birligi (qadoq kodi) yo'q ("${item.name}")`);
     if (!item.barcode) errors.push(`${i + 1}-qator: shtrix-kod yo'q ("${item.name}")`);
-    if (item.rx && req.type === 'sale' && !isValidPrescriptionId(item.prescriptionId)) errors.push(`${i + 1}-qator: retsept dorisi — elektron retsept raqami (retsept ID) yo'q ("${item.name}")`);
+    // Retsept ID bo'lmasligi kassa siyosatiga bog'liq (`rxPolicy`; standart — kassa to'xtatadi). Bu yerda faqat berilgan ID formati.
+    if (item.prescriptionId !== null && !isValidPrescriptionId(item.prescriptionId)) errors.push(`${i + 1}-qator: retsept raqami (retsept ID) noto'g'ri ("${item.name}")`);
     for (const code of item.markingCodes) {
       const identity = tryParseMarkingCode(code)?.identity ?? code;
       if (identities.has(identity)) errors.push(`${i + 1}-qator: chekda bir xil markirovka kodi ikki marta ("${item.name}")`);

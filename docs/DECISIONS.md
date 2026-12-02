@@ -107,7 +107,11 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     48 dan katta qiymat sozlamada rad etiladi, eski bazadagi qiymat ham 48 ga cheklanadi (`MAX_OFFLINE_HOURS`). Fiskal modul navbati ham 48.
 40. **Retsept dorisi faqat elektron retsept ID bilan** (PF-191, 10.09.2026). **20-qaror (2026-11-28, `rxPolicy = warn`) bekor:** u
     «elektron retsept platformasi majburiy bo'lganda qayta ko'riladi» degan edi — qaror shuni majburiy qildi. Qog'oz retsept qabul
-    qilinmaydi, `rxPolicy` e'tiborga olinmaydi (maydon eski sozlamalar bilan moslik uchun qoldi), panelda tanlov olib tashlandi.
+    qilinmaydi, standart `rxPolicy = require`.
+    **O'zgartirish (Aziz qarori, 2026-12-02):** paneldagi «Retsept dorisini retseptsiz sotish» tanlovi qaytarildi va yana ishlaydi:
+    `require` (standart, qarorga mos yagona variant) — to'siq, `warn` — ogohlantirish, `off` — tekshirilmaydi. Panelda «faqat
+    Taqiqlash qarorga mos» izohi. `warn` da chek retsept ID siz urilishi mumkin; tugun `RX_WITHOUT_PRESCRIPTION` ni `off` dan
+    boshqa hamma holatda qayd qiladi. Fiskal so'rov tekshiruvi endi faqat berilgan ID formatini tekshiradi.
     Platformada ID ni tekshirish API si yo'q — ID kassir kiritganicha qabul qilinadi, format tekshiriladi.
 41. **Markirovka kodi sozlamadan qat'i nazar majburiy** (2-ilova 6-band): kodsiz chek yo'q, bitta chekda takror kod yo'q (qatorlar
     orasida ham), kod ichidagi yaroqlilik muddati (AI 17) yoki partiya muddati o'tgan/yo'q bo'lsa — to'siq (1-ilova 6-band).

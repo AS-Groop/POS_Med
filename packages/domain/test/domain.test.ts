@@ -258,7 +258,7 @@ describe('sale checks', () => {
     expect(codes({ ...partial, product: { ...base.product, divisible: false } })).toContain('NOT_DIVISIBLE');
   });
   it('retsept, narx chegarasi, chegirma, qoldiq', () => {
-    // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan — sozlamadan qat'i nazar to'siq.
+    // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan — standart sozlamada to'siq; `warn`/`off` tashkilot tanlovi.
     const noRx = { ...base, line: { ...base.line, prescription: null } };
     const rxIssue = (rxPolicy: 'require' | 'warn' | 'off') => checkSaleLine(noRx, { ...DEFAULT_SALE_POLICY, rxPolicy }).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED');
     expect(DEFAULT_SALE_POLICY.rxPolicy).toBe('require');
@@ -272,8 +272,8 @@ describe('sale checks', () => {
     expect(checkSaleLine(noRx).find((i) => i.code === 'REG_ANNULLED')).toBeUndefined();
     expect(checkSaleLine(noRx).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: true });
     expect(rxIssue('require')).toMatchObject({ blocking: true });
-    expect(rxIssue('warn')).toMatchObject({ blocking: true });
-    expect(rxIssue('off')).toMatchObject({ blocking: true });
+    expect(rxIssue('warn')).toMatchObject({ blocking: false });
+    expect(rxIssue('off')).toBeUndefined();
     // Qog'oz retsept va bo'sh/yaroqsiz ID qabul qilinmaydi.
     expect(codes({ ...base, line: { ...base.line, prescription: { kind: 'paper', number: 'ER-2026-000123', verified: false } } })).toContain('RX_PRESCRIPTION_REQUIRED');
     expect(codes({ ...base, line: { ...base.line, prescription: { kind: 'electronic', number: ' ', verified: false } } })).toContain('RX_PRESCRIPTION_REQUIRED');

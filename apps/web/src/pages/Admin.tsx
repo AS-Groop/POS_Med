@@ -184,6 +184,7 @@ function Rules(props: { session: Session }) {
       <div className="card stack">
         <h2>Kassa</h2>
         <div className="grid3">
+          <Field label="Retsept dorisini retseptsiz sotish" hint="943-son qaror (PF-191): faqat «Taqiqlash» qarorga mos"><select className="input" value={s.salePolicy.rxPolicy} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, rxPolicy: e.target.value } })}><option value="require">Taqiqlash (elektron retsept ID majburiy)</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
           <Field label="Guvohnomasi bekor qilingan dori"><select className="input" value={s.salePolicy.annulledRegPolicy ?? 'block'} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, annulledRegPolicy: e.target.value } })}><option value="block">Sotishni to'xtatish</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
           {num('salePolicy', 'maxDiscountBp', 'Kassir bera oladigan chegirma, %', 100)}
           {num('salePolicy', 'expiryWarnDays', 'Muddat ogohlantirishi, kun')}
@@ -193,7 +194,7 @@ function Rules(props: { session: Session }) {
         {bool('salePolicy', 'requireMarkingCodes', "Kirim qilinmagan (bazada yo'q) markirovka kodi bilan sotishni taqiqlash")}
         <div className="alert info small">
           943-son qaror bo'yicha kassada sozlanmaydigan qoidalar: markirovkalangan tovar DataMatrix kodisiz sotilmaydi, bitta chekda bir xil kod
-          ikki marta bo'lmaydi, retsept dorisi faqat elektron retsept raqami (retsept ID) bilan sotiladi, muddati o'tgan yoki ko'rsatilmagan
+          ikki marta bo'lmaydi, muddati o'tgan yoki ko'rsatilmagan
           tovar sotilmaydi, MXIK kodi yoki shtrix-kodi yo'q tovarga chek urilmaydi, kassa 48 soatdan ortiq oflayn ishlamaydi.
         </div>
       </div>

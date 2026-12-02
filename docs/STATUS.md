@@ -128,7 +128,7 @@ ombor qismi ko'rinadi. Raqamlar Hisobotlar sahifasidagi bilan bir xil hisoblanad
 Ajratilgan sinov muhitida brauzerda ko'rilgan (egasi va omborchi, 1440 va 768 px kenglik). Qorong'i mavzu yo'q (panelning o'zida ham yo'q).
 Eski `GET /dashboard` qoldirilgan (testlar va moslik uchun), panel uni endi ishlatmaydi. Qo'llanmadagi «Bosh sahifa» surati ortda.
 
-**Sozlamalar → Qoidalar, 2026-12-02 (943-son qaror):** «Retsept siyosati» tanlovi olib tashlandi (qaror bo'yicha doim elektron retsept),
+**Sozlamalar → Qoidalar, 2026-12-02 (943-son qaror):** «Retsept siyosati» tanlovi avval olib tashlangan edi, Aziz so'rovi bilan qaytarildi (standart «Taqiqlash», izohda «faqat Taqiqlash qarorga mos»),
 oflayn chegara maydonida «ko'pi bilan 48 soat» izohi va 48 dan katta qiymat rad etiladi, sozlab bo'lmaydigan qaror qoidalari ro'yxati
 ko'rsatiladi. Typecheck va yig'ishdan o'tgan, brauzerda ochib ko'rilmagan; qo'llanmadagi shu sahifa surati ortda.
 

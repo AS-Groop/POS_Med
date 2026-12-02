@@ -38,7 +38,7 @@ Quyidagilar ichki hisob qoidalari; Asl Belgisi tekshiruvi ularning USTIGA qo'shi
 
 ## Retsept
 
-- `products.rx` — retsept bo'yicha beriladi. **943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026):** retsept dorisi FAQAT elektron retsept bilan sotiladi, chekda retsept ID majburiy. Kassa elektron retsept ID kiritilmaguncha (format: `isValidPrescriptionId`) sotmaydi; qog'oz retsept qabul qilinmaydi; retseptsiz Rx sotuv tugunga kelsa `RX_WITHOUT_PRESCRIPTION` ogohlantirishi. `salePolicy.rxPolicy` sozlamasi saqlanadi, lekin e'tiborga olinmaydi (avvalgi `warn` qarori 2026-11-28 bekor — DECISIONS.md). Panelda bu tanlov olib tashlangan.
+- `products.rx` — retsept bo'yicha beriladi. **943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026):** retsept dorisi FAQAT elektron retsept bilan sotiladi, chekda retsept ID majburiy. Standart sozlamada (`salePolicy.rxPolicy = require`) kassa elektron retsept ID kiritilmaguncha (format: `isValidPrescriptionId`) sotmaydi; qog'oz retsept qabul qilinmaydi. Panelda (Sozlamalar → Qoidalar) tashkilot `warn` (faqat ogohlantirish) yoki `off` (tekshirmaslik) ni tanlashi mumkin — Aziz qarori 2026-12-02; bular qarorga mos emas va panelda shunday yozilgan. `off` dan boshqa holatda elektron retseptsiz Rx sotuv tugunga kelsa `RX_WITHOUT_PRESCRIPTION` ogohlantirishi.
 - Elektron retsept platformasi bilan tekshiruv yo'q (`Prescription.verified = false`): ochiq API hujjati topilmagan.
 - Bemor ma'lumoti (JShShIR, tashxis) hozir saqlanmaydi — faqat retsept raqami va ixtiyoriy shifokor.
 

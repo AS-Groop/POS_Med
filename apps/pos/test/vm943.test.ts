@@ -164,7 +164,8 @@ describe('943-son qaror: chek rekvizitlari va sotuv qoidalari', () => {
     expect(broken((r) => { r.paymentForm = 'card'; })).not.toBe('');
     expect(broken((r) => { r.payments = [{ ...r.payments[0]!, method: 'card', cardType: 'personal' } as never]; r.paymentForm = 'card'; })).not.toBe('');
     expect(broken((r) => { r.issuedAt = '2026-11-27T04:00:00Z'; })).not.toBe('');
-    expect(broken((r) => { r.items[0]!.rx = true; r.items[0]!.prescriptionId = null; })).not.toBe('');
+    // Retsept ID bo'lmasligi kassa siyosatiga bog'liq (standart — kassa to'xtatadi); modulga faqat yaroqli ID o'tadi.
+    expect(broken((r) => { r.items[0]!.rx = true; r.items[0]!.prescriptionId = ' x'; })).not.toBe('');
     store.close();
   });
 

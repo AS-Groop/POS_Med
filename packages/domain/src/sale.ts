@@ -213,8 +213,9 @@ export type AnnulledRegPolicy = 'block' | 'warn' | 'off';
 
 export interface SalePolicy {
   /**
-   * ESKIRGAN (2026-12-02 dan kassada hisobga olinmaydi): 943-son qaror (PF-191) bo'yicha retsept dorisi elektron retseptsiz
-   * sotilmaydi — bu sozlanmaydi. Eski tugun sozlamalari bilan moslik uchun qoldirilgan.
+   * Retsept dorisini elektron retsept ID siz sotish: `require` — taqiqlanadi (standart; 943-son qaror, 2-ilova 6-band, PF-191
+   * talabiga FAQAT shu mos), `warn` — faqat ogohlantirish, `off` — tekshirilmaydi. Tanlov panelda qaytarildi (Aziz qarori,
+   * 2026-12-02); `warn`/`off` qarorga mos emasligi panelda yozilgan.
    */
   rxPolicy: RxPolicy;
   /**
@@ -374,11 +375,12 @@ export function checkSaleLine(
   }
 
   // 943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026): retsept dorisi faqat elektron retsept bilan; chekda retsept ID
-  // majburiy, bo'lmasa chek shakllantirilmaydi. Tashkilot sozlamasiga (`rxPolicy`) bog'liq emas.
-  if (product.rx) {
+  // majburiy. Tashkilot sozlamasi (`rxPolicy`): `require` (standart, qarorga mos) — to'siq, `warn` — ogohlantirish, `off` — tekshirilmaydi.
+  if (product.rx && policy.rxPolicy !== 'off') {
     const rx = line.prescription;
-    if (!rx || !isValidPrescriptionId(rx.number)) block('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori: elektron retsept raqamini (retsept ID) kiriting");
-    else if (rx.kind !== 'electronic') block('RX_PRESCRIPTION_REQUIRED', "Retsept dorisi faqat elektron retsept bilan sotiladi: qog'oz retsept qabul qilinmaydi");
+    const report = policy.rxPolicy === 'require' ? block : warn;
+    if (!rx || !isValidPrescriptionId(rx.number)) report('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori: elektron retsept raqamini (retsept ID) kiriting");
+    else if (rx.kind !== 'electronic') report('RX_PRESCRIPTION_REQUIRED', "Retsept dorisi faqat elektron retsept bilan sotiladi: qog'oz retsept qabul qilinmaydi");
   }
 
   const limits = computePriceLimits(batch.price, pricing);

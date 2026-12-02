@@ -207,8 +207,9 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
       if (batch.blocked) await alert('BLOCKED_SOLD', 'critical', `${batch.trade_name}: bloklangan seriya sotilgan`, { batchId: l.batchId });
       // Kassa buni o'zi to'xtatadi; bu yerga yetib kelgan bo'lsa (eski kassa, sinxronlanmagan ro'yxat) — qayd qilinadi (7-qoida).
       if (batch.reg_annulled && (settings.salePolicy.annulledRegPolicy ?? 'block') !== 'off') await alert('REG_ANNULLED_SOLD', 'critical', `${batch.trade_name}: ro'yxatdan o'tkazish guvohnomasi bekor qilingan dori sotilgan`, { batchId: l.batchId });
-      // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan. Kassa buni o'zi to'xtatadi; eski kassadan kelsa — qayd.
-      if (batch.rx && (!l.prescription || l.prescription.kind !== 'electronic')) await alert('RX_WITHOUT_PRESCRIPTION', 'warning', `${batch.trade_name}: elektron retseptsiz sotilgan`);
+      // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan. `require` da kassa o'zi to'xtatadi; `warn` da
+      // (yoki eski kassadan) shunday sotuv kelsa — qayd. `off` — tekshirilmaydi.
+      if (batch.rx && settings.salePolicy.rxPolicy !== 'off' && (!l.prescription || l.prescription.kind !== 'electronic')) await alert('RX_WITHOUT_PRESCRIPTION', 'warning', `${batch.trade_name}: elektron retseptsiz sotilgan`);
       const limits = computePriceLimits({ rx: batch.rx, basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: batch.vat_rate_bp, referentPrice: batch.referent_price }, settings.pricing);
       if (limits.max !== null && l.packPrice > limits.max) await alert('PRICE_OVER_LIMIT', 'critical', `${batch.trade_name}: narx ruxsat etilgan chegaradan yuqori`, { batchId: l.batchId });
 

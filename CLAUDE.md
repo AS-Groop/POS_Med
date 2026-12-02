@@ -54,7 +54,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    o'qish/yozish — `apps/hub/src/xlsx.ts` (kutubxonasiz, cheklovlar bilan). Namoyish rejimida (`mode = 'demo'`) tashqariga hech narsa ketmaydi.
    Defektura (kassada «So'raldi») — pul hodisasi emas, `PosEvent 'defectura'` orqali tugunning `defectura` jadvaliga.
 16. **Kassa VM 943-son qaroriga bandma-band mos** (docs/VM-943.md — talablar jadvali, .txt qator raqamlari bilan; Aziz topshirig'i 2026-12-02).
-   Qaror sozlamadan ustun: oflayn ≤ 48 soat (`MAX_OFFLINE_HOURS`), Rx faqat elektron retsept ID bilan (`rxPolicy` e'tiborga olinmaydi),
+   Qaror sozlamadan ustun: oflayn ≤ 48 soat (`MAX_OFFLINE_HOURS`), Rx faqat elektron retsept ID bilan (standart `rxPolicy = require`; panelda `warn`/`off` tanlovi Aziz qarori bilan qaytarilgan, 2026-12-02 — ular qarorga mos emas),
    markirovka kodi majburiy, takror/muddati o'tgan kod to'siq, MXIK + qadoq kodi + shtrix-kodsiz tovar sotilmaydi, naqdsiz to'lovda
    tranzaksiya raqami, qaytarishda xaridor F.I.O. Chek A shriftda (harf ≥ 2 mm, 58 mm da 32 belgi), QR ≥ 30 mm (`qrLayout`).
    Z-hisobotni kassa yaratmaydi — `closeShiftWithZ` modulga topshiradi; birinchi modul seriyasi kassaga bog'lanadi (`fiscal_module`).

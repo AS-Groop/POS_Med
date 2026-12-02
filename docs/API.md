@@ -110,7 +110,7 @@ Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING
 `ASL_RECEIPT_NEGATIVE` (salbiy kod "ogohlantirish" rejimida kirim qilingan). O'tkazish xatosi: `ASL_NEGATIVE` ("to'xtatish" rejimida).
 943-son qaror (2026-12-02): `sale` hodisasida ixtiyoriy `correction` (tuzatuvchi chek) va `refundBuyer` (qaytarishda xaridor F.I.O.) —
 `sales.correction` (jsonb), `sales.refund_buyer` ustunlariga (migratsiya `010_vm943.sql`). `RX_WITHOUT_PRESCRIPTION` — elektron retsept ID siz
-Rx sotuv kelganda (sozlamadan qat'i nazar); `MARKING_MISSING` — markirovkali tovar kodsiz sotilganda (sozlamadan qat'i nazar).
+Rx sotuv kelganda (`rxPolicy` `off` bo'lmasa); `MARKING_MISSING` — markirovkali tovar kodsiz sotilganda (sozlamadan qat'i nazar).
 
 ## Kassaning lokal API si (`127.0.0.1:4310`, faqat kassir ekrani uchun)
 
