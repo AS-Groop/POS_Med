@@ -208,6 +208,28 @@ export class AslBelgisiClient {
     }));
   }
 
+  /**
+   * «Kodni sinash» uchun: §10.2 qidiruvining birinchi natijasi va §10.3 to'liq kartochka (atributlar bilan) — ISHLOVSIZ.
+   * Kartochka ID si avval §9.1 dagi `productId` dan, bo'lmasa §10.2 natijasidan olinadi. Har biri alohida: xato boshqasini to'xtatmaydi.
+   */
+  async productCardRaw(gtin: string | null, productId: string | null): Promise<{ search: { ok: boolean; data?: unknown; error?: string }; card: { ok: boolean; data?: unknown; error?: string } | null }> {
+    const call = async (path: string) => {
+      try {
+        return { ok: true, data: await this.request('GET', path) };
+      } catch (err) {
+        if (err instanceof AslApiError) return { ok: false, error: err.message };
+        throw err;
+      }
+    };
+    const search = gtin
+      ? await call(`/public/api/v1/product-registry/product/search-by-gtin?gtin=${encodeURIComponent(gtin)}&limit=10`)
+      : { ok: false, error: "GTIN yo'q" };
+    const found = search.ok ? ((search.data as { products?: { id?: string }[] } | null)?.products ?? [])[0] : undefined;
+    const id = productId ?? (found?.id ? String(found.id) : null);
+    const card = id ? await call(`/public/api/v1/product-registry/product/${encodeURIComponent(id)}`) : null;
+    return { search: search.ok ? { ok: true, data: found ?? null } : search, card };
+  }
+
   /** §12.1: ishtirokchi (masalan yetkazib beruvchi) Asl Belgisida ro'yxatdanmi va qaysi tovar guruhlari ulangan. */
   async partyStatus(tin: string): Promise<{ registered: boolean; name: string | null; productGroups: string[] }> {
     const data = (await this.request('GET', `/public/api/v1/party/parties/${encodeURIComponent(tin)}/status`)) as { tin?: string; name?: Record<string, string>; productGroups?: string[] } | null;

@@ -16,8 +16,10 @@
  */
 import { type PosAslCheckResponse, fiscalLabel, fullMarkingCode, isAggregateCode, tashkentDate, tryParseMarkingCode } from '@pos-med/domain';
 import { z } from 'zod';
+import { DRUG_CATALOG_COLUMNS } from '../drug-catalog.ts';
 import { type App, ApiError, audit, badRequest, conflict, notFound, parse, requireRegister, requireUser, zUuid } from '../http.ts';
 import { ASL_ENVIRONMENTS, AslApiError } from '../markirovka/aslbelgisi.ts';
+import { describeCard, describeCode, fillPartyNames, tinsWithoutName } from '../markirovka/describe.ts';
 import { aslIdentity, checkCodes, loadAslContext } from '../markirovka/service.ts';
 import { encryptSecret } from '../security.ts';
 import { loadSettings } from '../settings.ts';
@@ -204,7 +206,7 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
     const local = await db.tenant(ctx.orgId, async (q) => {
       const gtin = parsed?.gtin ?? null;
       const product = gtin
-        ? (await q.query<{ id: string; trade_name: string; marked: boolean }>('select p.id, p.trade_name, p.marked from product_barcodes b join products p on p.id = b.product_id where b.gtin = $1 and b.active limit 1', [gtin])).rows[0] ?? null
+        ? (await q.query<{ id: string; trade_name: string; marked: boolean; mxik_code: string | null }>('select p.id, p.trade_name, p.marked, p.mxik_code from product_barcodes b join products p on p.id = b.product_id where b.gtin = $1 and b.active limit 1', [gtin])).rows[0] ?? null
         : null;
       const marking = key
         ? (await q.query<{ status: string; units_left: number; series: string; expiry_date: string; location: string | null }>(
@@ -213,7 +215,16 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
             [key.identity],
           )).rows[0] ?? null
         : null;
-      return { product: product ? { id: product.id, name: product.trade_name, marked: product.marked } : null, marking };
+      // Dorilar ma'lumotnomasi (Milliy katalog + Davlat reyestri): avval shtrix-kod, bo'lmasa kartochkadagi MXIK bo'yicha.
+      const reference =
+        (gtin ? (await q.query(`select ${DRUG_CATALOG_COLUMNS} from drug_catalog c where c.gtin = $1`, [gtin])).rows[0] : undefined)
+        ?? (product?.mxik_code ? (await q.query(`select ${DRUG_CATALOG_COLUMNS} from drug_catalog c where c.mxik_code = $1`, [product.mxik_code])).rows[0] : undefined)
+        ?? null;
+      return {
+        product: product ? { id: product.id, name: product.trade_name, marked: product.marked, mxikCode: product.mxik_code } : null,
+        marking,
+        reference: reference ? { ...reference, matchedBy: gtin && reference.gtin === gtin ? 'gtin' : 'mxik' } : null,
+      };
     });
     const decoded = {
       recognized: Boolean(parsed) || Boolean(key),
@@ -227,13 +238,36 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       hasCrypto: Boolean(fullMarkingCode(raw)),
     };
     const asl = await db.tenant(ctx.orgId, (q) => loadAslContext(q, ctx.orgId, config));
-    if (!key || !asl) return { decoded, local, connected: Boolean(asl), evaluation: null, product: null, raw: null };
+    if (!key || !asl) return { decoded, local, connected: Boolean(asl), evaluation: null, product: null, details: null, raw: null };
 
     const result = await checkCodes(db, config, ctx.orgId, [raw], { context: 'manual', todayIso: today(), force: true, expected: local.marking ? new Map([[key.identity, { expiry: local.marking.expiry_date, series: local.marking.series }]]) : undefined });
     const outcome = result.outcomes[0]!;
-    let product: unknown = null;
-    if (decoded.gtin) product = await asl.client.productsByGtin(decoded.gtin).then((items) => items[0] ?? null).catch((err) => (err instanceof AslApiError ? { error: err.message } : null));
-    const rawResponses = await asl.client.inspectRaw(key.code, asl.tin, fullMarkingCode(raw));
+    const rawResponses: Record<string, { ok: boolean; data?: unknown; error?: string; status?: number }> = await asl.client.inspectRaw(key.code, asl.tin, fullMarkingCode(raw));
+    // Kod tafsiloti (§9.1 + §9.2 + §9.3) va tovar kartochkasi (§10.2 + §10.3, ID §9.1 dagi productId dan).
+    const described = describeCode(key.code, rawResponses);
+    const pubRow = rawResponses.publicInfo?.ok && Array.isArray(rawResponses.publicInfo.data) ? (rawResponses.publicInfo.data[0] as { gtin?: string } | undefined) : undefined;
+    const cardRaw = await asl.client.productCardRaw(decoded.gtin ?? pubRow?.gtin ?? null, described.code?.productId ?? null);
+    rawResponses.productSearch = cardRaw.search;
+    if (cardRaw.card) rawResponses.productCard = cardRaw.card;
+    const card = describeCard(cardRaw.search.ok ? cardRaw.search.data : null, cardRaw.card?.ok ? cardRaw.card.data : null);
+    const details = { ...described, card };
+    // Nomi kelmagan STIRlar (masalan kartochka egasi, tarixdagi tomonlar) — §12.1 bilan, ko'pi bilan 4 ta so'rov.
+    // O'z tashkilotimiz nomi bazadan (Asl Belgisidagi STIR qo'lda kiritilgan bo'lsa ham shu tashkilot).
+    const orgName = (await db.tenant(ctx.orgId, (q) => q.query<{ name: string }>('select name from organizations where id = $1', [ctx.orgId]))).rows[0]?.name;
+    if (orgName) fillPartyNames(details, new Map([[asl.tin, orgName]]));
+    const unnamed = tinsWithoutName(details).slice(0, 4);
+    if (unnamed.length) {
+      const names = new Map<string, string>();
+      for (const tin of unnamed) {
+        const p = await asl.client.partyStatus(tin).catch(() => null);
+        if (p?.name) names.set(tin, p.name);
+      }
+      fillPartyNames(details, names);
+    }
+    // Avvalgi qisqa ko'rinish (moslik uchun): kartochka nomi, tovar guruhi, holati.
+    const product: unknown = card
+      ? { id: card.id, gtin: card.gtin, name: card.name, productGroup: card.productGroup?.code ?? null, status: card.status?.code ?? null, tnved: card.tnved?.code ?? null }
+      : cardRaw.search.ok ? null : { error: cardRaw.search.error };
     // Sinash oynasida kripto-tekshiruv sozlamadan qat'i nazar bajariladi — natijasini xulosaga ham qo'shamiz.
     const verifyRows = rawResponses.verify?.ok && Array.isArray(rawResponses.verify.data) ? (rawResponses.verify.data as { verified?: boolean }[]) : [];
     if (outcome.info && verifyRows[0] && outcome.info.verified === null) outcome.info.verified = verifyRows[0].verified === true;
@@ -245,6 +279,7 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       tin: asl.tin,
       evaluation: { verdict: outcome.verdict, issues: outcome.issues, info: outcome.info, error: result.error ?? null },
       product,
+      details,
       raw: rawResponses,
     };
   });

@@ -1,4 +1,4 @@
-import { ROLES, ROLE_LABELS_UZ } from '@pos-med/domain';
+import { ROLES, ROLE_LABELS_UZ, tashkentDate } from '@pos-med/domain';
 import { Field, Modal, dateTimeUz, dateUz, useAction } from '@pos-med/ui';
 import { useRef, useState } from 'react';
 import { LOCATION_KIND, type Session, api, download, todayIso, useLoad } from '../api.ts';
@@ -218,11 +218,67 @@ const ASL_STATUS: Record<string, string> = {
   RECEIVED: 'Buyurtma qilingan (hali qo\'llanmagan)', APPLIED: 'Qadoqqa surilgan, muomalaga kiritilmagan', INTRODUCED: 'Muomalada (sotish mumkin)',
   WITHDRAWN: 'Muomaladan chiqarilgan (sotilgan)', WRITTEN_OFF: 'Hisobdan chiqarilgan',
 };
-const ASL_EXT: Record<string, string> = { WAIT_SHIPMENT: 'Qabulni kutmoqda (EHF tasdiqlanmagan)', CONNECTED: 'Bog\'langan kod bor', INSERT_INTO_ACC: 'Agregat kodga kiritilgan' };
+const ASL_EXT: Record<string, string> = {
+  WAIT_SHIPMENT: 'Qabulni kutmoqda (EHF tasdiqlanmagan)', CONNECTED: 'Bog\'langan kod bor', INSERT_INTO_ACC: 'Agregat kodga kiritilgan',
+  CUSTOMS_ISSUED: 'Bojxonada rasmiylashtirilmoqda', CUSTOMS_ACCEPTED: 'Bojxonadan o\'tgan', ACC_AGGREGATED: 'Agregatsiyalangan', ACC_DISAGGREGATED: 'Agregatsiyadan chiqarilgan',
+};
 const MARK_STATUS: Record<string, string> = { in_stock: 'Omborda', opened: 'Qadoq ochilgan', sold: 'Sotilgan', returned: 'Qaytarilgan', written_off: 'Hisobdan chiqarilgan', supplier_returned: 'Yetkazib beruvchiga qaytarilgan' };
+// Quyidagi lug'atlar Open API v1.45.0 §13 ma'lumotnomalaridan (docs/ASL-BELGISI.md 8-bo'lim). Ro'yxatda yo'q qiymat asl kodi bilan ko'rsatiladi.
+const ASL_PACKAGE: Record<string, string> = { UNIT: 'Iste\'mol qadog\'i', GROUP: 'Guruh qadog\'i', SET: 'To\'plam', BOX_LV_1: 'Transport qutisi (1-daraja)', BOX_LV_2: 'Transport qutisi (2-daraja)', ACC: 'Agregat kod' };
+const ASL_EVENT: Record<string, string> = {
+  EMISSION: 'Kod yaratildi', ENROLLMENT: 'Kod ro\'yxatga olindi', VALIDATION: 'Kod tekshirildi (bosma sifati)', UTILISATION: 'Qadoqqa surildi', PAYMENT: 'Kod uchun to\'lov',
+  INTRODUCTION: 'Muomalaga kiritildi', WITHDRAW: 'Muomaladan chiqarildi (sotuv)', RETURN: 'Xaridordan qaytarildi', OWNER_CHANGE: 'Egasi o\'zgardi',
+  WRITE_OFF: 'Hisobdan chiqarildi', DROPOUT: 'Hisobdan chiqarildi', OWNER_RETURN: 'Yetkazib beruvchiga qaytarildi', REVERSAL: 'Jo\'natish bekor qilindi',
+  STOCK_UPDATE: 'Inventarizatsiya', CHANGE_PARENT: 'Qadoq (ota kod) o\'zgardi', UPDATE_CHILDREN: 'Qadoq tarkibi o\'zgardi', CUSTOMS_CONTROL: 'Bojxona nazorati',
+  CODE_CORRECTION: 'Kod ma\'lumoti tuzatildi', EXTERNAL_ENROLLMENT: 'Tashqi kod ro\'yxatga olindi',
+};
+const ASL_DOC: Record<string, string> = {
+  SALES_RECEIPT: 'Savdo cheki', REFUND_RECEIPT: 'Qaytarish cheki', WITHDRAWAL: 'Muomaladan chiqarish', WRITE_OFF_NOTICE: 'Hisobdan chiqarish bildirishnomasi',
+  STOCK_REPORT: 'Qoldiq hisoboti', ORIGINAL_INVOICE: 'EHF (asl)', ADDITIONAL_INVOICE: 'EHF (qo\'shimcha)', CORRECTED_INVOICE: 'EHF (tuzatilgan)', CANCELLED_INVOICE: 'EHF (bekor qilingan)',
+  OWNER_CHANGE_NOTICE: 'Egasi o\'zgarishi bildirishnomasi', TRANSPORT_CODE_DISAGGREGATION: 'Transport qutisini ochish', TRANSFER_REQUEST: 'O\'tkazish so\'rovi',
+  ORIGINAL_CUSTOMS_DECLARATION: 'Bojxona deklaratsiyasi', CUSTOMS_CODE_REGISTRATION: 'Bojxonada kodni ro\'yxatga olish',
+};
+const ASL_REASON: Record<string, string> = {
+  RECEIPT_SALE: 'Chek bo\'yicha sotuv', RETAIL: 'Chakana savdo', FREE_PRESCRIPTION: 'Bepul retsept', MEDICAL_PURPOSE: 'Tibbiy maqsadda', EXPIRATION: 'Muddati o\'tgan',
+  PRODUCT_RECALL: 'Muomaladan qaytarib olingan', DEFECT: 'Nuqson', LOSS: 'Yo\'qolgan', DESTRUCTION: 'Yo\'q qilingan', AUTO_DISAGGREGATED: 'Ochilgan qadoqdan sotuv',
+  INVENTORY: 'Inventarizatsiya', DISTANCE: 'Masofaviy savdo', RECEIPT_RETURN: 'Chek bo\'yicha qaytarish', RETAIL_RETURN: 'Chakana qaytarish',
+};
+const ASL_RELEASE: Record<string, string> = { IMPORT: 'Import', LOCAL: 'Mahalliy ishlab chiqarish', PRODUCTION: 'Mahalliy ishlab chiqarish', REMAINS: 'Qoldiqlarni markirovkalash', REMARK: 'Qayta markirovka' };
+const COUNTRY: Record<string, string> = {
+  UZ: 'O\'zbekiston', RU: 'Rossiya', KZ: 'Qozog\'iston', BY: 'Belarus', UA: 'Ukraina', IN: 'Hindiston', PK: 'Pokiston', BD: 'Bangladesh', CN: 'Xitoy', KR: 'Janubiy Koreya',
+  JP: 'Yaponiya', TR: 'Turkiya', IR: 'Eron', JO: 'Iordaniya', EG: 'Misr', DE: 'Germaniya', FR: 'Fransiya', IT: 'Italiya', ES: 'Ispaniya', PT: 'Portugaliya', GB: 'Buyuk Britaniya',
+  IE: 'Irlandiya', NL: 'Niderlandiya', BE: 'Belgiya', CH: 'Shveytsariya', AT: 'Avstriya', SI: 'Sloveniya', HR: 'Xorvatiya', HU: 'Vengriya', PL: 'Polsha', CZ: 'Chexiya',
+  SK: 'Slovakiya', BG: 'Bolgariya', RO: 'Ruminiya', RS: 'Serbiya', GR: 'Gretsiya', CY: 'Kipr', MT: 'Malta', LV: 'Latviya', LT: 'Litva', EE: 'Estoniya', SE: 'Shvetsiya',
+  DK: 'Daniya', FI: 'Finlyandiya', NO: 'Norvegiya', GE: 'Gruziya', AM: 'Armaniston', AZ: 'Ozarbayjon', KG: 'Qirg\'iziston', TJ: 'Tojikiston', TM: 'Turkmaniston',
+  US: 'AQSh', CA: 'Kanada', IL: 'Isroil', AE: 'BAA', SA: 'Saudiya Arabistoni', VN: 'Vyetnam', ID: 'Indoneziya', MY: 'Malayziya', SG: 'Singapur', AR: 'Argentina', BR: 'Braziliya', MX: 'Meksika', AU: 'Avstraliya',
+};
+/** Hodisa tafsilotidagi maydon nomlari (§9.1 `eventDescription`). */
+const ASL_EVENT_FIELD: Record<string, string> = {
+  withdrawalReason: 'Sabab', returnReason: 'Qaytarish sababi', price: 'Narx (QQS bilan)', vatRate: 'QQS, %', partialQuantity: 'Qolgan miqdor', changedPartialQuantity: 'O\'zgargan miqdor',
+  receiverTin: 'Oluvchi', ownerTin: 'Egasi', principalTin: 'Topshiruvchi', actualParentCode: 'Qadoqqa joylandi', formerParentCode: 'Qadoqdan chiqarildi',
+  originalReleaseMethod: 'Kiritish usuli', printQualityClass: 'Bosma sifati', manufacturerCountry: 'Mamlakat', addedApplicationIdentifier: 'Qo\'shilgan ma\'lumot',
+  maxPackageCapacity: 'Qadoq sig\'imi', actuallyPacked: 'Joylandi', actuallyRemoved: 'Olindi', emptyPackage: 'Bo\'sh qadoq', childrenWriteOff: 'Ichidagilar bilan',
+  chargeId: 'To\'lov', extendedStatus: 'Qo\'shimcha holat', productSeries: 'Seriya', productionDate: 'Ishlab chiqarilgan', expirationDate: 'Muddat',
+  productSeriesBefore: 'Avvalgi seriya', productionDateBefore: 'Avvalgi ishlab chiqarilgan', expirationDateBefore: 'Avvalgi muddat', manufacturerCountryBefore: 'Avvalgi mamlakat',
+  customsDeclaration: 'Bojxona deklaratsiyasi', firstWithdrawCodeStateUnchanged: 'Chekda holat o\'zgarmagan',
+};
+const dict = (map: Record<string, string>, code: string | null | undefined) => (code ? (map[code] ? `${map[code]} (${code})` : code) : null);
+const country = (code: string | null | undefined) => (code ? COUNTRY[code.toUpperCase()] ? `${COUNTRY[code.toUpperCase()]} (${code})` : code : null);
+/** Asl Belgisi sanasi (UTC) → Toshkent sanasi; muddat 18:59Z ko'rinishida keladi. */
+const aslDate = (iso: string | null | undefined) => (iso ? dateUz(tashkentDate(iso)) : null);
+const partyText = (p: { tin: string | null; name: string | null } | null | undefined) => (p ? [p.name, p.tin ? `STIR ${p.tin}` : null].filter(Boolean).join(' · ') : null);
+const eventValue = (key: string, value: string) =>
+  key === 'withdrawalReason' || key === 'returnReason' ? dict(ASL_REASON, value)
+  : key === 'originalReleaseMethod' ? dict(ASL_RELEASE, value)
+  : key === 'manufacturerCountry' || key === 'manufacturerCountryBefore' ? country(value)
+  : key === 'extendedStatus' ? dict(ASL_EXT, value)
+  : /Date(Before)?$/.test(key) ? aslDate(value)
+  : value;
 
 /**
- * «Kodni sinash»: hech qanday hujjat yaratmasdan bitta markirovka kodini skanerlab, Asl Belgisidan nima kelayotganini ko'rish.
+ * «Kodni sinash»: hech qanday hujjat yaratmasdan bitta markirovka kodini skanerlab, u haqda olish mumkin bo'lgan hamma narsani ko'rish:
+ * koddan o'qilgani, Asl Belgisi (§9.1 ommaviy, §9.2 batafsil — egasi bo'lsak, §9.3 egalik, §9.4 haqiqiylik, §10.2/§10.3 tovar
+ * kartochkasi, §12.1 tashkilot nomlari), dorilar ma'lumotnomasi (Milliy katalog + Davlat reyestri) va bizning baza.
  * Skaner kodni Enter bilan yuboradi; GS ajratuvchisi yo'qolgan bo'lsa ham kod tiklanadi (cleanScan).
  */
 function AslInspect(props: { configured: boolean }) {
@@ -237,16 +293,28 @@ function AslInspect(props: { configured: boolean }) {
     ref.current?.focus();
   });
   const row = (label: string, value: React.ReactNode) => (
-    <tr><td className="muted" style={{ width: 230 }}>{label}</td><td style={{ wordBreak: 'break-all' }}>{value ?? '—'}</td></tr>
+    <tr><td className="muted" style={{ width: 230 }}>{label}</td><td style={{ wordBreak: 'break-word' }}>{value ?? '—'}</td></tr>
   );
+  /** Qiymati bo'lmasa qator umuman chiqmaydi (ixtiyoriy maydonlar uchun). */
+  const opt = (label: string, value: React.ReactNode) => (value === null || value === undefined || value === '' ? null : row(label, value));
   const r = result;
   const info = r?.evaluation?.info;
   const verdict = r?.evaluation?.verdict as string | undefined;
+  const d = r?.details?.code;
+  const card = r?.details?.card;
+  const history: any[] = r?.details?.history ?? [];
+  const ref2 = r?.local?.reference;
+  const aggUnits = d ? (d.aggregateCategories as { unitsNumber: number }[]).reduce((s, x) => s + x.unitsNumber, 0) : 0;
+  const owner = !info ? null
+    : !info.found ? 'Asl Belgisida bunday kod yo\'q'
+    : info.ownedByUs === true ? `Siz${d?.owner?.name ? ` — ${d.owner.name}` : ''} (STIR ${r.tin})`
+    : info.ownedByUs === false ? `Boshqa tashkilot (sizning STIRingiz ${r.tin} emas; Asl Belgisi boshqa egani oshkor qilmaydi)`
+    : 'Ma\'lum emas';
   return (
     <div className="card stack">
       <h2>Kodni sinash</h2>
-      <p className="muted small">Qadoqdagi DataMatrix kodni skanerlang: Asl Belgisidan kelgan ma'lumot shu yerda ko'rinadi. Hech qanday hujjat yaratilmaydi, qoldiq o'zgarmaydi.</p>
-      {!props.configured && <div className="alert warn small">Asl Belgisi ulanmagan: koddan o'qilgan ma'lumot va bizning bazamiz ko'rinadi, Asl Belgisi javobi uchun yuqorida API kalitini kiriting.</div>}
+      <p className="muted small">Qadoqdagi DataMatrix kodni skanerlang: kod va dori haqida olish mumkin bo'lgan hamma ma'lumot (Asl Belgisi, dorilar ma'lumotnomasi, bizning baza) shu yerda ko'rinadi. Hech qanday hujjat yaratilmaydi, qoldiq o'zgarmaydi.</p>
+      {!props.configured && <div className="alert warn small">Asl Belgisi ulanmagan: koddan o'qilgan ma'lumot, dorilar ma'lumotnomasi va bizning bazamiz ko'rinadi. Asl Belgisi javobi uchun yuqorida API kalitini kiriting.</div>}
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="grow">
           <Field label="Markirovka kodi">
@@ -267,19 +335,38 @@ function AslInspect(props: { configured: boolean }) {
               {(r.evaluation.issues ?? []).map((i: any, n: number) => <div key={n}>{i.severity === 'negative' ? '• ' : 'ⓘ '}{i.message}</div>)}
             </div>
           )}
-          <div className="grid2" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
             <div>
-              <h3>Asl Belgisida</h3>
+              <h3>Asl Belgisida (kod)</h3>
               <table className="table"><tbody>
                 {row('Holati', info?.status ? `${ASL_STATUS[info.status] ?? info.status} (${info.status})` : null)}
-                {info?.extendedStatus && row('Qo\'shimcha holat', `${ASL_EXT[info.extendedStatus] ?? info.extendedStatus} (${info.extendedStatus})`)}
-                {row('Egasi', !info ? null : !info.found ? 'Asl Belgisida bunday kod yo\'q' : info.ownedByUs === true ? `Siz (STIR ${r.tin})` : info.ownedByUs === false ? `Boshqa tashkilot (sizning STIRingiz ${r.tin} emas)` : 'Ma\'lum emas')}
-                {row('Qadoq turi', info?.packageType)}
+                {info?.extendedStatus && row('Qo\'shimcha holat', dict(ASL_EXT, info.extendedStatus))}
+                {row('Egasi', owner)}
+                {row('Qadoq turi', dict(ASL_PACKAGE, info?.packageType))}
                 {row('Yaroqlilik muddati', info?.expirationDate ? dateUz(info.expirationDate) : null)}
                 {row('Seriya (partiya)', info?.productSeries)}
                 {row('Himoya qismi (kripto)', info?.verified === true ? 'Haqiqiy' : info?.verified === false ? 'Haqiqiy EMAS' : 'Tekshirilmadi')}
-                {row('Tovar (Asl Belgisi kartochkasi)', r.product?.error ? <span className="muted">{r.product.error}</span> : r.product ? `${r.product.name ?? '—'}${r.product.productGroup ? ` · ${r.product.productGroup}` : ''}${r.product.status ? ` · ${r.product.status}` : ''}` : null)}
+                {r.connected && row('Tovar (Asl Belgisi kartochkasi)', r.product?.error ? <span className="muted">{r.product.error}</span> : r.product ? `${r.product.name ?? '—'}${r.product.productGroup ? ` · ${r.product.productGroup}` : ''}${r.product.status ? ` · ${r.product.status}` : ''}` : null)}
                 {info?.children?.length > 0 && row('Ichidagi kodlar', `${info.children.length} ta`)}
+                {d && <>
+                  {opt('Emitent (kodni buyurtma qilgan)', partyText(d.issuer))}
+                  {opt('Xizmat ko\'rsatuvchi', partyText(d.contractor))}
+                  {opt('Ishlab chiqarilgan sana', aslDate(d.productionDate))}
+                  {opt('Ishlab chiqarilgan mamlakat', country(d.manufacturerCountry))}
+                  {opt('Muomalaga kiritish usuli', dict(ASL_RELEASE, d.originalReleaseMethod))}
+                  {opt('Kod yaratilgan', d.emissionDate ? dateTimeUz(d.emissionDate) : null)}
+                  {opt('Muomalaga chiqarilgan', d.issueDate ? dateTimeUz(d.issueDate) : null)}
+                  {opt('Qadoqqa surilgan', d.utilisationDate ? dateTimeUz(d.utilisationDate) : null)}
+                  {opt('Bojxona deklaratsiyasi', d.customsDeclaration ? [d.customsDeclaration.number, aslDate(d.customsDeclaration.date), d.customsDeclaration.authorityCode ? `post ${d.customsDeclaration.authorityCode}` : null].filter(Boolean).join(' · ') : null)}
+                  {opt('Ota qadoq (quti) kodi', d.parentCode)}
+                  {opt('Ichidagi iste\'mol qadoqlari', aggUnits > 0 ? `${aggUnits} ta${d.actuallyPacked ? ` (to'g'ridan-to'g'ri ichida ${d.actuallyPacked} ta kod)` : ''}` : d.actuallyPacked ? `${d.actuallyPacked} ta kod` : null)}
+                  {opt('Muomaladan chiqarilgan', d.withdrawalDate || d.withdrawalReason ? [d.withdrawalDate ? dateTimeUz(d.withdrawalDate) : null, dict(ASL_REASON, d.withdrawalReason)].filter(Boolean).join(' · ') : null)}
+                  {opt('Qisman sotuvdan qolgan miqdor', d.partialQuantity)}
+                  {opt('Qaytarilgan', d.returnDate || d.returnReason ? [d.returnDate ? dateTimeUz(d.returnDate) : null, dict(ASL_REASON, d.returnReason)].filter(Boolean).join(' · ') : null)}
+                  {opt('Tovar toifasi', d.categoryId ? (card?.category?.code === d.categoryId && card.category.name ? `${card.category.name} (${d.categoryId})` : d.categoryId) : null)}
+                  {opt('Kod shabloni', d.template)}
+                  {d.isHadExtendedCode === true && row('Kengaytirilgan kod', 'Bor (qo\'shimcha ma\'lumot guruhlari bilan)')}
+                </>}
               </tbody></table>
             </div>
             <div>
@@ -288,16 +375,102 @@ function AslInspect(props: { configured: boolean }) {
                 {row('GTIN', r.decoded.gtin)}
                 {row('Seriya raqami (21)', r.decoded.serial)}
                 {row('Muddat (17)', r.decoded.expiry ? dateUz(r.decoded.expiry) : null)}
+                {opt('Partiya (10)', r.decoded.batch)}
                 {row('Chek uchun kod (label)', r.decoded.fiscalLabel)}
                 {row('Himoya qismi (91/92)', r.decoded.hasCrypto ? 'Bor' : 'Yo\'q')}
               </tbody></table>
               <h3 style={{ marginTop: 12 }}>Bizning bazada</h3>
               <table className="table"><tbody>
                 {row('Tovar kartochkasi', r.local.product ? `${r.local.product.name}${r.local.product.marked ? '' : ' (markirovkali deb belgilanmagan!)'}` : 'Bu GTIN bilan tovar yo\'q')}
+                {opt('MXIK', r.local.product?.mxikCode)}
                 {row('Kod', r.local.marking ? `${MARK_STATUS[r.local.marking.status] ?? r.local.marking.status}${r.local.marking.location ? ` · ${r.local.marking.location}` : ''} · seriya ${r.local.marking.series} · ${dateUz(r.local.marking.expiry_date)}` : 'Kirim qilinmagan')}
+                {r.local.marking && row('Qadoqda qolgan', `${r.local.marking.units_left}`)}
               </tbody></table>
             </div>
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
+            {r.connected && (
+              <div>
+                <h3>Tovar kartochkasi (Asl Belgisi)</h3>
+                {!card ? (
+                  <p className="muted small">{r.raw?.productSearch?.error ?? 'Asl Belgisida bu GTIN bilan tovar kartochkasi topilmadi.'}</p>
+                ) : (
+                  <table className="table"><tbody>
+                    {row('Nomi', card.name)}
+                    {opt('Nomi (ruscha)', card.nameRu)}
+                    {row('GTIN', card.gtin)}
+                    {opt('Kartochka egasi (ishlab chiqaruvchi / importyor)', partyText(card.applicant))}
+                    {opt('Tovar guruhi', card.productGroup ? [card.productGroup.name, card.productGroup.code ? `(${card.productGroup.code})` : null].filter(Boolean).join(' ') : null)}
+                    {opt('Toifa', card.category ? [card.category.name, card.category.code ? `(${card.category.code})` : null].filter(Boolean).join(' ') : null)}
+                    {opt('TN VED', card.tnved ? [card.tnved.code, card.tnved.name].filter(Boolean).join(' — ') : null)}
+                    {opt('Qadoq turi', card.packageType ? card.packageType.name ?? dict(ASL_PACKAGE, card.packageType.code?.toUpperCase()) : null)}
+                    {opt('Kartochka holati', card.status ? [card.status.name, card.status.code ? `(${card.status.code})` : null].filter(Boolean).join(' ') : null)}
+                    {(card.attributes as any[]).map((a, i) => <tr key={`a${i}`}><td className="muted">{a.name}</td><td style={{ wordBreak: 'break-word' }}>{a.value}{a.unit ? ` ${a.unit}` : ''}</td></tr>)}
+                    {opt('Kartochka yaratilgan', card.createdAt ? dateTimeUz(card.createdAt) : null)}
+                    {opt('Oxirgi o\'zgarish', card.updatedAt ? dateTimeUz(card.updatedAt) : null)}
+                    {card.languagesComplete.length > 0 && row('To\'ldirilgan tillar', card.languagesComplete.join(', '))}
+                  </tbody></table>
+                )}
+                {card && r.raw?.productCard && !r.raw.productCard.ok && <p className="muted small">To'liq kartochka (atributlar) olinmadi: {r.raw.productCard.error}</p>}
+              </div>
+            )}
+            <div>
+              <h3>Dorilar ma'lumotnomasida</h3>
+              {!ref2 ? (
+                <p className="muted small">Milliy katalog va Davlat reyestri ma'lumotnomasida bu shtrix-kod topilmadi{r.local.product?.mxikCode ? ' (kartochkadagi MXIK bo\'yicha ham)' : ''}.</p>
+              ) : (
+                <table className="table"><tbody>
+                  {ref2.annulled && <tr><td colSpan={2}><span className="badge danger">Davlat ro'yxatidan o'tganligi to'g'risidagi guvohnoma bekor qilingan</span></td></tr>}
+                  {ref2.matchedBy === 'mxik' && <tr><td colSpan={2} className="muted small">Shtrix-kod bo'yicha topilmadi — tovar kartochkasidagi MXIK bo'yicha ko'rsatilmoqda.</td></tr>}
+                  {row('Savdo nomi', ref2.regName && ref2.regName !== ref2.name ? `${ref2.name} (reyestrda: ${ref2.regName})` : ref2.name)}
+                  {opt('Ishlab chiqaruvchi', ref2.regMaker ?? ref2.maker)}
+                  {opt('Mamlakat', ref2.regCountry)}
+                  {opt('Shakli, dozasi, qadog\'i', ref2.form)}
+                  {opt('Dozasi (reyestr)', ref2.regDosage)}
+                  {opt('Qadoqdagi soni', ref2.packSize ? `${ref2.packSize}${ref2.unitName ? ` ${ref2.unitName}` : ''}` : null)}
+                  {opt('Qadoq yozuvi (katalog)', ref2.packText)}
+                  {opt('Xalqaro nomi (MNN)', ref2.regInn ?? ref2.inn)}
+                  {opt('ATX', ref2.regAtc ?? ref2.atc)}
+                  {row('MXIK', ref2.mxikCode)}
+                  {opt('Shtrix-kod (katalog)', ref2.gtin)}
+                  {opt('Davlat ro\'yxatidan o\'tganlik guvohnomasi', ref2.regNumber ? `${ref2.regNumber}${ref2.regValidUntil ? ` · ${dateUz(ref2.regValidUntil)} gacha` : ''}` : null)}
+                  {opt('Berilish tartibi', ref2.rx === 'rx' ? 'Retsept bo\'yicha' : ref2.rx === 'otc' ? 'Retseptsiz' : null)}
+                  {opt('Soliq imtiyozi ID', ref2.benefitId)}
+                </tbody></table>
+              )}
+            </div>
+          </div>
+
+          {r.connected && r.details && (
+            <div>
+              <h3>Kod tarixi (Asl Belgisi)</h3>
+              {history.length === 0 ? (
+                <p className="muted small">Tarix bo'sh. Asl Belgisi tarixda faqat so'rov yuborgan tashkilot (siz) qilgan amallarni ko'rsatadi — boshqa ishtirokchilarning amallari bu yerda chiqmaydi.</p>
+              ) : (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th>Sana</th><th>Hodisa</th><th>Hujjat</th><th>Kimdan</th><th>Kimga</th><th>Holat</th><th>Tafsilot</th></tr></thead>
+                    <tbody>
+                      {history.map((h, i) => (
+                        <tr key={i}>
+                          <td style={{ whiteSpace: 'nowrap' }}>{dateTimeUz(h.businessDate ?? h.date)}</td>
+                          <td>{dict(ASL_EVENT, h.eventType) ?? '—'}{h.stateChanged === false && <div className="muted small">holat o'zgarmagan</div>}</td>
+                          <td>{dict(ASL_DOC, h.documentType) ?? '—'}{h.externalDocId && <div className="muted small">{h.externalDocId}</div>}</td>
+                          <td>{partyText(h.sender) ?? '—'}</td>
+                          <td>{partyText(h.receiver) ?? '—'}</td>
+                          <td>{[h.status ? ASL_STATUS[h.status] ?? h.status : null, h.extendedStatus ? ASL_EXT[h.extendedStatus] ?? h.extendedStatus : null].filter(Boolean).join(' · ') || '—'}</td>
+                          <td className="small">{Object.entries(h.details as Record<string, string>).map(([k, v]) => <div key={k}><span className="muted">{ASL_EVENT_FIELD[k] ?? k}:</span> {eventValue(k, v)}</div>)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {history.length > 0 && <p className="muted small" style={{ marginTop: 6 }}>Tarixda faqat sizning tashkilotingiz qilgan amallar ko'rinadi (Asl Belgisi cheklovi).</p>}
+            </div>
+          )}
+
           {r.raw && (
             <details>
               <summary className="small">Asl Belgisi javoblari (ishlovsiz, mutaxassis uchun)</summary>

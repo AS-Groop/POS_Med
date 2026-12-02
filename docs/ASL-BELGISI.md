@@ -274,7 +274,7 @@ tavsif va misollardan; testlar soxta API bilan (`apps/server/test/fake-asl.ts`).
 | Domen qoidalari | `packages/domain/src/aslbelgisi.ts` | `identificationCode`/`fiscalLabel` (31 belgi), `validateFiscalLabel` (31/83), `fullMarkingCode` (§9.4 uchun GS bilan), `isAggregateCode` (SSCC/AIC), `evaluateAslCode` (javob → ok/negative + sabablar), `AslPolicy` va `DEFAULT_ASL_POLICY` |
 | Kassa savati | `packages/domain/src/sale.ts` → `checkSaleLine` | kodda `asl.verdict = 'negative'` bo'lsa `MARKING_ASL` (sozlamaga qarab to'xtatadi/ogohlantiradi). Javob yo'q kod — faqat ichki tekshiruv |
 | Fiskal chek | `packages/fiscal` → `FiscalReceiptItem.markingLabels` | har bir kod uchun 31 belgilik `label`; `validateFiscalRequest` uni tekshiradi. Qatorni "bitta qadoq = bitta qator" ga bo'lish — haqiqiy OFD moduli ishi (protokol hali yo'q) |
-| API mijozi | `apps/server/src/markirovka/aslbelgisi.ts` | §2.1.4 kalit tekshiruvi, §2.1.5 yangilash (chaqirilmaydi), §9.1, §9.3 (100 tadan), §9.4, §10.2, §12.1. 429 da bir marta qayta urinadi. Xato matnida kalit yashiriladi |
+| API mijozi | `apps/server/src/markirovka/aslbelgisi.ts` | §2.1.4 kalit tekshiruvi, §2.1.5 yangilash (chaqirilmaydi), §9.1, §9.3 (100 tadan), §9.4, §10.2, §10.3 (`productCardRaw`, faqat «Kodni sinash»), §12.1. §9.2 faqat «Kodni sinash» da (`inspectRaw`). 429 da bir marta qayta urinadi. Xato matnida kalit yashiriladi |
 | Tugun xizmati | `apps/server/src/markirovka/service.ts` | kalitni o'qish → kesh (`asl_code_checks`) → API (tranzaksiyadan TASHQARIDA) → natijani saqlash. Sotuvda faqat §9.3 (tezlik), kirimda §9.3 + §9.1 (muddat/seriya); `verifyCrypto` yoqilsa §9.4 |
 | Yo'llar | `apps/server/src/modules/markirovka.ts` | `GET/PUT/DELETE /asl/connection`, `POST /asl/connection/check`, `POST /asl/codes/check`, `POST /asl/expand`, `GET /asl/product`, `GET /asl/party/:tin`, `POST /documents/:id/asl-check`, `POST /pos/asl-check` (batafsil `docs/API.md`) |
 | Baza | `apps/server/migrations/003_aslbelgisi.sql` | `asl_connections` (kalit AES-256-GCM bilan shifrlangan), `asl_code_checks` (kesh), RLS |
@@ -282,7 +282,7 @@ tavsif va misollardan; testlar soxta API bilan (`apps/server/test/fake-asl.ts`).
 | Kassadan kelgan sotuv | `pos.ts` → `ingestSale` | keshda salbiy natijali kod sotilgan bo'lsa `ASL_SOLD_NEGATIVE` ogohlantirishi (sotuv rad etilmaydi — 7-qoida) |
 | Kassa yadrosi | `apps/pos/src/core/engine.ts` → `aslCheck`, `aslPolicy` | tugundan so'raydi (`saleTimeoutMs` + 1,5 s), aniq javobni lokal `asl_checks` ga yozadi; `quote()` shundan o'qiydi. `/api/scan` markirovka kodida tekshiruvni o'zi chaqiradi |
 | Kassa ekrani | `apps/pos/src/ui/App.tsx` | faqat aniq salbiy javobda qizil xabar; javob kelmasa jim (kassir chalg'imaydi) |
-| Boshqaruv paneli | `Sozlamalar → Asl Belgisi` (`Admin.tsx`), kirim hujjati (`Documents.tsx`) | kalit va muhit, kalit muddati (≤14 kun qolsa ogohlantirish), qoidalar; «Kodni sinash» (bitta kodni skanerlab Asl Belgisi javobini ko'rish, `POST /asl/inspect`, ishlovsiz javoblar ham); kirimda «Asl Belgisida tekshirish» tugmasi va natijalar jadvali; kodlar oynasida «Qutilarni ochish» (SSCC → ichidagi qadoq kodlari) |
+| Boshqaruv paneli | `Sozlamalar → Asl Belgisi` (`Admin.tsx`), kirim hujjati (`Documents.tsx`) | kalit va muhit, kalit muddati (≤14 kun qolsa ogohlantirish), qoidalar; «Kodni sinash» (bitta kodni skanerlab u haqda olinadigan hamma narsani ko'rish, `POST /asl/inspect`: holat va egalik, §9.1/§9.2 tafsiloti — emitent, egasi, sanalar, mamlakat, bojxona, ota quti, sotilgan sana/sabab, qolgan miqdor; kod tarixi; §10.3 to'liq tovar kartochkasi atributlari bilan; dorilar ma'lumotnomasi; ishlovsiz javoblar ham — yig'ish `markirovka/describe.ts` da); kirimda «Asl Belgisida tekshirish» tugmasi va natijalar jadvali; kodlar oynasida «Qutilarni ochish» (SSCC → ichidagi qadoq kodlari) |
 
 **Kalit egasining STIRi.** Kalit faqat o'zi yaratilgan ishtirokchi STIRi bilan ishlaydi (§2.1.4 `isTinCorrect`). Namoyish tashkilotining STIRi
 soxta (`300000001`), shuning uchun haqiqiy kalit unda rad etiladi (2026-11-29 da Azizda shunday bo'ldi). Sozlamalar → Asl Belgisi dagi
@@ -324,6 +324,10 @@ topilmagan holatda ham ko'rsatiladi.
 6. §10.2 yo'li `search-by-gtin` (hujjatda `searchby-gtin`/`search-bygtin`).
 7. Kassadagi kutish vaqti real tarmoqda yetarlimi (2 s); kesh muddati.
 8. Kerakli rollar: Default + «Observer Marking Codes» yetadimi (§9.3 uchun).
+9. «Kodni sinash»: §9.2 javobi (`results[].codeData/productData/packageData/markingData/turnoverData`) hujjatdagidekmi; boshqa egadagi
+   kodda 307/`forbiddenCodes` qaysi biri keladi. §10.3 yo'li `/product-registry/product/{id}` va kerakli rol («Observer of Product
+   Descriptions»); dori kartochkasida qaysi atributlar bor (kodlari hujjatda ro'yxat qilinmagan — hozir hammasi nomi bilan ko'rsatiladi).
+   `codeHistory` faqat o'z amallarimizni qaytaradi — boshqa ishtirokchilar hodisalari yo'qligi kutilgan.
 
 ### 13.4 Hali yo'q
 - Fiskal chekni haqiqatan yuborish (OFD protokoli) — `label` faqat tayyorlanadi.

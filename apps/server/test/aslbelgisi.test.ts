@@ -52,7 +52,14 @@ beforeAll(async () => {
   s.partner = (await ok('POST', '/partners', { name: 'Grand Pharm', tin: '305555555' })).id;
 
   // Asl Belgisidagi holat: bizniki (muomalada), yetkazib beruvchida qolgan, sotilgan, qabulni kutayotgan, quti.
-  asl.codes.set(ic('OWN0000000001'), { owner: TIN, status: 'INTRODUCED', expirationDate: '2028-01-31T18:59:00Z', productSeries: 'S-2026' });
+  asl.codes.set(ic('OWN0000000001'), {
+    owner: TIN, status: 'INTRODUCED', expirationDate: '2028-01-31T18:59:00Z', productSeries: 'S-2026',
+    history: [{
+      eventBusinessDate: '2026-11-20T07:47:54Z', eventDate: '2026-11-20T07:50:26.049Z', eventType: 'OWNER_CHANGE', eventSourceId: 'e-1', codeStateChanged: true,
+      documentType: 'ORIGINAL_INVOICE', externalDocId: 'EHF-77', senderTin: '305555555', senderName: { uz: 'Grand Pharm MChJ' }, receiverTin: TIN,
+      eventDescription: { eventOwnerChangeShortResponse: { receiverTin: TIN, receiverName: { uz: 'Shifo Farm MChJ' } } },
+    }],
+  });
   asl.codes.set(ic('OWN0000000002'), { owner: TIN, status: 'INTRODUCED', expirationDate: '2028-03-31T18:59:00Z', productSeries: 'BOSHQA' });
   asl.codes.set(ic('SUP0000000001'), { owner: '305555555', status: 'INTRODUCED' });
   asl.codes.set(ic('OLD0000000001'), { owner: TIN, status: 'WITHDRAWN' });
@@ -204,7 +211,14 @@ describe('Asl Belgisi', () => {
   it('«Kodni sinash»: koddan o\'qilgani, bizning baza, Asl Belgisi xulosasi va ishlovsiz javoblar', async () => {
     // GS siz skanerlangan (haqiqiy skanerdagidek) kod.
     const scanned = full('OWN0000000001').replaceAll(GS, '');
+    // Dorilar ma'lumotnomasidagi yozuv (odatda ishga tushishda fayldan yuklanadi).
+    await db.query(
+      `insert into drug_catalog (mxik_code, name, maker, form, gtin, unit_name, pack_size, reg_number, reg_maker, reg_country, rx, reg_valid_until, search)
+       values ('03004001001000000', 'Amoksiklav', 'Lek d.d.', '625 mg, tabletka, №14', $1, 'tabletka', 14, 'DV/X 01234/05/21', 'Lek d.d.', 'Sloveniya', 'rx', '2028-05-01', 'amoksiklav')`,
+      [GTIN],
+    );
     const res = await ok('POST', '/asl/inspect', { code: scanned });
+    expect(res.local.reference).toMatchObject({ name: 'Amoksiklav', maker: 'Lek d.d.', packSize: 14, regCountry: 'Sloveniya', rx: 'rx', matchedBy: 'gtin' });
     expect(res.decoded).toMatchObject({ recognized: true, gtin: GTIN, serial: 'OWN0000000001', fiscalLabel: ic('OWN0000000001'), hasCrypto: true });
     expect(res.local.product.name).toBe('Amoksiklav 625 mg');
     expect(res.local.marking.status).toBe('in_stock');
@@ -214,12 +228,36 @@ describe('Asl Belgisi', () => {
     expect(res.raw.ownerCheck.ok).toBe(true);
     expect(res.raw.publicInfo.data[0].code).toBe(ic('OWN0000000001'));
     expect(res.raw.verify.data[0].verified).toBe(true);
+    // Barcha olinadigan ma'lumot bitta tuzilmada: kod (§9.1 + §9.2), tarix, to'liq kartochka (§10.3 atributlari bilan).
+    expect(res.details.code).toMatchObject({
+      issuer: { tin: '307797292', name: '"PHARM ISHLAB CHIQARUVCHI" MCHJ' }, owner: { tin: TIN, name: 'Shifo Farm MChJ' },
+      productionDate: '2026-01-05T00:00:00Z', productSeries: 'S-2026', manufacturerCountry: 'SI', productId: 'p-1',
+      categoryId: 'category_pharma_medicines', customsDeclaration: { number: '26001/11012026/0001234' }, parentCode: '00046012345678900099',
+    });
+    expect(res.details.history).toHaveLength(1);
+    expect(res.details.history[0]).toMatchObject({ eventType: 'OWNER_CHANGE', documentType: 'ORIGINAL_INVOICE', sender: { tin: '305555555', name: 'Grand Pharm MChJ' }, receiver: { tin: TIN, name: 'Shifo Farm MChJ' }, details: { receiverTin: `${TIN} (Shifo Farm MChJ)` } });
+    expect(res.details.card).toMatchObject({
+      id: 'p-1', name: 'Amoksiklav 625 mg', nameRu: 'Амоксиклав', productGroup: { code: 'pharma' }, category: { name: 'Dori vositalari' },
+      tnved: { code: '3004900002' }, status: { code: 'PUBLISHED', name: 'Nashr etilgan' },
+      // Kartochka egasining nomi §10.2 da bo'sh kelgan — §12.1 dan to'ldirildi.
+      applicant: { tin: '307797292', name: '"PHARM ISHLAB CHIQARUVCHI" MCHJ' },
+    });
+    expect(res.details.card.attributes).toEqual([
+      { code: 'manufacturer', name: 'Ishlab chiqaruvchi', value: 'Lek d.d.', unit: null },
+      { code: 'quantity_in_pack', name: 'Qadoqdagi soni', value: '14', unit: 'dona' },
+      { code: 'dosage_form', name: 'Dori shakli', value: 'tabletka', unit: null },
+    ]);
+    expect(res.raw.productCard.ok).toBe(true);
     // Javoblarning birortasida kalit yo'q.
     expect(JSON.stringify(res)).not.toContain(KEY);
 
     const other = await ok('POST', '/asl/inspect', { code: full('SUP0000000001') });
     expect(other.evaluation.issues[0].code).toBe('ASL_OTHER_OWNER');
     expect(other.local.marking.status).toBe('in_stock'); // "ogohlantirish" rejimida kirim qilingan edi
+    // Boshqa egadagi kod: §9.2 berilmaydi, lekin §9.1 (emitent, sanalar) va kartochka baribir ko'rinadi.
+    expect(other.details.code.owner).toBeNull();
+    expect(other.details.code.issuer.tin).toBe('307797292');
+    expect(other.details.card.name).toBe('Amoksiklav 625 mg');
     expect((await ok('POST', '/asl/inspect', { code: 'salom dunyo' })).decoded.recognized).toBe(false);
   });
 
@@ -227,6 +265,11 @@ describe('Asl Belgisi', () => {
     clock += 3600_000;
     const off = await ok('DELETE', '/asl/connection');
     expect(off.configured).toBe(false);
+    // Ulanmagan holatda ham «Kodni sinash» koddan o'qilganini va dorilar ma'lumotnomasini ko'rsatadi.
+    const offline = await ok('POST', '/asl/inspect', { code: full('OWN0000000001') });
+    expect(offline.connected).toBe(false);
+    expect(offline.details).toBeNull();
+    expect(offline.local.reference.name).toBe('Amoksiklav');
     expect((await ok('POST', '/pos/asl-check', { codes: [full('POS0000000001')] }, registerAuth)).enabled).toBe(false);
     expect((await ok('GET', '/pos/sync', undefined, registerAuth)).config.asl.enabled).toBe(false);
   });
