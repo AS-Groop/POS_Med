@@ -206,10 +206,11 @@ describe('receipt', () => {
     expect(() => settlePayments(100, [{ method: 'qr', amount: 200, rrn: 'QR-1' }])).toThrow(/oshib/);
     expect(() => settlePayments(100, [{ method: 'cash', amount: 50 }])).toThrow(/yetarli emas/);
   });
-  it('943-son qaror: naqd bo\'lmagan to\'lovda tranzaksiya raqami majburiy; to\'lov shakli', () => {
-    expect(() => settlePayments(100, [{ method: 'card', amount: 100, cardType: 'personal' }])).toThrow(/tranzaksiya raqamini/);
-    expect(() => settlePayments(100, [{ method: 'qr', amount: 100 }])).toThrow(/QR to'lovning tranzaksiya raqamini/);
-    expect(() => settlePayments(100, [{ method: 'qr', amount: 100, rrn: 'bo sh joy' }])).toThrow(/tranzaksiya/);
+  it('943-son qaror: tranzaksiya raqami (vaqtincha ixtiyoriy, kiritilsa formati); to\'lov shakli', () => {
+    // Aziz qarori 2026-12-02: terminal/UzQR integratsiyasigacha raqamsiz ham chek uriladi.
+    expect(settlePayments(100, [{ method: 'card', amount: 100, cardType: 'personal' }]).change).toBe(0);
+    expect(settlePayments(100, [{ method: 'qr', amount: 100 }]).change).toBe(0);
+    expect(() => settlePayments(100, [{ method: 'qr', amount: 100, rrn: 'bo sh joy' }])).toThrow(/Tranzaksiya raqami/);
     expect(settlePayments(100, [{ method: 'qr', amount: 100, rrn: 'UZQR-2026/12.02_1' }]).change).toBe(0);
     expect(paymentForm([{ method: 'cash', amount: 5 }])).toBe('cash');
     expect(paymentForm([{ method: 'card', amount: 5 }])).toBe('card');

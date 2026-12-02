@@ -56,7 +56,7 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
 16. **Kassa VM 943-son qaroriga bandma-band mos** (docs/VM-943.md — talablar jadvali, .txt qator raqamlari bilan; Aziz topshirig'i 2026-12-02).
    Qaror sozlamadan ustun: oflayn ≤ 48 soat (`MAX_OFFLINE_HOURS`), Rx faqat elektron retsept ID bilan (standart `rxPolicy = require`; panelda `warn`/`off` tanlovi Aziz qarori bilan qaytarilgan, 2026-12-02 — ular qarorga mos emas),
    markirovka kodi majburiy, takror/muddati o'tgan kod to'siq, MXIK + qadoq kodi + shtrix-kodsiz tovar sotilmaydi, naqdsiz to'lovda
-   tranzaksiya raqami, qaytarishda xaridor F.I.O. Chek A shriftda (harf ≥ 2 mm, 58 mm da 32 belgi), QR ≥ 30 mm (`qrLayout`).
+   tranzaksiya raqami (qaror bo'yicha majburiy, Aziz qarori bilan (2026-12-02) terminal/UzQR integratsiyasigacha VAQTINCHA ixtiyoriy: kiritilsa formati tekshiriladi va chekka chiqadi; terminal ulangach yana majburiy qilinadi), qaytarishda xaridor F.I.O. Chek A shriftda (harf ≥ 2 mm, 58 mm da 32 belgi), QR ≥ 30 mm (`qrLayout`).
    Z-hisobotni kassa yaratmaydi — `closeShiftWithZ` modulga topshiradi; birinchi modul seriyasi kassaga bog'lanadi (`fiscal_module`).
    Chek rekvizitini qo'shsangiz/o'zgartirsangiz `validateFiscalRequest` va VM-943.md 2-bo'limini ham yangilang. Karta/UzQR —
    faqat `payments.ts` interfeysi; to'lov natijasini taqlid qilmang. Fiskal qism o'zgarsa operator xulosasi qayta olinadi.

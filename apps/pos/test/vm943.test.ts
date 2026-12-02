@@ -132,8 +132,8 @@ describe('943-son qaror: chek rekvizitlari va sotuv qoidalari', () => {
     const { engine, store } = await activatedEngine(fiscal);
     const cart = { lines: [{ productId: ids.rx!, units: 10, markingCodes: [code('SER0000000002')], prescription: { kind: 'electronic' as const, number: 'ERX-2026-000888', verified: false } }, { productId: ids.otc!, units: 1 }] };
     const total = 53_000_00 + 4_500_00;
-    // Naqdsiz to'lovda tranzaksiya raqami majburiy.
-    await expect(engine.checkout(cart, [{ method: 'card', amount: total, cardType: 'personal' }])).rejects.toThrow();
+    // Tranzaksiya raqami vaqtincha ixtiyoriy (Aziz qarori 2026-12-02); kiritilsa formati tekshiriladi.
+    await expect(engine.checkout(cart, [{ method: 'card', amount: total, cardType: 'personal', rrn: 'bo sh joy' }])).rejects.toThrow(/Tranzaksiya raqami/);
     const sale = await engine.checkout(cart, [{ method: 'card', amount: 50_000_00, cardType: 'personal', rrn: '612345678901' }, { method: 'cash', amount: 7_500_00 }]);
     const request = fiscal.received.at(-1)!;
     expect(request.paymentForm).toBe('mixed');
@@ -162,7 +162,7 @@ describe('943-son qaror: chek rekvizitlari va sotuv qoidalari', () => {
     expect(broken((r) => { r.items[0]!.barcode = null; })).not.toBe('');
     expect(broken((r) => { r.items[0]!.packageCode = ''; })).not.toBe('');
     expect(broken((r) => { r.paymentForm = 'card'; })).not.toBe('');
-    expect(broken((r) => { r.payments = [{ ...r.payments[0]!, method: 'card', cardType: 'personal' } as never]; r.paymentForm = 'card'; })).not.toBe('');
+    expect(broken((r) => { r.payments = [{ ...r.payments[0]!, method: 'card', cardType: 'personal', rrn: 'bo sh joy' } as never]; r.paymentForm = 'card'; })).not.toBe('');
     expect(broken((r) => { r.issuedAt = '2026-11-27T04:00:00Z'; })).not.toBe('');
     // Retsept ID bo'lmasligi kassa siyosatiga bog'liq (standart — kassa to'xtatadi); modulga faqat yaroqli ID o'tadi.
     expect(broken((r) => { r.items[0]!.rx = true; r.items[0]!.prescriptionId = ' x'; })).not.toBe('');

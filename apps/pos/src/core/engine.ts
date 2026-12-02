@@ -1296,8 +1296,8 @@ export class PosEngine {
    */
   /**
    * Qaytarish cheki (943-son qaror, 1-ilova 35–38-band). Pul xaridorning F.I.O. ko'rsatilgan yozma arizasi asosida
-   * qaytariladi (37-band) — shuning uchun `buyerName` majburiy va chekda aks etadi. Naqd bo'lmagan qaytarishda bank
-   * terminali / to'lov tizimining tranzaksiya raqami (`rrn`) majburiy.
+   * qaytariladi (37-band) — shuning uchun `buyerName` majburiy va chekda aks etadi. Naqd bo'lmagan qaytarishda tranzaksiya
+   * raqami (`rrn`) vaqtincha ixtiyoriy (Aziz qarori 2026-12-02, terminal integratsiyasigacha); kiritilsa formati tekshiriladi.
    */
   async refund(
     originalSaleId: string,
@@ -1314,7 +1314,7 @@ export class PosEngine {
     const buyerName = (extra.buyerName ?? '').trim().replace(/\s+/g, ' ');
     if (buyerName.length < 3 || buyerName.length > 150) throw new PosError('BUYER_REQUIRED', 'Xaridorning familiyasi, ismi va otasining ismini kiriting (yozma ariza bo\'yicha)');
     const rrn = extra.rrn?.trim();
-    if (method !== 'cash' && !isValidTransactionId(rrn)) throw new PosError('TRANSACTION_ID_REQUIRED', 'Qaytarish tranzaksiyasining raqamini (RRN) kiriting');
+    if (method !== 'cash' && rrn && !isValidTransactionId(rrn)) throw new PosError('TRANSACTION_ID_INVALID', "Qaytarish tranzaksiyasining raqami (RRN) noto'g'ri");
     await this.assertFiscalReady(config);
     const original = this.getSale(originalSaleId);
     const state = this.refundable(originalSaleId);

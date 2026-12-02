@@ -125,8 +125,8 @@ Rx sotuv kelganda (`rxPolicy` `off` bo'lmasa); `MARKING_MISSING` — markirovkal
 |---|---|
 | `POST /api/shift/open` `{ openingCash, timeConfirmed: true }` | `timeConfirmed` majburiy (1-ilova 29-band: kassir sana/vaqt va kassa sozligini tasdiqlaydi). Fiskal modul smenani ochmasa — xavfsizlik hodisasi, smena ochiladi |
 | `POST /api/shift/close` `{ countedCash }` | Avval fiskal modulda Z-hisobot (`closeShiftWithZ`); modul rad etsa `FISCAL_Z_FAILED`, smena ochiq qoladi. Hisobotda `zReport` (modul qaytargan bo'lsa) va `correctionCount` |
-| `POST /api/checkout` `{ cart, payments, correction? }` | Naqdsiz to'lovda `rrn` (tranzaksiya raqami) majburiy. `correction: { reason: 'no_register' \| 'violation', basis, settledOn }` — tuzatuvchi chek (38¹-band), faqat `pos.refund` huquqi bilan. Rx qatorda `prescription: { kind: 'electronic', number }` majburiy |
-| `POST /api/refund` `{ saleId, items, method, cardType?, rrn?, buyerName }` | `buyerName` — xaridor F.I.O., 3–150 belgi, majburiy (37-band); naqdsiz qaytarishda `rrn` majburiy |
+| `POST /api/checkout` `{ cart, payments, correction? }` | `rrn` (tranzaksiya raqami) vaqtincha ixtiyoriy, berilsa formati tekshiriladi (DECISIONS 50). `correction: { reason: 'no_register' \| 'violation', basis, settledOn }` — tuzatuvchi chek (38¹-band), faqat `pos.refund` huquqi bilan. Rx qatorda `prescription: { kind: 'electronic', number }` majburiy |
+| `POST /api/refund` `{ saleId, items, method, cardType?, rrn?, buyerName }` | `buyerName` — xaridor F.I.O., 3–150 belgi, majburiy (37-band); `rrn` ixtiyoriy (berilsa formati tekshiriladi) |
 | `GET /api/status` | `lock` da `FISCAL_MODULE_MISMATCH` bo'lishi mumkin; `fiscalModuleSerial` (bog'langan modul), `payments: { card, qr, notice }` (terminal/QR ulanganmi) |
 
 ## Markaziy server (`apps/hub`, standart port 3100)

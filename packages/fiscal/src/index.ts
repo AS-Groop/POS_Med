@@ -256,7 +256,8 @@ export function validateFiscalRequest(req: FiscalReceiptRequest): string[] {
   if (paid !== req.total) errors.push("To'lovlar yig'indisi chek summasiga teng emas");
   for (const p of req.payments) {
     if (p.method === 'card' && !p.cardType) errors.push("Karta to'lovida karta turi ko'rsatilmagan");
-    if (p.method !== 'cash' && !isValidTransactionId(p.rrn)) errors.push("Naqd bo'lmagan to'lovda tranzaksiya raqami yo'q");
+    // Tranzaksiya raqami vaqtincha ixtiyoriy (Aziz qarori 2026-12-02, terminal integratsiyasigacha): berilgan bo'lsa formati.
+    if (p.method !== 'cash' && p.rrn !== undefined && p.rrn !== '' && !isValidTransactionId(p.rrn)) errors.push("Tranzaksiya raqami noto'g'ri");
   }
   if (req.payments.length && req.paymentForm !== paymentForm(req.payments)) errors.push("To'lov shakli to'lovlarga mos emas");
   if (req.type === 'refund' && !req.refundOf) errors.push("Qaytarish chekida asl chek ma'lumoti yo'q");

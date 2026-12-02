@@ -221,8 +221,8 @@ describe('kassa yadrosi', () => {
     };
     const total = 53_000_00 + 15_900_00 + 20_000_00 + 4_500_00;
     await expect(engine.checkout(cart, [{ method: 'card', amount: total }])).rejects.toThrow(/Karta turi/);
-    // Naqdsiz to'lovda tranzaksiya unikal raqami majburiy (943-son qaror, 1-ilova 3-band).
-    await expect(engine.checkout(cart, [{ method: 'card', amount: total, cardType: 'personal' }])).rejects.toThrow();
+    // Tranzaksiya raqami vaqtincha ixtiyoriy (Aziz qarori 2026-12-02), lekin kiritilsa formati tekshiriladi.
+    await expect(engine.checkout(cart, [{ method: 'card', amount: total, cardType: 'personal', rrn: 'bo sh joy' }])).rejects.toThrow(/Tranzaksiya raqami/);
     const sale = await engine.checkout(cart, [{ method: 'card', amount: 50_000_00, cardType: 'personal', rrn: '123456789012' }, { method: 'cash', amount: 50_000_00 }]);
     expect(sale).toMatchObject({ number: 1, total, change: 100_000_00 - total, fiscal: { mode: 'test', status: 'not_fiscal' }, offline: false });
     expect(sale.lines).toHaveLength(3);

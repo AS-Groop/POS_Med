@@ -177,9 +177,10 @@ export function settlePayments(total: Tiyin, payments: readonly Payment[]): Sett
   for (const p of payments) {
     if (!Number.isSafeInteger(p.amount) || p.amount <= 0) throw new SaleError('BAD_PAYMENT', "To'lov summasi noto'g'ri");
     if (p.method === 'card' && !p.cardType) throw new SaleError('CARD_TYPE_REQUIRED', 'Karta turini tanlang (shaxsiy, korporativ yoki ijtimoiy)');
-    // Chek rekviziti: tranzaksiyaning unikal raqami (943-son qaror, 1-ilova 7-band).
-    if (p.method !== 'cash' && !isValidTransactionId(p.rrn)) {
-      throw new SaleError('TRANSACTION_ID_REQUIRED', p.method === 'card' ? 'Bank terminali chekidagi tranzaksiya raqamini (RRN) kiriting' : "QR to'lovning tranzaksiya raqamini kiriting");
+    // Chek rekviziti: tranzaksiyaning unikal raqami (943-son qaror, 1-ilova 7-band). Qaror bo'yicha majburiy, lekin Aziz qarori
+    // (2026-12-02) bilan terminal/UzQR integratsiyasigacha VAQTINCHA ixtiyoriy: kiritilsa formati tekshiriladi va chekka chiqadi.
+    if (p.method !== 'cash' && p.rrn !== undefined && p.rrn !== '' && !isValidTransactionId(p.rrn)) {
+      throw new SaleError('TRANSACTION_ID_INVALID', "Tranzaksiya raqami noto'g'ri: bo'sh joysiz, 40 belgigacha (harf, raqam, - _ / .)");
     }
     if (p.method === 'cash') cash += p.amount;
     else nonCash += p.amount;

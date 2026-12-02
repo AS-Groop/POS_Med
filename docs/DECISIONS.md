@@ -117,7 +117,7 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     orasida ham), kod ichidagi yaroqlilik muddati (AI 17) yoki partiya muddati o'tgan/yo'q bo'lsa — to'siq (1-ilova 6-band).
     `requireMarkingCodes` endi faqat bazada topilmagan kodga (`MARKING_UNKNOWN`) ta'sir qiladi.
 42. **Majburiy rekvizitsiz tovar sotilmaydi** (2-ilova 8-band): MXIK, MXIK o'lchov birligi (qadoq kodi) yoki shtrix-kodi yo'q kartochka
-    kassada to'siq beradi. Naqdsiz to'lovda tranzaksiya raqami majburiy. Fiskal so'rov `validateFiscalRequest` dan o'tmasa modulga bormaydi.
+    kassada to'siq beradi. Naqdsiz to'lovda tranzaksiya raqami — 50-qarorga qarang. Fiskal so'rov `validateFiscalRequest` dan o'tmasa modulga bormaydi.
 43. **Chek shrifti A (harf ≥ 2 mm)** — 58 mm da 32 belgi. 42 belgili B shrift (2026-11-28 tanlovi) talabga to'g'ri kelmaydi.
     Smena hisobotidagi «ICHKI HISOBOT - FISKAL HUJJAT EMAS» 32 belgiga sig'magani uchun ikki qatorga bo'linadi (mazmuni o'zgarmaydi).
 44. **Z-hisobotni kassa yaratmaydi** — smena yopilishida fiskal modul shakllantiradi (`closeShiftWithZ`); modul rad etsa smena ochiq
@@ -132,6 +132,14 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     Bu yadro (`engine.openShift`) emas, kassir ekrani + lokal API darajasida: testlar va sinov skriptlari o'zgarmaydi.
 49. **Karta terminali va UzQR — faqat ulanish nuqtasi** (`payments.ts`). To'lov natijasi taqlid qilinmaydi; drayver bank bilan
     shartnomadan keyin. Bo'nak / bo'lib to'lash / kredit cheklari va komitent STIR — dorixonada taalluqli emas, qilinmadi.
+
+50. **Tranzaksiya raqami (1-ilova 7-band, rekvizit 9) vaqtincha ixtiyoriy** (Aziz qarori, 2026-12-02, loyiha chatida). Qaror bo'yicha
+    majburiy rekvizit, lekin terminal/UzQR integratsiyasigacha kassir uni kiritmasa ham chek uriladi; kiritsa formati tekshiriladi va
+    chekka chiqadi. Sabab: raqam qo'lda kiritiladi va har karta to'lovida kassirni sekinlashtiradi; Aziz kuzatuvicha reyestrdagi boshqa
+    virtual kassalar ham hozircha bu rekvizitni chiqarmaydi. Xavf: tekshiruvda yoki operator xulosasida «rekvizit yetishmaydi» e'tirozi.
+    Terminal yoki UzQR drayveri ulanganda raqam avtomatik to'ladi va maydon yana majburiy qilinadi (`settlePayments`,
+    `validateFiscalRequest`, `refund`).
+    Shu kuni yana: paneldagi «Retsept siyosati» tanlovi qaytarildi (40-qarordagi o'zgartirish).
 
 ## Azizdan kutilayotgan qarorlar
 

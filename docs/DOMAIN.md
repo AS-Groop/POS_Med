@@ -51,7 +51,7 @@ Inventarizatsiyani faqat shu dorilar bo'yicha boshlash mumkin (`scope: controlle
 
 - Qator summasi = qadoq narxi × birliklar / qadoq hajmi (yarmidan yuqoriga yaxlitlanadi).
 - Chek chegirmasi qatorlarga mutanosib taqsimlanadi; QQS chegirmadan keyingi summadan ajratiladi.
-- To'lov: naqd, karta, QR yoki aralash. Karta to'lovida karta turi (shaxsiy, korporativ, ijtimoiy) majburiy; RRN qayd qilinadi.
+- To'lov: naqd, karta, QR yoki aralash. Karta to'lovida karta turi (shaxsiy, korporativ, ijtimoiy) majburiy; tranzaksiya raqami (RRN / QR to'lov ID) kiritilsa qayd qilinadi va chekka chiqadi — qarorda majburiy rekvizit, terminal integratsiyasigacha vaqtincha ixtiyoriy (DECISIONS 50).
   Naqd bo'lmagan to'lov chek summasidan oshmaydi; qaytim faqat naqddan.
 - Qaytarish: asl chek bo'yicha, qisman bo'lishi mumkin; qisman qaytarishlar yig'indisi asl summaga tiyingacha teng. Qaytgan dori karantinga tushadi.
 - Chekdagi rekvizitlar: `apps/pos/src/core/receipt.ts` va `FiscalReceiptRequest` (`packages/fiscal`).

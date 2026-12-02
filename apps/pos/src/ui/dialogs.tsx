@@ -16,7 +16,7 @@ function CardTypeSelect(props: { value: CardType; onChange: (v: CardType) => voi
   );
 }
 
-/** Tranzaksiya raqami (RRN yoki QR to'lov ID): chek rekviziti, naqd bo'lmagan to'lovda majburiy (943-son qaror). */
+/** Tranzaksiya raqami (RRN yoki QR to'lov ID): chek rekviziti (943-son qaror); terminal integratsiyasigacha ixtiyoriy (Aziz qarori 2026-12-02). Bo'sh — ruxsat. */
 const validTxn = (v: string) => /^[A-Za-z0-9._/-]{1,40}$/.test(v.trim());
 
 /**
@@ -53,7 +53,7 @@ export function PaymentDialog(props: {
   const usesCard = method === 'card' || (method === 'mixed' && nonCashMethod === 'card');
   const usesNonCash = method !== 'cash';
   const correctionOk = !correcting || (correction.basis.trim().length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(correction.settledOn));
-  const valid = paid >= props.total && nonCashPaid <= props.total && (!usesNonCash || validTxn(rrn)) && correctionOk;
+  const valid = paid >= props.total && nonCashPaid <= props.total && (!usesNonCash || !rrn.trim() || validTxn(rrn)) && correctionOk;
   const submit = () => valid && !busy && run(() => props.onPaid(payments, correcting ? { ...correction, basis: correction.basis.trim() } : null));
 
   const pick = (m: typeof method) => {
@@ -81,7 +81,7 @@ export function PaymentDialog(props: {
         {(method === 'cash' || method === 'mixed') && <Field label="Xaridor bergan naqd pul"><MoneyInput value={cash} onChange={setCash} autoFocus={method === 'cash'} onEnter={submit} /></Field>}
         {usesCard && <CardTypeSelect value={cardType} onChange={setCardType} />}
         {usesNonCash && (
-          <Field label="Tranzaksiya raqami (majburiy)" hint={usesCard ? 'Bank terminali chekidagi RRN' : "QR to'lov tizimidagi to'lov raqami (ID)"}>
+          <Field label="Tranzaksiya raqami (bo'lsa)" hint={usesCard ? 'Bank terminali chekidagi RRN' : "QR to'lov tizimidagi to'lov raqami (ID)"}>
             <input className="input" value={rrn} maxLength={40} onChange={(e) => setRrn(e.target.value)} />
           </Field>
         )}
@@ -204,12 +204,12 @@ export function RefundDialog(props: { initialNumber?: number; onClose: () => voi
   useEffect(() => void (props.initialNumber && search()), []);
   const items = Object.entries(units).filter(([, u]) => u > 0).map(([lineId, u]) => ({ lineId, units: u }));
   const submit = () => run(async () => {
-    const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, buyerName: buyerName.trim(), ...(method === 'card' ? { cardType } : {}), ...(method !== 'cash' ? { rrn: rrn.trim() } : {}) });
+    const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, buyerName: buyerName.trim(), ...(method === 'card' ? { cardType } : {}), ...(method !== 'cash' && rrn.trim() ? { rrn: rrn.trim() } : {}) });
     props.onDone({ saleId: result.sale.id, text: result.receiptText, print: result.print });
   }, 'Qaytarish cheki urildi');
 
   return (
-    <Modal title="Xaridordan qaytarish" wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button><button className="btn primary" disabled={busy || items.length === 0 || buyerName.trim().length < 3 || (method !== 'cash' && !validTxn(rrn))} onClick={submit}>Qaytarish chekini urish</button></>}>
+    <Modal title="Xaridordan qaytarish" wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button><button className="btn primary" disabled={busy || items.length === 0 || buyerName.trim().length < 3 || (method !== 'cash' && rrn.trim() !== '' && !validTxn(rrn))} onClick={submit}>Qaytarish chekini urish</button></>}>
       <div className="stack">
         <div className="row">
           <div className="grow"><Field label="Sotuv cheki raqami"><input className="input" value={number} autoFocus inputMode="numeric" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && number && search()} /></Field></div>
