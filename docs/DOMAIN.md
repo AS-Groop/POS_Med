@@ -38,7 +38,7 @@ Quyidagilar ichki hisob qoidalari; Asl Belgisi tekshiruvi ularning USTIGA qo'shi
 
 ## Retsept
 
-- `products.rx` — retsept bo'yicha beriladi. Standart siyosat `salePolicy.rxPolicy = warn`: kassada sariq ogohlantirish chiqadi, kassir retsept ma'lumotini (turi, raqami) xohlasa kiritadi, sotuv to'xtamaydi (Aziz qarori, 2026-11-28). `require` — retsept ma'lumoti kiritilmaguncha sotuv bloklanadi va retseptsiz sotuv haqida server ogohlantirish yaratadi; `off` — tekshirilmaydi. Boshqaruv panelida: Sozlamalar → Qoidalar.
+- `products.rx` — retsept bo'yicha beriladi. **943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026):** retsept dorisi FAQAT elektron retsept bilan sotiladi, chekda retsept ID majburiy. Kassa elektron retsept ID kiritilmaguncha (format: `isValidPrescriptionId`) sotmaydi; qog'oz retsept qabul qilinmaydi; retseptsiz Rx sotuv tugunga kelsa `RX_WITHOUT_PRESCRIPTION` ogohlantirishi. `salePolicy.rxPolicy` sozlamasi saqlanadi, lekin e'tiborga olinmaydi (avvalgi `warn` qarori 2026-11-28 bekor — DECISIONS.md). Panelda bu tanlov olib tashlangan.
 - Elektron retsept platformasi bilan tekshiruv yo'q (`Prescription.verified = false`): ochiq API hujjati topilmagan.
 - Bemor ma'lumoti (JShShIR, tashxis) hozir saqlanmaydi — faqat retsept raqami va ixtiyoriy shifokor.
 
@@ -76,11 +76,11 @@ Bular tadqiqotda aniqlanmagan yoki manbalar zid; kodda taxmin sozlama sifatida q
 
 1. Ustama QQSsiz baza narxdan hisoblanadi deb qabul qilingan — huquqshunos bilan tasdiqlash kerak.
 2. Referent narx QQS bilan yoki QQSsiz e'lon qilinishi (`pricing.referentIncludesVat`, standart: QQS bilan).
-3. Oflayn chegara: texnik talabda 24 soat, ayrim manbalarda 48 soat (`offline.limitHours`).
+3. ~~Oflayn chegara: 24 yoki 48 soat~~ — javob bor: 943-son qaror (VM 23, 23.01.2026 tahriri), 2-ilova 6-band — **48 soat**. Sozlamada kamaytirish mumkin, oshirib bo'lmaydi (`MAX_OFFLINE_HOURS`, docs/VM-943.md).
 4. ~~Ochilgan (qisman sotilgan) markirovkali qadoq kodini chekda qanday ko'rsatish~~ — javob bor (Asl Belgisi sotuv tavsiyalari v5.0, §4.3):
    chek qatorida qadoq kodi + qadoq MXIK + sotilgan birlik o'lchov kodi + miqdor; ulushni OFD hisoblaydi. Batafsil `docs/ASL-BELGISI.md` 12.4.
    Qolgani: tovar kartochkasida o'lchov birligi kodi yo'q — fiskal modul bilan qo'shiladi.
-5. Retseptsiz Rx sotuvni kassa bloklashi rasmiy talabmi — hozir standart: bloklaydi.
+5. ~~Retseptsiz Rx sotuvni kassa bloklashi rasmiy talabmi~~ — ha: 943-son qaror 2-ilova 6-band (PF-191), faqat elektron retsept ID bilan.
 6. Markirovka jarimalari shkalasi (0,2–2% yoki 2/20%) — huquqshunos bilan.
 7. Bemor ma'lumotini saqlash (elektron retsept paydo bo'lgach): shaxsga doir ma'lumotlar O'zbekiston hududidagi serverda bo'lishi talabi.
 8. EHF 008 dagi `Count` — qadoqlar soni deb qabul qilingan; `Marks` tuzilmasi (`KIZ` massivi) haqiqiy hujjatda tekshirilishi kerak.

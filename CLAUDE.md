@@ -53,6 +53,13 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    Buyurtma faqat joriy praysdan, narx muzlatiladi; Telegram tugmasini faqat shu distribyutorning bog'langan xodimi bosa oladi. Excel
    o'qish/yozish — `apps/hub/src/xlsx.ts` (kutubxonasiz, cheklovlar bilan). Namoyish rejimida (`mode = 'demo'`) tashqariga hech narsa ketmaydi.
    Defektura (kassada «So'raldi») — pul hodisasi emas, `PosEvent 'defectura'` orqali tugunning `defectura` jadvaliga.
+16. **Kassa VM 943-son qaroriga bandma-band mos** (docs/VM-943.md — talablar jadvali, .txt qator raqamlari bilan; Aziz topshirig'i 2026-12-02).
+   Qaror sozlamadan ustun: oflayn ≤ 48 soat (`MAX_OFFLINE_HOURS`), Rx faqat elektron retsept ID bilan (`rxPolicy` e'tiborga olinmaydi),
+   markirovka kodi majburiy, takror/muddati o'tgan kod to'siq, MXIK + qadoq kodi + shtrix-kodsiz tovar sotilmaydi, naqdsiz to'lovda
+   tranzaksiya raqami, qaytarishda xaridor F.I.O. Chek A shriftda (harf ≥ 2 mm, 58 mm da 32 belgi), QR ≥ 30 mm (`qrLayout`).
+   Z-hisobotni kassa yaratmaydi — `closeShiftWithZ` modulga topshiradi; birinchi modul seriyasi kassaga bog'lanadi (`fiscal_module`).
+   Chek rekvizitini qo'shsangiz/o'zgartirsangiz `validateFiscalRequest` va VM-943.md 2-bo'limini ham yangilang. Karta/UzQR —
+   faqat `payments.ts` interfeysi; to'lov natijasini taqlid qilmang. Fiskal qism o'zgarsa operator xulosasi qayta olinadi.
 13. **Kassa lokal bazasini faqat `Store` orqali o'zgartiring** (virtual kassa talabi: tashqi o'zgartirish → avtomatik blok, `docs/XAVFSIZLIK.md`).
    Xavfsizlikka ta'sir qiladigan yangi meta kalit → `store.ts` dagi `SEALED_META` ga; faqat sinxron bilan o'zgaradigan yangi jadval →
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).
@@ -66,7 +73,7 @@ packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, ma
                   money, gs1 (DataMatrix), aslbelgisi (chek label, API javobini baholash), pricing, stock (FEFO), sale, offline, roles, license (obuna), orders (buyurtma), wire (kassa↔tugun formatlari), units (tovar birliklarining standart ro'yxati)
                   security (versiya, kassa seriya raqami, kirish bloki, server vaqti bilan farq)
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi, keystore (kalitlar Windows DPAPI da)   (import '@pos-med/domain/node')
-packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi) + fiscalLock (nosoz/xotira/24 soat blok)
+packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi) + fiscalLock (nosoz/xotira/48 soat blok, bitta modul — fiscalBindingLock, validateFiscalRequest)
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
 packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
@@ -81,6 +88,7 @@ docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMA
                   DORILAR-MALUMOTNOMASI (umumiy dorilar bazasi: manbalar, ustunlar, yangilash tartibi),
                   ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama),
                   XAVFSIZLIK (virtual kassa texnik talablari jadvali, baza himoyasi, qoldiq xavflar — ekspertiza uchun ham)
+                  VM-943 (943-son qaror: chek rekvizitlari, virtual kassa texnik talablari — bandma-band holat jadvali)
                   BUYURTMA (distribyutorlarga buyurtma, prays-list, Telegram bot: tahlil, arxitektura, qarorlar, sinov ro'yxati)
                   DIDOX (EHF: token markazda, shlyuz, kirish/olish/qabul qilish/rad etish oqimi, E-IMZO cheklovi, haqiqiy sinov ro'yxati)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
@@ -132,4 +140,4 @@ tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan key
 uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), joylashtirish (domen, sertifikat), Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, baza faylining to'liq shifrlanishi (SQLCipher). Xavfsizlik talablari (seriya raqami, bloklar, bazani tashqi
-o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Distribyutorlarga buyurtma (prays-list markazda, Telegram bot) yozilgan, haqiqiy bot bilan sinalmagan (docs/BUYURTMA.md). Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.
+o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Distribyutorlarga buyurtma (prays-list markazda, Telegram bot) yozilgan, haqiqiy bot bilan sinalmagan (docs/BUYURTMA.md). Kassa VM 943-son qaror talablariga moslangan (docs/VM-943.md); fiskal modul, karta terminali, UzQR va elektron retsept tekshiruvi — tashqi, faqat interfeys. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

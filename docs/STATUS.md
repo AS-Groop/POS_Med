@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-12-01 (distribyutorlarga buyurtma va Telegram bot, `docs/BUYURTMA.md`). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-12-02 (kassa VM 943-son qaror talablariga moslandi, `docs/VM-943.md`; `feat/vm943-kassa` shoxi). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 196 ta test (20 fayl; 2026-12-01 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 211 ta test (21 fayl; 2026-12-02 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -37,7 +37,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | FEFO, yaroqlilik muddati holati | Tayyor |
 | Chek hisobi (chegirma taqsimoti, QQS), to'lov (naqd/karta/QR/aralash, karta turi), qisman qaytarish | Tayyor |
 | Sotuv tekshiruvlari (muddat, blok, qoldiq, markirovka, retsept, narx, chegirma) | Tayyor |
-| Oflayn siyosat (24 soat, ogohlantirish, soat orqaga surilishi) | Tayyor |
+| Oflayn siyosat (48 soat — 943-son qaror, oshirib bo'lmaydi; ogohlantirish, soat orqaga surilishi) | Tayyor |
 | Rollar va huquqlar | Tayyor |
 
 ## 2. Fiskal modul (`packages/fiscal`) — faqat interfeys
@@ -71,7 +71,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Chiquvchi EHF, Didox webhook, avtomatik fon yangilash | **Yo'q** |
 | Asl Belgisi API: kalit sozlamasi, kassada sotuvdan oldin kod tekshiruvi (egalik, holat), kirimda tekshiruv (egalik, holat, muddat, seriya), quti (SSCC) kodini ochish, chek uchun `label` (31 belgi) | **Qoralama** (2026-11-28) — kod va testlar bor (soxta API bilan, 21 test), panel brauzerda soxta API bilan ko'rilgan; 2026-11-29 da **ishchi muhitda Azizning kaliti bilan qisman sinaldi**: kalit tekshiruvi, kirimdagi egalik/holat/muddat/seriya tekshiruvi haqiqiy javob bilan to'g'ri ishladi (13.2a-bo'lim); kassadagi tekshiruv, §9.4, quti kodini ochish hali sinalmagan. Kalit bo'lmasa hammasi avvalgidek ichki tekshiruv bilan ishlaydi. Tafsilot va sinov ro'yxati: `docs/ASL-BELGISI.md` 13-bo'lim |
 | Asl Belgisi: sotilgan kodni chiqarish | Fiskal chek orqali (`label`) — fiskal integratsiyaga bog'liq, **yo'q**. Cheklar qayta ishlanishini kuzatish (§11), kalitni avtomatik yangilash — **yo'q** |
-| Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan; retsept raqami chek bilan qayd qilinadi |
+| Elektron retsept API | **Yo'q** — ochiq hujjat topilmagan. Kassa retsept dorisini faqat elektron retsept ID bilan sotadi (943-son qaror, PF-191), ID chekda; platformada tekshirilmaydi |
 | Distribyutorlarga buyurtma: buyurtma taklifi (sotuv tezligi, minimal qoldiq, yo'ldagi), markazdagi prays-listlardan takliflar, savat, qoralama (internetsiz), markaz orqali yuborish, holat, bekor qilish, buyurtmadan kirim | **Yozilgan, testlar bilan** (2026-12-01; `docs/BUYURTMA.md`). Panelda ajratilgan sinov muhitida (`scripts/sandbox-orders.mts`) brauzerda sinalgan: takliflar → savat → yuborish → operator panelida «Qabul qilish». Narxlar ekrani (2026-12-01, Aziz talabi): bitta dori — bitta qator, eng arzon/qimmat narx, akkordeonda distribyutorlar; «Barcha prays-listlar» nom va skaner bilan — sinov muhitida brauzerda ko'rilgan. Qo'shimcha (testlar bilan, brauzerda ko'rilmagan): savatni minimal summa bilan bo'lish, defektura (kassada «So'raldi»), buyurtma / EHF / kirim solishtiruvi |
 | Buxgalteriya eksporti, Excel/1C dan tovar importi | **Yo'q** |
 | Litsenziya nazorati (bosqichlar, modullar, kassa/filial chegarasi), oflayn tekshiruv | Tayyor |
@@ -96,18 +96,19 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 | Qaytarish (shu kassa cheki bo'yicha, qisman, karantinga) | Tayyor. Boshqa kassa cheki bo'yicha qaytarish yo'q |
 | Kechiktirilgan chek, smena, X-hisobot, naqd pul kiritish/chiqarish | Tayyor |
 | Cheklar jurnali (smena / hammasi, tur va raqam bo'yicha, chek tafsiloti, nusxa chop etish, jurnaldan qaytarish) | Tayyor (`engine.listSales`, `saleDetails`) |
-| Kassa amallari tarixi, smenalar tarixi, smena hisobotini chek printerida chop etish (yopilganda avtomatik) | Tayyor. Hisobot — ichki hujjat, "FISKAL HUJJAT EMAS" deb belgilanadi; fiskal Z-hisobot yo'q (fiskal modul yo'q) |
+| Kassa amallari tarixi, smenalar tarixi, smena hisobotini chek printerida chop etish (yopilganda avtomatik) | Tayyor. Hisobot — ichki hujjat, "FISKAL HUJJAT EMAS" deb belgilanadi. Z-hisobot: smena yopilishida fiskal modulda shakllanadi (`closeShiftWithZ`), modul rekvizitlari `z_reports` da saqlanadi va hisobotga chiqadi — interfeys tayyor, haqiqiy modul yo'q |
 | Dorilar ro'yxati kassir ekranida (bo'sh savat o'rnida, sahifalab) | Tayyor (`engine.catalog`, `/api/catalog`) |
 | Savdo zalidan boshqa joydagi qoldiq (zaxira ombor, sovutgich) kassada ko'rinadi | Tayyor: `/pos/sync` → `elsewhere`, kassada `stock_elsewhere`. Kassa uni sotmaydi; ro'yxatda "Zaxira ombor: N" deb, savatga qo'shishda va kod skanerlanganda "savdo zalida emas — ko'chirish kerak" deb aytadi (2026-11-29, Azizda Furatsilin bilan chiqqan chalkashlikdan keyin) |
-| Navbat, takroriy yuborish, 24 soat bloklash, soat orqaga surilishi | Tayyor |
+| Navbat, takroriy yuborish, 48 soat bloklash, soat orqaga surilishi | Tayyor |
 | Yaxlitlik jurnali (HMAC zanjiri, tashqi "bosh") va bloklash | Tayyor. 2026-11-29 dan: imzoli sozlamalar (oflayn muddat, oxirgi aloqa, soat farqi, chek raqami...), ma'lumotnoma muhri (narx, kassirlar parol xeshi), imzoli navbat, shifrlangan token; buzilsa sotuv va kirish yopiladi, tugunga `POS_SECURITY` ketadi. Qurilma kaliti Windowsda DPAPI da (`device.key.dpapi`, eski ochiq kalit xavfsiz ko'chiriladi). **Qoldiq xavf:** baza faylining o'zi shifrlanmagan (BitLocker talab), shu Windows foydalanuvchisi huquqidagi hujumchi kalitni ocha oladi — `docs/XAVFSIZLIK.md` 3-bo'lim |
 | Virtual kassa texnik talablari: seriya raqami (`PM-XXXX-XXXX-XXXX`, chekda va ekranda), versiya, 5 xato paroldan keyin kirish 15 daqiqaga yopiladi, tugunda o'chirilgan/qayta faollashtirilgan kassa bloklanadi, vaqt tugundan olinadi | Tayyor (test bilan, `apps/pos/test/security.test.ts`) |
-| Fiskal modul nosoz / xotirasi to'lgan / 24 soat operatorga yubora olmagan holatda blok (`fiscalLock`) | Interfeys tayyor (soxta modul bilan test). Haqiqiy modul holatni shu kodlarda berishi kerak — OFD protokolidan keyin |
-| Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek. 2026-11-28: yuqori menyular (Cheklar / Kassa / Smena), dorilar ro'yxati, jurnal, naqd pul chiqarish, X-hisobot, smenani yopish, smenalar tarixi ajratilgan sinov muhitida (`scripts/sandbox.mts`) brauzerda ochib ko'rilgan. Qo'llanma suratlari 2026-11-28 da yangi ko'rinishda qayta olingan (115 ta, xatosiz); shundan keyin savat va dorilar ro'yxati ranglari o'zgardi, «Sinxronlash» tugmasi yuqori yo'lakka qaytdi — kassa qo'llanmasi shu ikki o'zgarish va retsept siyosati (`warn`) bo'yicha ortda. Aziz qarori bilan qo'llanma faqat u so'raganda yangilanadi |
-| Chek matni (rekvizitlar, sinov belgisi) | Tayyor |
-| Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). Haqiqiy POS58 (58 mm) printerda sinalgan: chek chiqadi, 42 belgili qator bitta qatorga sig'adi (2026-11-28, Aziz tasdiqlagan). Kirill harfli chek rasm qilib chop etiladi (rasm 24 qatorli bo'laklarda tanaffus bilan yuboriladi; POS58 da `GS v 0` va `ESC * 33` usullari sinalgan, 2026-11-28 Aziz tasdiqlagan; to'liq sotuv cheki bilan tasdiq kutilmoqda). Tarmoq/Bluetooth printer, pul qutisi, QR/logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
+| Fiskal modul nosoz / xotirasi to'lgan / 48 soat operatorga yubora olmagan holatda blok (`fiscalLock`) | Interfeys tayyor (soxta modul bilan test). Haqiqiy modul holatni shu kodlarda berishi kerak — OFD protokolidan keyin |
+| Kassir ekrani (React) | Sinalgan (qo'lda): faollashtirish, kirish, smena, qidiruv, skaner, to'lov, chek. 2026-11-28: yuqori menyular (Cheklar / Kassa / Smena), dorilar ro'yxati, jurnal, naqd pul chiqarish, X-hisobot, smenani yopish, smenalar tarixi ajratilgan sinov muhitida (`scripts/sandbox.mts`) brauzerda ochib ko'rilgan. Qo'llanma suratlari 2026-11-28 da yangi ko'rinishda qayta olingan (115 ta, xatosiz); shundan keyin savat va dorilar ro'yxati ranglari o'zgardi, «Sinxronlash» tugmasi yuqori yo'lakka qaytdi — kassa qo'llanmasi shu ikki o'zgarish va 943-son qaror o'zgarishlari (faqat elektron retsept, tuzatuvchi chek, qaytarishda F.I.O., tranzaksiya raqami, smena ochishda vaqt tasdig'i, 32 belgili chek) bo'yicha ortda. Aziz qarori bilan qo'llanma faqat u so'raganda yangilanadi |
+| Chek matni (rekvizitlar, sinov belgisi) | Tayyor. 943-son qaror rekvizitlari (to'lov shakli, tranzaksiya raqami, MXIK o'lchov birligi, shtrix-kod, retsept ID, tuzatuvchi chek, qaytarishda xaridor): `docs/VM-943.md` 2-bo'lim. 58 mm da 32 belgi (A shrift), 80 mm da 48 |
+| VM 943-son qaror talablari (48 soat, elektron retsept, takror/muddati o'tgan markirovka, rekvizitsiz tovar to'sig'i, tuzatuvchi chek, qaytarishda F.I.O., smena ochishda sana/vaqt tasdig'i, bitta fiskal modul) | Tayyor (test bilan, `apps/pos/test/vm943.test.ts`), 2026-12-02. Bandma-band jadval va tashqi bog'liqliklar: `docs/VM-943.md`. Kassir ekranidagi yangi maydonlar (tuzatuvchi chek, xaridor F.I.O., tranzaksiya raqami) brauzerda ochib ko'rilmagan |
+| Chek printeri (ESC/POS, USB, Windows) | Tayyor: chek to'lov va qaytarishdan keyin avtomatik chiqadi, qayta chop etish, sinov cheki. Drayversiz (usbprint.sys ga to'g'ridan-to'g'ri) yoki Windows printer navbati (RAW). Haqiqiy POS58 (58 mm) printerda sinalgan: chek chiqadi (2026-11-28, Aziz tasdiqlagan; o'shanda B shrift, 42 belgi). 2026-12-02 dan 943-son qaror (harf ≥ 2 mm) uchun standart A shrift, 32 belgi; QR printer buyrug'i bilan ≥ 30 mm — haqiqiy printerda hali ko'rilmagan. Kirill harfli chek rasm qilib chop etiladi (rasm 24 qatorli bo'laklarda tanaffus bilan yuboriladi; POS58 da `GS v 0` va `ESC * 33` usullari sinalgan, 2026-11-28 Aziz tasdiqlagan; to'liq sotuv cheki bilan tasdiq kutilmoqda). Tarmoq/Bluetooth printer, pul qutisi, logotip yo'q. Batafsil: `docs/QURILMALAR.md` |
 | Desktop qobig'i (o'rnatuvchi, avtoyangilanish, OS kalit ombori), pul qutisi, xaridor ekrani | **Yo'q** — hozir lokal xizmat + brauzer oynasi |
-| Bank terminali / QR-to'lov integratsiyasi | **Yo'q** — summa va RRN qo'lda kiritiladi |
+| Bank terminali / QR-to'lov integratsiyasi | **Interfeys tayyor** (`core/payments.ts`: `CardTerminal`, `QrPaymentProvider`), haqiqiy drayver **yo'q** — summa va tranzaksiya raqami qo'lda kiritiladi (naqdsiz to'lovda raqam majburiy) |
 | Chegirma kiritish ekrani, bonus/ijtimoiy karta | Yadroda chegirma bor, ekranda kiritish yo'q; bonus/ijtimoiy karta yo'q |
 | Analoglar | Yadroda bor (`/api/analogs/:id`), ekranda alohida tugma yo'q — MNN bo'yicha qidiruvda ko'rinadi |
 
@@ -126,6 +127,10 @@ Rolga qarab: savdo bo'limi — `sales.read`, foyda va kirim narxidagi qiymat —
 ombor qismi ko'rinadi. Raqamlar Hisobotlar sahifasidagi bilan bir xil hisoblanadi (`apps/server/test/seed.test.ts` solishtiradi).
 Ajratilgan sinov muhitida brauzerda ko'rilgan (egasi va omborchi, 1440 va 768 px kenglik). Qorong'i mavzu yo'q (panelning o'zida ham yo'q).
 Eski `GET /dashboard` qoldirilgan (testlar va moslik uchun), panel uni endi ishlatmaydi. Qo'llanmadagi «Bosh sahifa» surati ortda.
+
+**Sozlamalar → Qoidalar, 2026-12-02 (943-son qaror):** «Retsept siyosati» tanlovi olib tashlandi (qaror bo'yicha doim elektron retsept),
+oflayn chegara maydonida «ko'pi bilan 48 soat» izohi va 48 dan katta qiymat rad etiladi, sozlab bo'lmaydigan qaror qoidalari ro'yxati
+ko'rsatiladi. Typecheck va yig'ishdan o'tgan, brauzerda ochib ko'rilmagan; qo'llanmadagi shu sahifa surati ortda.
 
 Qo'shimcha: «Sozlamalar → Obuna va ulanish» (holat, markazga ulash, eksport) qo'lda ochib ko'rilgan; obuna ogohlantirishi va
 tarifga kirmaydigan bo'limlarni yashirish yozilgan, ekranda cheklangan holat qo'lda sinalmagan (server tomoni testlangan).

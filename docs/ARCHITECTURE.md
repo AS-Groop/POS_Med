@@ -22,7 +22,7 @@ Tizim ikki tomonga bo'linadi: **dorixona tomoni** (hamma ish shu yerda bajarilad
 
 - **Dorixona tuguni** — avvalgi "markaziy server"ning o'zi, endi dorixonaning ichida ishlaydi. U dorixona uchun yagona
   "haqiqat manbai": ombor, hujjatlar, cheklar shu yerda. Boshqaruv panelini ham o'zi beradi (brauzer tugun manzilini ochadi).
-- **Kassa** tugunga lokal tarmoq orqali ulanadi; tugun bilan aloqa uzilsa ham o'z lokal bazasi bilan sotadi (24 soat chegarasi).
+- **Kassa** tugunga lokal tarmoq orqali ulanadi; tugun bilan aloqa uzilsa ham o'z lokal bazasi bilan sotadi (48 soat chegarasi, 943-son qaror).
 - **Markaziy server** dorixonaning ish ma'lumotini yuritmaydi. U litsenziya beradi, holatni kuzatadi va nusxa saqlaydi.
   Shuning uchun markaziy server yoki internet ishlamay qolsa, dorixonada hech narsa to'xtamaydi.
 
@@ -32,7 +32,7 @@ Uzilishlarga chidamlilik:
 |---|---|
 | Internet (dorixona ↔ markaz) | Hammasi: panel, kassalar, ombor. Litsenziya muddati tugun soatiga qarab hisoblanadi. Aloqa tiklangach holat va nusxa yuboriladi. |
 | Lokal tarmoq (kassa ↔ tugun) | Kassa o'z bazasi bilan sotadi, cheklar navbatda. Panel shu kompyuterda ishlamaydi (u tugunga ulanadi). |
-| Tugun kompyuteri | Kassalar sotishda davom etadi (24 soat). Panel va ombor amallari tugun qayta ishga tushguncha to'xtaydi. |
+| Tugun kompyuteri | Kassalar sotishda davom etadi (48 soatgacha). Panel va ombor amallari tugun qayta ishga tushguncha to'xtaydi. |
 
 CHEKLOV: hozir bitta tashkilot uchun bitta tugun. Bir nechta binodagi filiallar o'sha tugunga tarmoq orqali ulanadi, ya'ni
 ular uchun oflayn ishlash faqat kassa darajasida. Har bir filialga alohida tugun (o'zaro sinxron bilan) — keyingi bosqich (DECISIONS.md).
@@ -125,11 +125,11 @@ Haqiqiy integratsiya — shu interfeysning yangi amalga oshirilishi; kassaning q
 
 ## Oflayn va bloklash
 
-- Oflayn ish chegarasi sozlanadi, standart 24 soat (operator talabi); 4 soat qolganda ogohlantirish.
+- Oflayn ish chegarasi: 48 soat (943-son qaror, 2-ilova 6-band); sozlamada kamaytirish mumkin, oshirib bo'lmaydi; 4 soat qolganda ogohlantirish.
 - "Oxirgi aloqa" = server bilan oxirgi muvaffaqiyatli sinxron. Fiskal modul o'z navbatini o'zi yuritadi — haqiqiy modul ulangach uning holati ham hisobga olinadi.
 - Kompyuter soati orqaga surilsa kassa bloklanadi (chegarani aylanib o'tishga qarshi).
 - Kassa vaqti tugundan olinadi: har sinxronda soat farqi saqlanadi, chek vaqti `kompyuter soati + farq` (Toshkent vaqti).
-- Fiskal modul nosoz, xotirasi to'lgan yoki cheklarni 24 soatdan beri operatorga yubora olmayotgan bo'lsa — blok (`fiscalLock`, modul holatidan).
+- Fiskal modul nosoz, xotirasi to'lgan yoki cheklarni 48 soatdan beri operatorga yubora olmayotgan bo'lsa — blok (`fiscalLock`, modul holatidan).
 - Lokal baza yaxlitligi buzilsa (jurnal zanjiri, o'zgartirilgan yoki o'chirilgan chek) kassa bloklanadi.
 
 ## Obuna va litsenziya

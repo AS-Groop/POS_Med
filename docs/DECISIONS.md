@@ -42,7 +42,7 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     `window.print()` ishlatilmaydi. Kirill bor chek rasm qilib (GS v 0), mayda bo'laklarda tanaffus bilan yuboriladi. Batafsil: `QURILMALAR.md`.
 19. **Dori nomi asl yozuvida chop etiladi** (kirill bo'lsa kirillda); chek rekvizitlari davlat tilida, lotinda. Fiskal chekda nom
     yozuviga talab bor-yo'qligi fiskal operator bilan aniqlanadi (`POS_PRINTER_MODE=text` bilan hammasi lotinda chiqadi).
-20. **Retsept ma'lumoti standart holatda ixtiyoriy** (`rxPolicy = warn`): Rx dori sotilganda kassir ogohlantiriladi, lekin sotuv
+20. ~~**Retsept ma'lumoti standart holatda ixtiyoriy** (`rxPolicy = warn`)~~ — **bekor, 40-qarorga qarang (943-son qaror, PF-191)**: Rx dori sotilganda kassir ogohlantiriladi, lekin sotuv
     to'xtamaydi. Qat'iy rejim sozlamada qoladi. Sabab: amalda retsept har doim ham bo'lmaydi, kassa navbatni to'xtatib qo'ymasligi kerak.
     Elektron retsept platformasi majburiy bo'lganda bu standart qayta ko'rib chiqiladi.
 21. **Foydalanuvchi qo'llanmasi (docs/qollanma) va suratlar har o'zgarishda yangilanmaydi.** Aziz ularni dastur tayyor bo'lgach
@@ -98,6 +98,36 @@ u barcha dorixonalarni kuzatadi va obuna to'lanmasa modullarni cheklaydi.
     SheetJS ning npm versiyasi eskirgan, yangisi faqat o'z CDN idan — ta'minot zanjiri xavfi; eski .xls qo'llab-quvvatlanmaydi.
 
 36. **EHF ni Didox'da qabul qilish faqat kirim o'tkazilgandan keyin** (2026-11-30): imzo — tovarni olganini yuridik tasdiqlash. Tovarsiz hujjat (xizmat) uchun ochiq belgi bilan istisno. Yangi huquq `edo.sign` (egasi, mudir, buxgalter); omborchida yo'q.
+
+## 2026-12-02 — kassa VM 943-son qarorga moslandi (Aziz topshirig'i: bandma-band, taxminan emas)
+
+Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlari) quyidagi avvalgi qarorlarning ustidan turadi.
+
+39. **Oflayn chegara 48 soat, oshirib bo'lmaydi** (2-ilova 6-band). Avvalgi standart 24 soat edi. Tashkilot kamaytirishi mumkin;
+    48 dan katta qiymat sozlamada rad etiladi, eski bazadagi qiymat ham 48 ga cheklanadi (`MAX_OFFLINE_HOURS`). Fiskal modul navbati ham 48.
+40. **Retsept dorisi faqat elektron retsept ID bilan** (PF-191, 10.09.2026). **20-qaror (2026-11-28, `rxPolicy = warn`) bekor:** u
+    «elektron retsept platformasi majburiy bo'lganda qayta ko'riladi» degan edi — qaror shuni majburiy qildi. Qog'oz retsept qabul
+    qilinmaydi, `rxPolicy` e'tiborga olinmaydi (maydon eski sozlamalar bilan moslik uchun qoldi), panelda tanlov olib tashlandi.
+    Platformada ID ni tekshirish API si yo'q — ID kassir kiritganicha qabul qilinadi, format tekshiriladi.
+41. **Markirovka kodi sozlamadan qat'i nazar majburiy** (2-ilova 6-band): kodsiz chek yo'q, bitta chekda takror kod yo'q (qatorlar
+    orasida ham), kod ichidagi yaroqlilik muddati (AI 17) yoki partiya muddati o'tgan/yo'q bo'lsa — to'siq (1-ilova 6-band).
+    `requireMarkingCodes` endi faqat bazada topilmagan kodga (`MARKING_UNKNOWN`) ta'sir qiladi.
+42. **Majburiy rekvizitsiz tovar sotilmaydi** (2-ilova 8-band): MXIK, MXIK o'lchov birligi (qadoq kodi) yoki shtrix-kodi yo'q kartochka
+    kassada to'siq beradi. Naqdsiz to'lovda tranzaksiya raqami majburiy. Fiskal so'rov `validateFiscalRequest` dan o'tmasa modulga bormaydi.
+43. **Chek shrifti A (harf ≥ 2 mm)** — 58 mm da 32 belgi. 42 belgili B shrift (2026-11-28 tanlovi) talabga to'g'ri kelmaydi.
+    Smena hisobotidagi «ICHKI HISOBOT - FISKAL HUJJAT EMAS» 32 belgiga sig'magani uchun ikki qatorga bo'linadi (mazmuni o'zgarmaydi).
+44. **Z-hisobotni kassa yaratmaydi** — smena yopilishida fiskal modul shakllantiradi (`closeShiftWithZ`); modul rad etsa smena ochiq
+    qoladi. Z-hisobot rekvizitlari alohida `z_reports` jadvalida (jurnalda): `shifts` jadvaliga ustun qo'shilmadi, chunki smena yozuvining
+    jurnal xeshi `select *` dan olinadi va eski smenalar buzilgan bo'lib chiqardi.
+45. **Bitta kassa — bitta fiskal modul**: birinchi ishlagan modul seriyasi imzoli meta (`fiscal_module`) ga yoziladi; boshqa modul —
+    `FISCAL_MODULE_MISMATCH`. Bog'lashni olib tashlaydigan «tiklash» yo'li qo'shilmadi (13-qoida ruhida) — TXKM orqali hal qilinadi.
+46. **Tuzatuvchi chek** (1-ilova 38¹) — alohida chek turi emas, sotuv cheki + `correction` (sabab, asos, asl sana); faqat `pos.refund`
+    huquqli xodim. Kvitansiya daftari bo'yicha savdoni kassaga kiritish (33-band) ham shu yo'l bilan.
+47. **Qaytarishda xaridor F.I.O. majburiy** (37-band), chekda va tugunda (`sales.refund_buyer`) saqlanadi.
+48. **Smena ochishda sana/vaqt tasdig'i** (29-band) — kassir belgilamaguncha smena ochilmaydi (API da ham `timeConfirmed: true`).
+    Bu yadro (`engine.openShift`) emas, kassir ekrani + lokal API darajasida: testlar va sinov skriptlari o'zgarmaydi.
+49. **Karta terminali va UzQR — faqat ulanish nuqtasi** (`payments.ts`). To'lov natijasi taqlid qilinmaydi; drayver bank bilan
+    shartnomadan keyin. Bo'nak / bo'lib to'lash / kredit cheklari va komitent STIR — dorixonada taalluqli emas, qilinmadi.
 
 ## Azizdan kutilayotgan qarorlar
 

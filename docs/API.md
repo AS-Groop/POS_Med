@@ -108,6 +108,9 @@ Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING
 `EXPIRED_SOLD`, `BLOCKED_SOLD`, `PRICE_OVER_LIMIT`, `RX_WITHOUT_PRESCRIPTION`, `REFUND_EXCEEDS_SALE`, `REFUND_LINE_UNKNOWN`,
 `CASH_DISCREPANCY`, `POS_EVENT_REJECTED`, `SHORT_EXPIRY_RECEIVED`, `ASL_SOLD_NEGATIVE` (Asl Belgisida salbiy kod sotilgan),
 `ASL_RECEIPT_NEGATIVE` (salbiy kod "ogohlantirish" rejimida kirim qilingan). O'tkazish xatosi: `ASL_NEGATIVE` ("to'xtatish" rejimida).
+943-son qaror (2026-12-02): `sale` hodisasida ixtiyoriy `correction` (tuzatuvchi chek) va `refundBuyer` (qaytarishda xaridor F.I.O.) —
+`sales.correction` (jsonb), `sales.refund_buyer` ustunlariga (migratsiya `010_vm943.sql`). `RX_WITHOUT_PRESCRIPTION` — elektron retsept ID siz
+Rx sotuv kelganda (sozlamadan qat'i nazar); `MARKING_MISSING` — markirovkali tovar kodsiz sotilganda (sozlamadan qat'i nazar).
 
 ## Kassaning lokal API si (`127.0.0.1:4310`, faqat kassir ekrani uchun)
 
@@ -115,6 +118,16 @@ Ogohlantirish turlari: `NEGATIVE_STOCK`, `MARKING_DOUBLE_SALE`, `MARKING_MISSING
 `POST /api/shift/open`, `POST /api/shift/close`, `GET /api/shift/report`, `POST /api/cash`, `GET /api/search?q=`, `GET /api/analogs/:id`,
 `POST /api/scan` (markirovka kodida javobga `asl` qo'shiladi), `POST /api/asl-check`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
 `GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/http.ts`.
+
+943-son qaror talablari (2026-12-02, `docs/VM-943.md`):
+
+| Yo'l | Talab |
+|---|---|
+| `POST /api/shift/open` `{ openingCash, timeConfirmed: true }` | `timeConfirmed` majburiy (1-ilova 29-band: kassir sana/vaqt va kassa sozligini tasdiqlaydi). Fiskal modul smenani ochmasa — xavfsizlik hodisasi, smena ochiladi |
+| `POST /api/shift/close` `{ countedCash }` | Avval fiskal modulda Z-hisobot (`closeShiftWithZ`); modul rad etsa `FISCAL_Z_FAILED`, smena ochiq qoladi. Hisobotda `zReport` (modul qaytargan bo'lsa) va `correctionCount` |
+| `POST /api/checkout` `{ cart, payments, correction? }` | Naqdsiz to'lovda `rrn` (tranzaksiya raqami) majburiy. `correction: { reason: 'no_register' \| 'violation', basis, settledOn }` — tuzatuvchi chek (38¹-band), faqat `pos.refund` huquqi bilan. Rx qatorda `prescription: { kind: 'electronic', number }` majburiy |
+| `POST /api/refund` `{ saleId, items, method, cardType?, rrn?, buyerName }` | `buyerName` — xaridor F.I.O., 3–150 belgi, majburiy (37-band); naqdsiz qaytarishda `rrn` majburiy |
+| `GET /api/status` | `lock` da `FISCAL_MODULE_MISMATCH` bo'lishi mumkin; `fiscalModuleSerial` (bog'langan modul), `payments: { card, qr, notice }` (terminal/QR ulanganmi) |
 
 ## Markaziy server (`apps/hub`, standart port 3100)
 

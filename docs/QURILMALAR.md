@@ -21,8 +21,17 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 
 ### Hozir qanday ishlaydi
 
-1. Chek matni (`receipt.ts`, 42 belgi) `encodeEscPos()` bilan ESC/POS baytlariga aylanadi: printerni boshlash, B shrift
-   (58 mm qog'ozda 42 belgi sig'adi), matn, qog'oz surish, kesish (kesgichi yo'q printer bu buyruqni e'tiborsiz qoldiradi).
+1. Chek matni (`receipt.ts`) `encodeEscPos()` bilan ESC/POS baytlariga aylanadi: printerni boshlash, **A shrift** (12×24 nuqta),
+   matn, qog'oz surish, kesish (kesgichi yo'q printer bu buyruqni e'tiborsiz qoldiradi). Qator kengligi printer kengligidan
+   (`columns` = nuqta / 12): 58 mm — **32 belgi**, 80 mm — 48 belgi.
+   **943-son qaror, 1-ilova 7-band (.txt 107):** qog'oz ≥ 55 mm, harf (belgi) balandligi ≥ 2 mm. 203 dpi da 1 mm = 8 nuqta:
+   A shriftda katta harf ~17 nuqta (~2,1 mm), B shriftda (9×17) ~12 nuqta (~1,5 mm) — **B shrift talabga to'g'ri kelmaydi**,
+   shuning uchun 2026-12-02 dan standart A (avval B, 42 belgi edi). Rasm rejimida `print-raw.ps1` katta «H» harfini o'lchab, u
+   kamida 17 nuqta (`MinCapDots`, 2,13 mm) bo'lguncha vertikal masshtablaydi.
+   **QR-kod (rekvizit 25, ≥ 30×30 mm):** chek matnidagi `[QR] <havola>` qatori (faqat fiskal moduldan kelgan `qrUrl` bo'lsa) printerning
+   o'z buyrug'i `GS ( k` (model 2, xato tuzatish M) bilan markazda bosiladi. Modul kattaligi `qrLayout()` da QR ≥ 240 nuqta (30 mm)
+   bo'ladigan qilib tanlanadi; sig'masa chop etish xato beradi (kichik QR chiqarilmaydi). Sinov chekida QR yo'q.
+   Haqiqiy printerda harf va QR o'lchamini lineyka bilan tekshirish — o'rnatishda (2026-12-02 holatida POS58 da ko'rilmagan).
 2. **Lotin chek — matn rejimida.** Chekda faqat lotin harflari bo'lsa, u printerning o'z shrifti bilan chiqadi (eng tez yo'l).
    Tinish belgilari ASCII ga keltiriladi: `‘ ’ ʻ` → `'`, `—` → `-`.
    `№` → `No` (bu belgilar uchun rasm rejimi yoqilmaydi — aks holda har bir chek rasm bo'lib ketadi).
@@ -56,7 +65,7 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 | | `usb:<yo'l>` | Aniq USB qurilma (bir nechta printer ulangan bo'lsa) |
 | | `queue:<nom>` | Windows printeri nomi bo'yicha, RAW (masalan, `queue:POS-80`) |
 | | `file:<fayl>` | Baytlarni faylga yozadi (sinov, nosozlikni tekshirish) |
-| `POS_PRINTER_FONT` | `B` (standart) / `A` | Matn rejimi shrifti: 58 mm uchun `B`; 80 mm printerda `A` ham bo'ladi |
+| `POS_PRINTER_FONT` | `A` (standart) / `B` | Matn rejimi shrifti. `B` harf balandligi ~1,5 mm — 943-son qaror talabiga (≥ 2 mm) to'g'ri kelmaydi, kassa ogohlantiradi |
 | `POS_PRINTER_MODE` | `auto` (standart) | Kirill bo'lsa rasm, bo'lmasa matn |
 | | `text` | Doim matn; kirill lotinga o'girib chop etiladi |
 | | `image` | Doim rasm (hamma cheklar bir xil ko'rinishda; biroz sekinroq) |
@@ -97,7 +106,7 @@ Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
 |---|---|
 | "Chek printeri topilmadi" | USB kabel, printer quvvati. Boshqa USB portga ulab, kassani qayta ishga tushiring |
 | Qog'oz chiqadi, lekin bo'sh | Termoqog'oz teskari solingan (yaltiroq tomoni bosh tomonga qarashi kerak) |
-| Qatorlar ikkiga bo'linib chiqadi | 58 mm printer A shriftda: `POS_PRINTER_FONT=B` (standart) ekanini tekshiring |
+| Qatorlar ikkiga bo'linib chiqadi | Qog'oz kengligi printernikiga mos emas: 58 mm da 32 belgi, 80 mm printerda `POS_PRINTER_PAPER=80` |
 | Kirill chek o'rniga tushunarsiz yoki xitoycha belgilar, bo'sh qog'oz | Printer `GS v 0` ni tushunmaydi: avval `POS_PRINTER_RASTER=escstar`; bo'lmasa `POS_PRINTER_MODE=text` (kirill lotinga o'giriladi) |
 | Kirill chek o'ng tomondan kesilgan yoki chapga siqilgan | Qog'oz kengligi noto'g'ri: 80 mm printerda `POS_PRINTER_PAPER=80` |
 | Kirill chek lotin harflarida chiqdi | Rasm chizilmadi (kassa konsolida "Chekni rasm qilib bo'lmadi" yozuvi) yoki `POS_PRINTER_MODE=text` |
@@ -105,7 +114,7 @@ Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
 
 ### Hali yo'q
 
-- Pul qutisini ochish (ESC p), chekda QR-kod va logotip rasmi.
+- Pul qutisini ochish (ESC p), logotip rasmi. Rasm rejimidagi (kirill) chekda QR — printer buyrug'i bilan alohida bo'lak sifatida (`splitQrSegments`).
 - Rasm rejimi faqat Windowsda (boshqa tizimda kirill lotinga o'giriladi).
 - Tarmoq (Ethernet, 9100 port) va Bluetooth printerlar; Linux/macOS da USB printer.
 - Chek printeri sozlamasini interfeysdan tanlash (hozir muhit o'zgaruvchisi orqali).
