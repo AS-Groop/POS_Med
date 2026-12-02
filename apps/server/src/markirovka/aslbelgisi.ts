@@ -230,11 +230,55 @@ export class AslBelgisiClient {
     return { search: search.ok ? { ok: true, data: found ?? null } : search, card };
   }
 
+  /**
+   * §10.4: kartochkaga biriktirilgan fayl (mahsulot fotosurati). ID — `FILE_LIST` turidagi atribut qiymatidagi fayl nomi.
+   * Hujjat ID ni aniq ko'rsatmaydi: avval nom kengaytmasi bilan, 404 bo'lsa kengaytmasiz so'raladi. Faqat rasm qaytariladi.
+   */
+  async productFile(fileName: string): Promise<{ contentType: string; bytes: Buffer }> {
+    const ids = [fileName, fileName.replace(/\.[a-z0-9]{2,5}$/i, '')].filter((v, i, a) => a.indexOf(v) === i);
+    let last: AslApiError | null = null;
+    for (const id of ids) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(new URL(`/public/api/v1/product-registry/file/${encodeURIComponent(id)}`, this.options.baseUrl), {
+          headers: { authorization: `Bearer ${this.options.apiKey}`, accept: 'image/*' },
+          signal: AbortSignal.timeout(this.options.timeoutMs ?? 15_000),
+        });
+      } catch {
+        throw new AslApiError(0, "Asl Belgisidan rasmni olib bo'lmadi (internetni tekshiring)");
+      }
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let data: unknown = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+        last = describeError(response.status, data, this.options.apiKey);
+        if (response.status === 404 || response.status === 400) continue;
+        throw last;
+      }
+      const contentType = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+      const bytes = Buffer.from(await response.arrayBuffer());
+      // Faqat rasm: boshqa turdagi javob brauzerga uzatilmaydi.
+      const sniffed = contentType.startsWith('image/') ? contentType : sniffImage(bytes);
+      if (!sniffed) throw new AslApiError(502, "Asl Belgisi rasm o'rniga boshqa turdagi fayl qaytardi");
+      return { contentType: sniffed, bytes };
+    }
+    throw last ?? new AslApiError(404, 'Rasm topilmadi');
+  }
+
   /** §12.1: ishtirokchi (masalan yetkazib beruvchi) Asl Belgisida ro'yxatdanmi va qaysi tovar guruhlari ulangan. */
   async partyStatus(tin: string): Promise<{ registered: boolean; name: string | null; productGroups: string[] }> {
     const data = (await this.request('GET', `/public/api/v1/party/parties/${encodeURIComponent(tin)}/status`)) as { tin?: string; name?: Record<string, string>; productGroups?: string[] } | null;
     return { registered: Boolean(data?.tin), name: data?.name?.uz ?? data?.name?.ru ?? null, productGroups: data?.productGroups ?? [] };
   }
+}
+
+/** Fayl boshidagi belgi bo'yicha rasm turi (sarlavha bo'lmasa). */
+function sniffImage(b: Buffer): string | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length > 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length > 6 && b.toString('ascii', 0, 3) === 'GIF') return 'image/gif';
+  return null;
 }
 
 function emptyInfo(code: string, patch: Pick<AslCodeInfo, 'found' | 'ownedByUs'>): AslCodeInfo {

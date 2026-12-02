@@ -88,7 +88,7 @@ export interface AslCodeDetails {
     updatedAt: string | null;
     languagesComplete: string[];
     /** Kartochka atributlari (ishlab chiqaruvchi, qadoqdagi soni, doza... — tovar guruhiga qarab har xil). */
-    attributes: { code: string; name: string; value: string; unit: string | null }[];
+    attributes: { code: string; name: string; value: string; unit: string | null; files?: string[] }[];
   } | null;
 }
 
@@ -276,6 +276,14 @@ export function describeCard(search: unknown, full: unknown): AslCodeDetails['ca
   for (const a of rawAttrs) {
     if (!isObj(a)) continue;
     const meta: Obj = isObj(a.meta) ? a.meta : {};
+    // FILE_LIST (masalan «Mahsulot fotosurati»): qiymat `{"files":[{"fileName":"<uuid>.png",...}]}` — obyekt yoki JSON satr.
+    // Fayl nomlari §10.4 bilan rasmni olish uchun alohida beriladi (panel rasmni ko'rsatadi).
+    const files = fileNames(a.value);
+    if (files.length || String(meta.type ?? '').toUpperCase() === 'FILE_LIST') {
+      if (!files.length) continue;
+      attributes.push({ code: str(meta.code) ?? '', name: loc(meta.name) ?? str(meta.code) ?? '—', value: `${files.length} ta fayl`, unit: null, files });
+      continue;
+    }
     const value = formatValue(a.value);
     if (!value) continue;
     attributes.push({ code: str(meta.code) ?? '', name: loc(meta.name) ?? str(meta.code) ?? '—', value, unit: isObj(a.unit) ? loc(a.unit.name) ?? str(a.unit.code) : null });
@@ -298,6 +306,22 @@ export function describeCard(search: unknown, full: unknown): AslCodeDetails['ca
     languagesComplete: langs,
     attributes,
   };
+}
+
+/** FILE_LIST atribut qiymatidan fayl nomlari (§10.4 uchun). Nom faqat xavfsiz belgilardan bo'lsa olinadi. */
+export function fileNames(value: unknown): string[] {
+  let v: unknown = value;
+  if (typeof v === 'string' && v.trim().startsWith('{')) {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  const list: unknown[] = isObj(v) && Array.isArray(v.files) ? v.files : [];
+  return list
+    .map((f) => (isObj(f) ? str(f.fileName) ?? str(f.id) : str(f)))
+    .filter((n): n is string => Boolean(n && /^[0-9A-Za-z-]{8,64}(\.[A-Za-z0-9]{2,5})?$/.test(n)));
 }
 
 /** Nomi noma'lum STIRlar (emitent, egasi, tarixdagi tomonlar, kartochka egasi) — §12.1 bilan nomini aniqlash uchun. */

@@ -1,7 +1,7 @@
 import { ROLES, ROLE_LABELS_UZ, tashkentDate } from '@pos-med/domain';
 import { Field, Modal, dateTimeUz, dateUz, useAction } from '@pos-med/ui';
-import { useRef, useState } from 'react';
-import { LOCATION_KIND, type Session, api, download, todayIso, useLoad } from '../api.ts';
+import { useEffect, useRef, useState } from 'react';
+import { LOCATION_KIND, type Session, api, download, getToken, todayIso, useLoad } from '../api.ts';
 
 export function AdminPage(props: { session: Session }) {
   const [tab, setTab] = useState<'users' | 'registers' | 'structure' | 'rules' | 'asl' | 'node'>('users');
@@ -276,6 +276,38 @@ const eventValue = (key: string, value: string) =>
   : value;
 
 /**
+ * Asl Belgisi kartochkasidagi mahsulot fotosurati (§10.4). Tugun orqali tokenli so'rov bilan olinadi (oddiy <img src> token
+ * yubora olmaydi), bosilsa yangi oynada to'liq o'lchamda ochiladi. Olinmasa — fayl nomi va sababi.
+ */
+function AslPhoto(props: { file: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    const token = getToken();
+    fetch(`/api/asl/product-file/${encodeURIComponent(props.file)}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as any).error?.message ?? `HTTP ${res.status}`);
+        objectUrl = URL.createObjectURL(await res.blob());
+        if (!cancelled) setUrl(objectUrl);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [props.file]);
+  if (error) return <span className="muted small">Rasm olinmadi ({props.file}): {error}</span>;
+  if (!url) return <span className="muted small">Rasm yuklanmoqda…</span>;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" title="To'liq o'lchamda ochish">
+      <img src={url} alt="Mahsulot fotosurati" style={{ maxHeight: 160, maxWidth: 220, objectFit: 'contain', border: '1px solid var(--border)', borderRadius: 6, background: '#fff' }} />
+    </a>
+  );
+}
+
+/**
  * «Kodni sinash»: hech qanday hujjat yaratmasdan bitta markirovka kodini skanerlab, u haqda olish mumkin bo'lgan hamma narsani ko'rish:
  * koddan o'qilgani, Asl Belgisi (§9.1 ommaviy, §9.2 batafsil — egasi bo'lsak, §9.3 egalik, §9.4 haqiqiylik, §10.2/§10.3 tovar
  * kartochkasi, §12.1 tashkilot nomlari), dorilar ma'lumotnomasi (Milliy katalog + Davlat reyestri) va bizning baza.
@@ -406,7 +438,14 @@ function AslInspect(props: { configured: boolean }) {
                     {opt('TN VED', card.tnved ? [card.tnved.code, card.tnved.name].filter(Boolean).join(' — ') : null)}
                     {opt('Qadoq turi', card.packageType ? card.packageType.name ?? dict(ASL_PACKAGE, card.packageType.code?.toUpperCase()) : null)}
                     {opt('Kartochka holati', card.status ? [card.status.name, card.status.code ? `(${card.status.code})` : null].filter(Boolean).join(' ') : null)}
-                    {(card.attributes as any[]).map((a, i) => <tr key={`a${i}`}><td className="muted">{a.name}</td><td style={{ wordBreak: 'break-word' }}>{a.value}{a.unit ? ` ${a.unit}` : ''}</td></tr>)}
+                    {(card.attributes as any[]).map((a, i) => (
+                      <tr key={`a${i}`}>
+                        <td className="muted">{a.name}</td>
+                        <td style={{ wordBreak: 'break-word' }}>
+                          {a.files ? <div className="row wrap" style={{ gap: 8 }}>{(a.files as string[]).map((f) => <AslPhoto key={f} file={f} />)}</div> : <>{a.value}{a.unit ? ` ${a.unit}` : ''}</>}
+                        </td>
+                      </tr>
+                    ))}
                     {opt('Kartochka yaratilgan', card.createdAt ? dateTimeUz(card.createdAt) : null)}
                     {opt('Oxirgi o\'zgarish', card.updatedAt ? dateTimeUz(card.updatedAt) : null)}
                     {card.languagesComplete.length > 0 && row('To\'ldirilgan tillar', card.languagesComplete.join(', '))}

@@ -274,7 +274,7 @@ tavsif va misollardan; testlar soxta API bilan (`apps/server/test/fake-asl.ts`).
 | Domen qoidalari | `packages/domain/src/aslbelgisi.ts` | `identificationCode`/`fiscalLabel` (31 belgi), `validateFiscalLabel` (31/83), `fullMarkingCode` (§9.4 uchun GS bilan), `isAggregateCode` (SSCC/AIC), `evaluateAslCode` (javob → ok/negative + sabablar), `AslPolicy` va `DEFAULT_ASL_POLICY` |
 | Kassa savati | `packages/domain/src/sale.ts` → `checkSaleLine` | kodda `asl.verdict = 'negative'` bo'lsa `MARKING_ASL` (sozlamaga qarab to'xtatadi/ogohlantiradi). Javob yo'q kod — faqat ichki tekshiruv |
 | Fiskal chek | `packages/fiscal` → `FiscalReceiptItem.markingLabels` | har bir kod uchun 31 belgilik `label`; `validateFiscalRequest` uni tekshiradi. Qatorni "bitta qadoq = bitta qator" ga bo'lish — haqiqiy OFD moduli ishi (protokol hali yo'q) |
-| API mijozi | `apps/server/src/markirovka/aslbelgisi.ts` | §2.1.4 kalit tekshiruvi, §2.1.5 yangilash (chaqirilmaydi), §9.1, §9.3 (100 tadan), §9.4, §10.2, §10.3 (`productCardRaw`, faqat «Kodni sinash»), §12.1. §9.2 faqat «Kodni sinash» da (`inspectRaw`). 429 da bir marta qayta urinadi. Xato matnida kalit yashiriladi |
+| API mijozi | `apps/server/src/markirovka/aslbelgisi.ts` | §2.1.4 kalit tekshiruvi, §2.1.5 yangilash (chaqirilmaydi), §9.1, §9.3 (100 tadan), §9.4, §10.2, §10.3 (`productCardRaw`, faqat «Kodni sinash»), §10.4 (`productFile` — mahsulot fotosurati, `GET /asl/product-file/:id`), §12.1. §9.2 faqat «Kodni sinash» da (`inspectRaw`). 429 da bir marta qayta urinadi. Xato matnida kalit yashiriladi |
 | Tugun xizmati | `apps/server/src/markirovka/service.ts` | kalitni o'qish → kesh (`asl_code_checks`) → API (tranzaksiyadan TASHQARIDA) → natijani saqlash. Sotuvda faqat §9.3 (tezlik), kirimda §9.3 + §9.1 (muddat/seriya); `verifyCrypto` yoqilsa §9.4 |
 | Yo'llar | `apps/server/src/modules/markirovka.ts` | `GET/PUT/DELETE /asl/connection`, `POST /asl/connection/check`, `POST /asl/codes/check`, `POST /asl/expand`, `GET /asl/product`, `GET /asl/party/:tin`, `POST /documents/:id/asl-check`, `POST /pos/asl-check` (batafsil `docs/API.md`) |
 | Baza | `apps/server/migrations/003_aslbelgisi.sql` | `asl_connections` (kalit AES-256-GCM bilan shifrlangan), `asl_code_checks` (kesh), RLS |
@@ -328,6 +328,10 @@ topilmagan holatda ham ko'rsatiladi.
    kodda 307/`forbiddenCodes` qaysi biri keladi. §10.3 yo'li `/product-registry/product/{id}` va kerakli rol («Observer of Product
    Descriptions»); dori kartochkasida qaysi atributlar bor (kodlari hujjatda ro'yxat qilinmagan — hozir hammasi nomi bilan ko'rsatiladi).
    `codeHistory` faqat o'z amallarimizni qaytaradi — boshqa ishtirokchilar hodisalari yo'qligi kutilgan.
+   2026-12-02, ishchi muhit (Aziz): §10.3 kartochka atributlari keldi; «Mahsulot fotosurati» (`FILE_LIST`) qiymati
+   `{"files":[{"fileName":"<uuid>.png","hashType":"SHA3_256","signature":"..."}]}` ko'rinishida. Endi panel uni §10.4
+   (`/product-registry/file/{id}`) bilan rasm qilib ko'rsatadi. Hujjat `id` = «FILE_LIST atribut qiymati» deydi, aniq emas:
+   avval `fileName` kengaytmasi bilan, 404 bo'lsa kengaytmasiz so'raladi — qaysi biri ishlashi haqiqiy tizimda tekshirilsin.
 
 ### 13.4 Hali yo'q
 - Fiskal chekni haqiqatan yuborish (OFD protokoli) — `label` faqat tayyorlanadi.

@@ -128,11 +128,18 @@ export function createFakeAsl(options: { apiKey: string; tin: string; expiresOn?
           { meta: { code: 'manufacturer', name: { uz: 'Ishlab chiqaruvchi' }, type: 'string' }, value: 'Lek d.d.' },
           { meta: { code: 'quantity_in_pack', name: { uz: 'Qadoqdagi soni' }, type: 'number' }, value: 14, unit: { code: 'pcs', name: { uz: 'dona' } } },
           { meta: { code: 'dosage_form', name: { uz: 'Dori shakli' }, type: 'enum' }, value: { code: 'tab', name: { uz: 'tabletka' } } },
+          // Haqiqiy tizimda (2026-12-02) «Mahsulot fotosurati» qiymati shunday JSON ko'rinishida keldi.
+          { meta: { code: 'product_photo', name: { uz: 'Mahsulot fotosurati' }, type: 'FILE_LIST' }, value: '{"files":[{"fileName":"6d816783-e1d6-4682-81b7-d8844678885e.png","hashType":"SHA3_256","signature":"ae79"}]}' },
         ],
       });
     }
 
     const party = /^\/public\/api\/v1\/party\/parties\/(\d+)\/status$/.exec(url.pathname);
+    // §10.4: fayl ID si kengaytmasiz (biz avval kengaytma bilan so'raymiz — 404, keyin kengaytmasiz).
+    if (url.pathname === '/public/api/v1/product-registry/file/6d816783-e1d6-4682-81b7-d8844678885e') {
+      return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]), { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+    }
+
     const PARTIES: Record<string, string> = { '305555555': 'Grand Pharm MChJ', '307797292': '"PHARM ISHLAB CHIQARUVCHI" MCHJ' };
     if (party) return reply(200, PARTIES[party[1]!] ? { tin: party[1], name: { uz: PARTIES[party[1]!] }, productGroups: ['pharma', 'medicals'] } : {});
 

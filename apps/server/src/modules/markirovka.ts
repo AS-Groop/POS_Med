@@ -8,6 +8,7 @@
  *  POST   /asl/codes/check           — ixtiyoriy kodlarni tekshirish (panel)
  *  POST   /asl/expand                — quti (SSCC/agregat) kodidan ichidagi qadoq kodlarini olish (§9.3)
  *  GET    /asl/product?gtin=         — GTIN bo'yicha Asl Belgisidagi tovar tavsifi (§10.2)
+ *  GET    /asl/product-file/:id      — kartochkadagi mahsulot fotosurati (§10.4), rasm sifatida
  *  GET    /asl/party/:tin            — kontragent Asl Belgisida ro'yxatdanmi (§12.1)
  *  POST   /documents/:id/asl-check   — kirim qoralamasidagi barcha kodlarni tekshirish (egalik, holat, muddat, seriya)
  *  POST   /pos/asl-check             — kassa: sotuvdan oldin kodlarni tekshirish (qisqa kutish, kesh)
@@ -191,6 +192,23 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
       return { items: await asl.client.productsByGtin(gtin.padStart(14, '0')) };
     } catch (err) {
       if (err instanceof AslApiError) throw new ApiError(502, 'ASL_API', err.message);
+      throw err;
+    }
+  });
+
+  // §10.4: kartochkadagi mahsulot fotosurati. Panel uni tokenli so'rov bilan olib ko'rsatadi; kalit brauzerga tushmaydi.
+  http.get('/asl/product-file/:id', async (req, reply) => {
+    const ctx = requireUser(req, 'stock.read');
+    const { id } = parse(z.object({ id: z.string().regex(/^[0-9A-Za-z-]{8,64}(\.[A-Za-z0-9]{2,5})?$/, "Fayl nomi noto'g'ri") }), req.params);
+    const asl = await db.tenant(ctx.orgId, (q) => loadAslContext(q, ctx.orgId, config));
+    if (!asl) throw conflict('ASL_NOT_CONNECTED', 'Asl Belgisi ulanmagan');
+    try {
+      const file = await asl.client.productFile(id);
+      reply.header('content-type', file.contentType);
+      reply.header('cache-control', 'private, max-age=86400');
+      return file.bytes;
+    } catch (err) {
+      if (err instanceof AslApiError) throw new ApiError(err.status === 404 ? 404 : 502, 'ASL_API', err.message);
       throw err;
     }
   });

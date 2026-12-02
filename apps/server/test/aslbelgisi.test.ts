@@ -246,7 +246,15 @@ describe('Asl Belgisi', () => {
       { code: 'manufacturer', name: 'Ishlab chiqaruvchi', value: 'Lek d.d.', unit: null },
       { code: 'quantity_in_pack', name: 'Qadoqdagi soni', value: '14', unit: 'dona' },
       { code: 'dosage_form', name: 'Dori shakli', value: 'tabletka', unit: null },
+      { code: 'product_photo', name: 'Mahsulot fotosurati', value: '1 ta fayl', unit: null, files: ['6d816783-e1d6-4682-81b7-d8844678885e.png'] },
     ]);
+    // §10.4: rasm tugun orqali; turi fayl boshidan aniqlanadi; noto'g'ri nom rad etiladi.
+    const photo = await app.http.inject({ method: 'GET', url: '/asl/product-file/6d816783-e1d6-4682-81b7-d8844678885e.png', headers: { authorization: `Bearer ${token}` } });
+    expect(photo.statusCode).toBe(200);
+    expect(photo.headers['content-type']).toBe('image/png');
+    expect(photo.rawPayload[0]).toBe(0x89);
+    expect((await call('GET', '/asl/product-file/..%2Fsecret')).status).toBe(400);
+    expect((await call('GET', '/asl/product-file/00000000-0000-0000-0000-000000000000.png')).status).toBe(404);
     expect(res.raw.productCard.ok).toBe(true);
     // Javoblarning birortasida kalit yo'q.
     expect(JSON.stringify(res)).not.toContain(KEY);
