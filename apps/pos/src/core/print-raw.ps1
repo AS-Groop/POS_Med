@@ -71,6 +71,27 @@ public static class PosMedRaw {
 }
 
 public static class PosMedRender {
+  /** Katta harfning eng kichik balandligi, nuqta (203 dpi: 17 nuqta = 2,1 mm). */
+  const float MinCapDots = 17f;
+
+  // "H" harfini chizib, qora piksel bor qatorlar sonini sanaydi — shriftdan qat'i nazar haqiqiy harf balandligi.
+  static float CapHeight(System.Drawing.Font font, System.Drawing.StringFormat fmt, int size) {
+    using (var bmp = new System.Drawing.Bitmap(size, size * 2))
+    using (var g = System.Drawing.Graphics.FromImage(bmp)) {
+      g.Clear(System.Drawing.Color.White);
+      g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+      g.DrawString("H", font, System.Drawing.Brushes.Black, 0, 0, fmt);
+      int top = -1, bottom = -1;
+      for (int y = 0; y < bmp.Height; y++) {
+        for (int x = 0; x < bmp.Width; x++) {
+          var c = bmp.GetPixel(x, y);
+          if (c.R + c.G + c.B < 384) { if (top < 0) top = y; bottom = y; break; }
+        }
+      }
+      return top < 0 ? 0f : bottom - top + 1;
+    }
+  }
+
   // Matnni bir bitli rasmga chizadi (har qanday yozuv: kirill, lotin...). Natija: qatorlab zichlangan bitlar
   // (1 = qora), kengligi widthDots (8 ga karrali). Har bir belgi o'z katagiga chiziladi — ustunlar aniq turadi.
   public static string Render(string text, int widthDots, int cols, string fontName, string pngPath) {
@@ -90,18 +111,23 @@ public static class PosMedRender {
         px -= 0.25f;
       }
       using (font) {
-        int lineH = (int)Math.Ceiling(font.GetHeight(pg)) + 1;
+        // 943-son qaror, 1-ilova 7-band: harf balandligi kamida 2 mm. 203 dpi da 17 nuqta = 2,1 mm. Katta "H" harfining
+        // haqiqiy chizilgan balandligi o'lchanadi; past bo'lsa harflar faqat bo'yiga cho'ziladi (ustunlar kengligi o'zgarmaydi).
+        float capPx = CapHeight(font, fmt, (int)Math.Ceiling(cell * 4));
+        float sy = capPx > 0 && capPx < MinCapDots ? MinCapDots / capPx : 1f;
+        int lineH = (int)Math.Ceiling(font.GetHeight(pg) * sy) + 1;
         int height = Math.Max(lineH, lines.Length * lineH);
         using (var bmp = new System.Drawing.Bitmap(widthDots, height, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
         using (var g = System.Drawing.Graphics.FromImage(bmp)) {
           g.Clear(System.Drawing.Color.White);
           g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+          g.ScaleTransform(1f, sy);
           for (int i = 0; i < lines.Length; i++) {
             var info = new System.Globalization.StringInfo(lines[i]);
             for (int c = 0; c < info.LengthInTextElements && c < cols; c++) {
               string ch = info.SubstringByTextElements(c, 1);
               if (ch == " ") continue;
-              g.DrawString(ch, font, System.Drawing.Brushes.Black, (float)Math.Round(c * cell), i * lineH, fmt);
+              g.DrawString(ch, font, System.Drawing.Brushes.Black, (float)Math.Round(c * cell), i * lineH / sy, fmt);
             }
           }
           if (!string.IsNullOrEmpty(pngPath)) bmp.Save(pngPath, System.Drawing.Imaging.ImageFormat.Png);

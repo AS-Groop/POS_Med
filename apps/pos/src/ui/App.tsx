@@ -127,6 +127,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       .catch((err: Error) => toast(err.message, true));
   };
   const [openingCash, setOpeningCash] = useState<number | null>(0);
+  // 943-son qaror, 1-ilova 29-band: ish boshlanishidan oldin kassa sanasi va vaqti tekshiriladi.
+  const [timeConfirmed, setTimeConfirmed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const focusScan = () => setTimeout(() => inputRef.current?.focus(), 0);
   const hasShift = Boolean(status.shift);
@@ -390,7 +392,12 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       <div className="card stack">
         <h1>Smenani ochish</h1>
         <Field label="Kassadagi boshlang'ich naqd pul (so'm)"><MoneyInput value={openingCash} onChange={setOpeningCash} autoFocus /></Field>
-        <button className="btn primary lg" disabled={busy || Boolean(status.lock)} onClick={() => run(async () => { await api('POST', '/shift/open', { openingCash: openingCash ?? 0 }); await refresh(); }, 'Smena ochildi')}>Smenani ochish</button>
+        <div className="alert info small">
+          Kassa vaqti: <b>{status.time.slice(0, 10)} {status.time.slice(11, 16)}</b> (Toshkent, UTC+05:00). Ish boshlashdan oldin sana va vaqt
+          to'g'riligini, printer va skaner ishlayotganini tekshiring.
+        </div>
+        <label className="row small"><input type="checkbox" checked={timeConfirmed} onChange={(e) => setTimeConfirmed(e.target.checked)} /> Sana va vaqt to'g'ri, kassa soz</label>
+        <button className="btn primary lg" disabled={busy || Boolean(status.lock) || !timeConfirmed} onClick={() => run(async () => { await api('POST', '/shift/open', { openingCash: openingCash ?? 0, timeConfirmed: true }); setTimeConfirmed(false); await refresh(); }, 'Smena ochildi')}>Smenani ochish</button>
       </div>
     </div>
   );
@@ -554,8 +561,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       {hasShift ? saleScreen : openShiftScreen}
 
       {dialog === 'pay' && quote && (
-        <PaymentDialog total={quote.total} onClose={closeDialog} onPaid={async (payments) => {
-          const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments });
+        <PaymentDialog total={quote.total} connections={status.payments ?? null} onClose={closeDialog} onPaid={async (payments, correction) => {
+          const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments, correction });
           clearCart();
           setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print } });
           void afterChange();

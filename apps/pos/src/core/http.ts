@@ -14,7 +14,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Cart, type PosEngine, PosError } from './engine.ts';
 import type { PrintResult, ReceiptPrinter } from './printer.ts';
-import { type ReceiptProductInfo, renderReceipt, renderShiftReport } from './receipt.ts';
+import { RECEIPT_WIDTH_58, type ReceiptProductInfo, renderReceipt, renderShiftReport } from './receipt.ts';
 import type { Store } from './store.ts';
 
 const COOKIE = 'pos_session';
@@ -25,7 +25,8 @@ const zCart = z.object({
   lines: z.array(z.object({ productId: z.string().uuid(), batchId: z.string().uuid().optional(), units: z.number().int().positive(), discount: zMoney.optional(), markingCodes: z.array(z.string().max(400)).max(500).optional(), prescription: zPrescription.nullable().optional() })).max(500),
   receiptDiscount: zMoney.optional(),
 });
-const zPayment = z.object({ method: z.enum(['cash', 'card', 'qr']), amount: zMoney.positive(), cardType: z.enum(['personal', 'corporate', 'social']).optional(), rrn: z.string().max(40).optional(), socialCardMasked: z.string().max(20).optional() });
+const zPayment = z.object({ method: z.enum(['cash', 'card', 'qr']), amount: zMoney.positive(), cardType: z.enum(['personal', 'corporate', 'social']).optional(), rrn: z.string().trim().max(40).optional(), socialCardMasked: z.string().max(20).optional() });
+const zCorrection = z.object({ reason: z.enum(['no_register', 'violation']), basis: z.string().trim().min(3).max(200), settledOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 
 export interface LocalApiOptions {
   engine: PosEngine;
@@ -93,17 +94,22 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return { ok: true };
   });
 
-  app.post('/api/shift/open', async (req) => engine.openShift(z.object({ openingCash: zMoney }).parse(req.body).openingCash));
+  // 943-son qaror, 1-ilova 29-band: kassa har kuni ish boshlanishidan oldin texnik holati, sana va vaqt to'g'riligi
+  // bo'yicha tekshiriladi — kassir smena ochishda kassa vaqtini ko'rib tasdiqlaydi (`timeConfirmed`).
+  app.post('/api/shift/open', async (req) => {
+    const body = z.object({ openingCash: zMoney, timeConfirmed: z.literal(true, { message: "kassa sanasi va vaqti to'g'riligini tasdiqlang" }) }).parse(req.body);
+    return engine.openShiftWithFiscal(body.openingCash);
+  });
   app.post('/api/shift/close', async (req) => {
-    const report = engine.closeShift(z.object({ countedCash: zMoney }).parse(req.body).countedCash);
+    const report = await engine.closeShiftWithZ(z.object({ countedCash: zMoney }).parse(req.body).countedCash);
     void engine.sync();
     // Yakuniy hisobot ham chek kabi avtomatik chiqadi; chop etish xatosi smenani yopishni bekor qilmaydi.
-    return { ...report, print: await autoPrint(renderShiftReport(report, engine.config!)) };
+    return { ...report, print: await autoPrint(renderShiftReport(report, engine.config!, columns())) };
   });
   app.get('/api/shift/report', async (req) => engine.shiftReport(z.object({ shiftId: z.string().uuid().optional() }).parse(req.query).shiftId));
   app.post('/api/shift/report/print', async (req) => {
     const body = z.object({ shiftId: z.string().uuid().optional() }).parse(req.body ?? {});
-    return printText(renderShiftReport(engine.shiftReport(body.shiftId), engine.config!));
+    return printText(renderShiftReport(engine.shiftReport(body.shiftId), engine.config!, columns()));
   });
   app.get('/api/shifts', async () => ({ items: engine.listShifts() }));
   app.get('/api/cash', async (req) => ({ items: engine.cashOps(z.object({ shiftId: z.string().uuid().optional() }).parse(req.query).shiftId) }));
@@ -134,8 +140,8 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   app.post('/api/asl-check', async (req) => engine.aslCheck(z.object({ codes: z.array(z.string().min(1).max(400)).min(1).max(200) }).parse(req.body).codes));
   app.post('/api/quote', async (req) => engine.quote(zCart.parse(req.body) as Cart));
   app.post('/api/checkout', async (req) => {
-    const body = z.object({ cart: zCart, payments: z.array(zPayment).min(1).max(5) }).parse(req.body);
-    const sale = await engine.checkout(body.cart as Cart, body.payments);
+    const body = z.object({ cart: zCart, payments: z.array(zPayment).min(1).max(5), correction: zCorrection.nullable().optional() }).parse(req.body);
+    const sale = await engine.checkout(body.cart as Cart, body.payments, { correction: body.correction ?? null });
     void engine.sync();
     const text = receiptText(sale.id);
     return { sale, receiptText: text, print: await autoPrint(text) };
@@ -157,9 +163,12 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
   app.post('/api/refund', async (req) => {
     const body = z
-      .object({ saleId: z.string().uuid(), items: z.array(z.object({ lineId: z.string().uuid(), units: z.number().int().positive() })).min(1), method: z.enum(['cash', 'card', 'qr']), cardType: z.enum(['personal', 'corporate', 'social']).optional() })
+      .object({
+        saleId: z.string().uuid(), items: z.array(z.object({ lineId: z.string().uuid(), units: z.number().int().positive() })).min(1), method: z.enum(['cash', 'card', 'qr']),
+        cardType: z.enum(['personal', 'corporate', 'social']).optional(), rrn: z.string().trim().max(40).optional(), buyerName: z.string().trim().max(150),
+      })
       .parse(req.body);
-    const sale = await engine.refund(body.saleId, body.items, body.method, body.cardType);
+    const sale = await engine.refund(body.saleId, body.items, body.method, body.cardType, { rrn: body.rrn, buyerName: body.buyerName });
     void engine.sync();
     const text = receiptText(sale.id);
     return { sale, receiptText: text, print: await autoPrint(text) };
@@ -201,20 +210,26 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     return options.printer.print(text);
   }
 
+  /** Chek qatori kengligi: printer sozlamasidan (58 mm — 32, 80 mm — 48 belgi). */
+  function columns(): number {
+    return options.printer?.columns ?? RECEIPT_WIDTH_58;
+  }
+
   function testReceiptText(): string {
     const c = engine.config;
+    const w = columns();
+    const mid = (t: string) => ' '.repeat(Math.max(0, Math.floor((w - t.length) / 2))) + t;
     return [
-      '*'.repeat(42),
-      '          PRINTER SINOV CHEKI',
-      '            FISKAL CHEK EMAS',
-      '*'.repeat(42),
+      '*'.repeat(w),
+      mid('PRINTER SINOV CHEKI'),
+      mid('FISKAL CHEK EMAS'),
+      '*'.repeat(w),
       ...(c ? [c.orgName, `${c.branchName} - ${c.registerName}`] : ['Kassa hali faollashtirilmagan']),
       `Vaqt: ${new Date().toLocaleString('sv-SE')}`,
-      '123456789012345678901234567890123456789012',
-      "O'zbekcha: o'g'il, ko'z, sho'rva; 0123456789",
-      '-'.repeat(42),
-      "Yuqoridagi raqamlar bitta qatorga sig'sa,",
-      'printer tayyor.',
+      '1234567890'.repeat(Math.ceil(w / 10)).slice(0, w),
+      "O'zbekcha: o'g'il, ko'z, sho'rva",
+      '-'.repeat(w),
+      "Yuqoridagi raqamlar bitta qatorga sig'sa va harflar kamida 2 mm bo'lsa, printer tayyor.",
     ].join('\n');
   }
 
@@ -223,12 +238,14 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     const config = engine.config!;
     const products = new Map<string, ReceiptProductInfo>();
     for (const l of sale.lines) {
-      const p = store.get<{ trade_name: string; unit_name: string; mxik_code: string | null }>('select trade_name, unit_name, mxik_code from products where id = ?', l.productId);
-      const barcode = store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 limit 1', l.productId)?.gtin ?? null;
-      if (p) products.set(l.productId, { name: p.trade_name, unitName: p.unit_name, mxikCode: p.mxik_code, barcode });
+      const p = store.get<{ trade_name: string; unit_name: string; mxik_code: string | null; package_code: string | null }>('select trade_name, unit_name, mxik_code, package_code from products where id = ?', l.productId);
+      // Fiskal so'rovdagi bilan bir xil shtrix-kod (engine.barcodeOf: faol, tartib bo'yicha birinchisi).
+      const barcode = store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 order by gtin limit 1', l.productId)?.gtin ?? null;
+      if (p) products.set(l.productId, { name: p.trade_name, unitName: p.unit_name, mxikCode: p.mxik_code, barcode, packageCode: p.package_code });
     }
     const cashier = store.get<{ full_name: string }>('select full_name from cashiers where id = ?', sale.cashierId)?.full_name ?? '';
-    return renderReceipt(sale, config, cashier, products);
+    const originalNumber = sale.originalSaleId ? (store.get<{ number: number }>('select number from sales where id = ?', sale.originalSaleId)?.number ?? null) : null;
+    return renderReceipt(sale, config, cashier, products, { width: columns(), originalNumber });
   }
 
   if (options.uiDir && existsSync(options.uiDir)) {

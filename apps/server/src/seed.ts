@@ -360,7 +360,8 @@ export async function seedDemo(app: App): Promise<{ seeded: boolean }> {
         inputs.push({ productId: productIds[idx]!, batchId: b.id, units, packSize: x.pack, packPrice: b.price, vatRateBp: x.vat0 ? 0 : 1200, markingCodes: codes });
         lines.push({
           id: randomUUID(), productId: productIds[idx]!, batchId: b.id, units, packSize: x.pack, packPrice: b.price, vatRateBp: x.vat0 ? 0 : 1200, gross: 0, discount: 0, total: 0, vat: 0, markingCodes: codes,
-          prescription: x.rx ? { kind: rnd() < 0.3 ? 'electronic' : 'paper', number: `R-${100000 + Math.floor(rnd() * 899999)}`, verified: false } : null, originalLineId: null,
+          // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept bilan. rnd() chaqiruvlari soni saqlangan (namoyish ma'lumoti o'zgarmasin).
+          prescription: x.rx ? { kind: (rnd(), 'electronic' as const), number: `ERX-${100000 + Math.floor(rnd() * 899999)}`, verified: false } : null, originalLineId: null,
         });
       }
       if (lines.length === 0) continue;

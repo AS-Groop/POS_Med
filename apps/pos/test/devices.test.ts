@@ -28,10 +28,10 @@ describe('chek printeri', () => {
   it('ESC/POS: boshlash, B shrift (58 mm da 42 belgi), qog\'oz surish va kesish', () => {
     const bytes = encodeEscPos('SOTUV CHEKI\nJAMI: 10 000,00');
     expect([...bytes.subarray(0, 2)]).toEqual([0x1b, 0x40]);
-    expect(bytes.includes(Buffer.from([0x1b, 0x4d, 0x01]))).toBe(true);
+    expect(bytes.includes(Buffer.from([0x1b, 0x4d, 0x00]))).toBe(true);
     expect(bytes.includes(Buffer.from('SOTUV CHEKI\nJAMI: 10 000,00\n'))).toBe(true);
     expect([...bytes.subarray(-3)]).toEqual([0x1d, 0x56, 0x01]);
-    expect(encodeEscPos('x', { font: 'A' }).includes(Buffer.from([0x1b, 0x4d, 0x00]))).toBe(true);
+    expect(encodeEscPos('x', { font: 'B' }).includes(Buffer.from([0x1b, 0x4d, 0x01]))).toBe(true);
     expect(encodeEscPos('x', { cut: false }).includes(Buffer.from([0x1d, 0x56]))).toBe(false);
   });
 

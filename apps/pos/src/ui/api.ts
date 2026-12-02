@@ -46,7 +46,12 @@ export interface Status {
   lastSyncAt: string | null;
   lastSyncError: string | null;
   time: string;
+  /** Bank terminali va QR to'lov ulanishi (943-son qaror): null — ulanmagan, tranzaksiya raqami qo'lda kiritiladi. */
+  payments?: { card: string | null; qr: string | null; notice: string | null };
 }
+
+/** Tuzatuvchi chek asosi (943-son qaror, 1-ilova 38¹-band). */
+export interface SaleCorrection { reason: 'no_register' | 'violation'; basis: string; settledOn: string }
 
 export interface ProductView {
   id: string;

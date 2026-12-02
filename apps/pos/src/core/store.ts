@@ -26,7 +26,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { canonicalJson, hmacHex } from '@pos-med/domain/node';
 
 /** Imzo bilan saqlanadigan meta kalitlari: ularni tashqaridan o'zgartirish kassani bloklaydi. */
-const SEALED_META = new Set(['config', 'server_url', 'token', 'last_online_at', 'high_water', 'clock_offset', 'last_number', 'login_guard', 'revoked', 'ref_seal', 'outbox_mac_from', 'sealed_v1']);
+const SEALED_META = new Set(['config', 'server_url', 'token', 'last_online_at', 'high_water', 'clock_offset', 'last_number', 'login_guard', 'revoked', 'ref_seal', 'outbox_mac_from', 'sealed_v1', 'fiscal_module']);
 /** Bazada shifrlangan holda saqlanadigan meta kalitlari. */
 const SECRET_META = new Set(['token']);
 /** Faqat serverdan sinxron bilan o'zgaradigan jadvallar (kalit ustuni bilan): har sinxrondan keyin muhrlanadi. */
@@ -101,6 +101,8 @@ create table if not exists reg_annulled (mxik_code text primary key);
 -- Savdo joyidan boshqa joydagi qoldiq (zaxira ombor...): sotilmaydi, faqat kassirga "ko'chirish kerak" deyish uchun.
 create table if not exists stock_elsewhere (product_id text not null, location_name text not null, units integer not null);
 create index if not exists stock_elsewhere_product on stock_elsewhere (product_id);
+-- Fiskal modul qaytargan Z-hisobot rekvizitlari (943-son qaror, 2-ilova 11-band): smena yopilganda, jurnalga ham yoziladi.
+create table if not exists z_reports (id text primary key, shift_id text not null, payload text not null);
 create table if not exists held (id text primary key, created_at text not null, label text not null, cart text not null);
 
 create table if not exists journal (
@@ -394,6 +396,10 @@ export class Store {
     }
     for (const c of this.all<Record<string, unknown> & { id: string }>('select * from cash_ops')) {
       const error = check('cash', c.id, c);
+      if (error) return error;
+    }
+    for (const z of this.all<Record<string, unknown> & { id: string }>('select * from z_reports')) {
+      const error = check('zreport', z.id, z);
       if (error) return error;
     }
     if (latest.size > 0) return 'Jurnalda bor yozuv bazadan o\'chirilgan';

@@ -22,6 +22,10 @@ import {
   tryParseMarkingCode,
   refundAmount,
   settlePayments,
+  paymentForm,
+  PAYMENT_FORM_UZ,
+  isValidPrescriptionId,
+  MAX_OFFLINE_HOURS,
   somToTiyin,
   suggestRetailPrice,
   validateRetailPrice,
@@ -194,13 +198,25 @@ describe('receipt', () => {
     expect(settlePayments(36_000_00, [{ method: 'cash', amount: 50_000_00 }])).toMatchObject({ change: 14_000_00, cashKept: 36_000_00 });
     expect(
       settlePayments(36_000_00, [
-        { method: 'card', amount: 30_000_00, cardType: 'personal' },
+        { method: 'card', amount: 30_000_00, cardType: 'personal', rrn: '612345678901' },
         { method: 'cash', amount: 10_000_00 },
       ]).change,
     ).toBe(4_000_00);
     expect(() => settlePayments(100, [{ method: 'card', amount: 100 }])).toThrow(/Karta turi/);
-    expect(() => settlePayments(100, [{ method: 'qr', amount: 200 }])).toThrow(/oshib/);
+    expect(() => settlePayments(100, [{ method: 'qr', amount: 200, rrn: 'QR-1' }])).toThrow(/oshib/);
     expect(() => settlePayments(100, [{ method: 'cash', amount: 50 }])).toThrow(/yetarli emas/);
+  });
+  it('943-son qaror: naqd bo\'lmagan to\'lovda tranzaksiya raqami majburiy; to\'lov shakli', () => {
+    expect(() => settlePayments(100, [{ method: 'card', amount: 100, cardType: 'personal' }])).toThrow(/tranzaksiya raqamini/);
+    expect(() => settlePayments(100, [{ method: 'qr', amount: 100 }])).toThrow(/QR to'lovning tranzaksiya raqamini/);
+    expect(() => settlePayments(100, [{ method: 'qr', amount: 100, rrn: 'bo sh joy' }])).toThrow(/tranzaksiya/);
+    expect(settlePayments(100, [{ method: 'qr', amount: 100, rrn: 'UZQR-2026/12.02_1' }]).change).toBe(0);
+    expect(paymentForm([{ method: 'cash', amount: 5 }])).toBe('cash');
+    expect(paymentForm([{ method: 'card', amount: 5 }])).toBe('card');
+    expect(paymentForm([{ method: 'qr', amount: 5 }])).toBe('qr');
+    expect(paymentForm([{ method: 'card', amount: 5 }, { method: 'cash', amount: 1 }])).toBe('mixed');
+    expect(paymentForm([{ method: 'card', amount: 5 }, { method: 'cash', amount: 0 }])).toBe('card');
+    expect(PAYMENT_FORM_UZ).toEqual({ cash: 'Naqd', card: 'Bank kartalari', qr: "QR-kodli to'lov", mixed: 'Aralash' });
   });
   it('qisman qaytarishlar yig\'indisi asl summaga teng', () => {
     const a = refundAmount(10_00, 3, 1, 0, 0);
@@ -213,8 +229,8 @@ describe('receipt', () => {
 
 describe('sale checks', () => {
   const base: LineCheckInput = {
-    line: { productId: 'p', batchId: 'b', units: 10, packSize: 10, packPrice: 13_000_00, vatRateBp: 1200, markingCodes: ['c1'], prescription: { kind: 'paper', number: '12', verified: false } },
-    product: { rx: true, marked: true, divisible: true, packSize: 10 },
+    line: { productId: 'p', batchId: 'b', units: 10, packSize: 10, packPrice: 13_000_00, vatRateBp: 1200, markingCodes: ['c1'], prescription: { kind: 'electronic', number: 'ER-2026-000123', verified: false } },
+    product: { rx: true, marked: true, divisible: true, packSize: 10, mxikCode: '03004001001000000', packageCode: '1500009', barcode: '4780000000017' },
     batch: {
       expiryDate: '2027-06-01',
       blocked: false,
@@ -242,10 +258,10 @@ describe('sale checks', () => {
     expect(codes({ ...partial, product: { ...base.product, divisible: false } })).toContain('NOT_DIVISIBLE');
   });
   it('retsept, narx chegarasi, chegirma, qoldiq', () => {
-    // Retsept ma'lumotisiz Rx dori: standart siyosatda faqat ogohlantirish (sotuv to'xtamaydi), `require` da — to'siq.
+    // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan — sozlamadan qat'i nazar to'siq.
     const noRx = { ...base, line: { ...base.line, prescription: null } };
     const rxIssue = (rxPolicy: 'require' | 'warn' | 'off') => checkSaleLine(noRx, { ...DEFAULT_SALE_POLICY, rxPolicy }).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED');
-    expect(DEFAULT_SALE_POLICY.rxPolicy).toBe('warn');
+    expect(DEFAULT_SALE_POLICY.rxPolicy).toBe('require');
     // Guvohnomasi bekor qilingan dori: standart — sotilmaydi; sozlama bilan ogohlantirish yoki o'chirish.
     const annulled = { ...noRx, product: { ...noRx.product, regAnnulled: true } };
     const regIssue = (annulledRegPolicy?: 'block' | 'warn' | 'off') => checkSaleLine(annulled, { ...DEFAULT_SALE_POLICY, annulledRegPolicy }).find((i) => i.code === 'REG_ANNULLED');
@@ -254,25 +270,69 @@ describe('sale checks', () => {
     expect(regIssue('warn')).toMatchObject({ blocking: false });
     expect(regIssue('off')).toBeUndefined();
     expect(checkSaleLine(noRx).find((i) => i.code === 'REG_ANNULLED')).toBeUndefined();
-    expect(checkSaleLine(noRx).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: false });
+    expect(checkSaleLine(noRx).find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: true });
     expect(rxIssue('require')).toMatchObject({ blocking: true });
-    expect(rxIssue('off')).toBeUndefined();
+    expect(rxIssue('warn')).toMatchObject({ blocking: true });
+    expect(rxIssue('off')).toMatchObject({ blocking: true });
+    // Qog'oz retsept va bo'sh/yaroqsiz ID qabul qilinmaydi.
+    expect(codes({ ...base, line: { ...base.line, prescription: { kind: 'paper', number: 'ER-2026-000123', verified: false } } })).toContain('RX_PRESCRIPTION_REQUIRED');
+    expect(codes({ ...base, line: { ...base.line, prescription: { kind: 'electronic', number: ' ', verified: false } } })).toContain('RX_PRESCRIPTION_REQUIRED');
+    expect(isValidPrescriptionId('ER-2026-000123')).toBe(true);
+    expect(isValidPrescriptionId('1')).toBe(false);
+    // Retseptsiz dori uchun retsept so'ralmaydi.
+    expect(codes({ ...noRx, product: { ...noRx.product, rx: false } })).toEqual([]);
     expect(codes({ ...base, line: { ...base.line, packPrice: 14_000_00 } })).toContain('PRICE_OVER_LIMIT');
     expect(codes({ ...base, line: { ...base.line, discount: 2_000_00 } })).toContain('DISCOUNT_OVER_LIMIT');
     expect(codes({ ...base, batch: { ...base.batch, unitsAvailable: 5 } })).toContain('INSUFFICIENT_STOCK');
   });
 });
 
+describe('943-son qaror: chek shakllanmaydigan holatlar', () => {
+  const base: LineCheckInput = {
+    line: { productId: 'p', batchId: 'b', units: 10, packSize: 10, packPrice: 5_000_00, vatRateBp: 1200, markingCodes: ['c1'] },
+    product: { rx: false, marked: true, divisible: true, packSize: 10, mxikCode: '03004001001000000', packageCode: '1500009', barcode: '4780000000017' },
+    batch: { expiryDate: '2027-06-01', blocked: false, unitsAvailable: 100, price: { rx: false, basePrice: null, purchasePrice: 4_000_00, vatRateBp: 1200, referentPrice: null } },
+    codes: [{ code: 'c1', status: 'in_stock', unitsLeft: 10 }],
+    todayIso: '2026-12-02',
+  };
+  const codes = (input: LineCheckInput, policy = DEFAULT_SALE_POLICY) => checkSaleLine(input, policy).filter((i) => i.blocking).map((i) => i.code);
+  it('asos qator o\'tadi', () => expect(codes(base)).toEqual([]));
+  it('markirovka kodisiz chek yo\'q — sozlama o\'chirilgan bo\'lsa ham', () => {
+    const noCode = { ...base, line: { ...base.line, markingCodes: [] }, codes: [] };
+    expect(codes(noCode)).toContain('MARKING_REQUIRED');
+    expect(codes(noCode, { ...DEFAULT_SALE_POLICY, requireMarkingCodes: false })).toContain('MARKING_REQUIRED');
+  });
+  it('bitta qatorda bir xil kod ikki marta', () => {
+    expect(codes({ ...base, line: { ...base.line, markingCodes: ['c1', 'c1'] } })).toContain('MARKING_DUPLICATE');
+  });
+  it('yaroqlilik muddati: ko\'rsatilmagan, o\'tgan; DataMatrix (AI 17) dagi muddat o\'tgan', () => {
+    expect(codes({ ...base, batch: { ...base.batch, expiryDate: '' } })).toContain('EXPIRY_MISSING');
+    expect(codes({ ...base, batch: { ...base.batch, expiryDate: '2026-12-01' } })).toContain('EXPIRED');
+    expect(codes({ ...base, codes: [{ code: 'c1', status: 'in_stock', unitsLeft: 10, expiry: '2026-11-30' }] })).toContain('MARKING_EXPIRED');
+    expect(codes({ ...base, codes: [{ code: 'c1', status: 'in_stock', unitsLeft: 10, expiry: '2026-12-02' }] })).toEqual([]);
+  });
+  it('MXIK kodi, MXIK o\'lchov birligi va shtrix-kod — chekning majburiy rekvizitlari', () => {
+    expect(codes({ ...base, product: { ...base.product, mxikCode: null } })).toContain('MXIK_REQUIRED');
+    expect(codes({ ...base, product: { ...base.product, mxikCode: '123' } })).toContain('MXIK_REQUIRED');
+    expect(codes({ ...base, product: { ...base.product, packageCode: '' } })).toContain('MXIK_REQUIRED');
+    expect(codes({ ...base, product: { ...base.product, barcode: null } })).toContain('BARCODE_REQUIRED');
+  });
+});
+
 describe('offline policy', () => {
   const H = 3_600_000;
   const t0 = Date.parse('2026-11-27T08:00:00+05:00');
-  it('24 soatdan keyin bloklanadi, oldin ogohlantiradi', () => {
+  it('48 soatdan keyin bloklanadi (943-son qaror), oldin ogohlantiradi', () => {
     expect(evaluateOffline({ now: t0, lastOnlineAt: t0, connected: true, highWaterMark: t0 }).status).toBe('online');
     const mid = evaluateOffline({ now: t0 + 10 * H, lastOnlineAt: t0, connected: false, highWaterMark: t0 + 10 * H });
-    expect(mid).toMatchObject({ status: 'offline', warning: false, remainingMs: 14 * H });
-    expect(evaluateOffline({ now: t0 + 21 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toMatchObject({ warning: true });
-    expect(evaluateOffline({ now: t0 + 24 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toEqual({ status: 'locked', reason: 'OFFLINE_LIMIT' });
-    expect(DEFAULT_OFFLINE_POLICY.limitHours).toBe(24);
+    expect(mid).toMatchObject({ status: 'offline', warning: false, remainingMs: 38 * H });
+    expect(evaluateOffline({ now: t0 + 45 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toMatchObject({ warning: true });
+    expect(evaluateOffline({ now: t0 + 48 * H, lastOnlineAt: t0, connected: false, highWaterMark: null })).toEqual({ status: 'locked', reason: 'OFFLINE_LIMIT' });
+    expect(DEFAULT_OFFLINE_POLICY.limitHours).toBe(48);
+    expect(MAX_OFFLINE_HOURS).toBe(48);
+    // Tashkilot muddatni qisqartira oladi, lekin 48 dan oshira olmaydi.
+    expect(evaluateOffline({ now: t0 + 24 * H, lastOnlineAt: t0, connected: false, highWaterMark: null }, { ...DEFAULT_OFFLINE_POLICY, limitHours: 24 })).toEqual({ status: 'locked', reason: 'OFFLINE_LIMIT' });
+    expect(evaluateOffline({ now: t0 + 48 * H, lastOnlineAt: t0, connected: false, highWaterMark: null }, { ...DEFAULT_OFFLINE_POLICY, limitHours: 72 })).toEqual({ status: 'locked', reason: 'OFFLINE_LIMIT' });
   });
   it('soat orqaga surilsa va hech sinxronlanmagan bo\'lsa bloklanadi', () => {
     expect(evaluateOffline({ now: t0, lastOnlineAt: t0, connected: false, highWaterMark: t0 + 2 * H })).toEqual({ status: 'locked', reason: 'CLOCK_ROLLBACK' });

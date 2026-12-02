@@ -1,7 +1,7 @@
 import { type CardType, type PaymentMethod, formatUnits } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
 import { useEffect, useState } from 'react';
-import { type CartLine, type Payment, type PosSale, type Prescription, type RefundableLine, api } from './api.ts';
+import { type CartLine, type Payment, type PosSale, type Prescription, type RefundableLine, type SaleCorrection, api } from './api.ts';
 
 const METHOD_LABEL: Record<PaymentMethod, string> = { cash: 'Naqd', card: 'Karta', qr: 'QR-to\'lov' };
 const CARD_LABEL: Record<CardType, string> = { personal: 'Shaxsiy', corporate: 'Korporativ', social: 'Ijtimoiy' };
@@ -16,8 +16,21 @@ function CardTypeSelect(props: { value: CardType; onChange: (v: CardType) => voi
   );
 }
 
-/** To'lov: naqd, karta, QR yoki aralash. Naqd bo'lmagan qism chek summasidan oshmaydi, qaytim faqat naqddan. */
-export function PaymentDialog(props: { total: number; onClose: () => void; onPaid: (payments: Payment[]) => Promise<void> }) {
+/** Tranzaksiya raqami (RRN yoki QR to'lov ID): chek rekviziti, naqd bo'lmagan to'lovda majburiy (943-son qaror). */
+const validTxn = (v: string) => /^[A-Za-z0-9._/-]{1,40}$/.test(v.trim());
+
+/**
+ * To'lov: naqd, karta, QR yoki aralash. Naqd bo'lmagan qism chek summasidan oshmaydi, qaytim faqat naqddan.
+ * "Tuzatuvchi chek" — kassasiz qilingan savdoni (kvitansiya daftari) kassaga kiritish (943-son qaror, 1-ilova 33, 38¹-band).
+ */
+export function PaymentDialog(props: {
+  total: number;
+  connections?: { card: string | null; qr: string | null; notice: string | null } | null;
+  onClose: () => void;
+  onPaid: (payments: Payment[], correction: SaleCorrection | null) => Promise<void>;
+}) {
+  const [correcting, setCorrecting] = useState(false);
+  const [correction, setCorrection] = useState<SaleCorrection>({ reason: 'no_register', basis: '', settledOn: new Date().toISOString().slice(0, 10) });
   const [method, setMethod] = useState<PaymentMethod | 'mixed'>('cash');
   const [cash, setCash] = useState<number | null>(props.total);
   const [nonCash, setNonCash] = useState<number | null>(0);
@@ -37,10 +50,11 @@ export function PaymentDialog(props: { total: number; onClose: () => void; onPai
   const paid = payments.reduce((a, p) => a + p.amount, 0);
   const nonCashPaid = payments.filter((p) => p.method !== 'cash').reduce((a, p) => a + p.amount, 0);
   const change = paid - props.total;
-  const valid = paid >= props.total && nonCashPaid <= props.total;
   const usesCard = method === 'card' || (method === 'mixed' && nonCashMethod === 'card');
   const usesNonCash = method !== 'cash';
-  const submit = () => valid && !busy && run(() => props.onPaid(payments));
+  const correctionOk = !correcting || (correction.basis.trim().length >= 3 && /^\d{4}-\d{2}-\d{2}$/.test(correction.settledOn));
+  const valid = paid >= props.total && nonCashPaid <= props.total && (!usesNonCash || validTxn(rrn)) && correctionOk;
+  const submit = () => valid && !busy && run(() => props.onPaid(payments, correcting ? { ...correction, basis: correction.basis.trim() } : null));
 
   const pick = (m: typeof method) => {
     setMethod(m);
@@ -49,7 +63,7 @@ export function PaymentDialog(props: { total: number; onClose: () => void; onPai
   };
 
   return (
-    <Modal title={`To'lov: ${money(props.total)} so'm`} onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!valid || busy} onClick={submit}>Chekni urish</button></>}>
+    <Modal title={`To'lov: ${money(props.total)} so'm`} onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!valid || busy} onClick={submit}>{correcting ? 'Tuzatuvchi chekni urish' : 'Chekni urish'}</button></>}>
       <div className="stack">
         <div className="pay-methods" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
           {(['cash', 'card', 'qr', 'mixed'] as const).map((m) => (
@@ -66,7 +80,29 @@ export function PaymentDialog(props: { total: number; onClose: () => void; onPai
         )}
         {(method === 'cash' || method === 'mixed') && <Field label="Xaridor bergan naqd pul"><MoneyInput value={cash} onChange={setCash} autoFocus={method === 'cash'} onEnter={submit} /></Field>}
         {usesCard && <CardTypeSelect value={cardType} onChange={setCardType} />}
-        {usesNonCash && <Field label="Tranzaksiya raqami (RRN)" hint="Bank terminali chekidagi raqam"><input className="input" value={rrn} maxLength={40} onChange={(e) => setRrn(e.target.value)} /></Field>}
+        {usesNonCash && (
+          <Field label="Tranzaksiya raqami (majburiy)" hint={usesCard ? 'Bank terminali chekidagi RRN' : "QR to'lov tizimidagi to'lov raqami (ID)"}>
+            <input className="input" value={rrn} maxLength={40} onChange={(e) => setRrn(e.target.value)} />
+          </Field>
+        )}
+        {usesNonCash && props.connections?.notice && <div className="alert info small">{props.connections.notice}.</div>}
+        <label className="row small"><input type="checkbox" checked={correcting} onChange={(e) => setCorrecting(e.target.checked)} /> Tuzatuvchi chek (kassasiz qilingan savdoni kiritish)</label>
+        {correcting && (
+          <div className="stack">
+            <div className="grid2">
+              <Field label="Sabab">
+                <select className="input" value={correction.reason} onChange={(e) => setCorrection({ ...correction, reason: e.target.value as SaleCorrection['reason'] })}>
+                  <option value="no_register">Kassasiz qilingan hisob-kitob (kvitansiya daftari)</option>
+                  <option value="violation">Kassa qoidalar buzilgan holda ishlatilgan</option>
+                </select>
+              </Field>
+              <Field label="Asl hisob-kitob sanasi"><input className="input" type="date" value={correction.settledOn} onChange={(e) => setCorrection({ ...correction, settledOn: e.target.value })} /></Field>
+            </div>
+            <Field label="Asos (hujjat va raqami)" hint="Masalan: Kvitansiya daftari № 3, kvitansiya № 15">
+              <input className="input" value={correction.basis} maxLength={200} onChange={(e) => setCorrection({ ...correction, basis: e.target.value })} />
+            </Field>
+          </div>
+        )}
         {nonCashPaid > props.total && <div className="alert danger">Naqd bo'lmagan to'lov chek summasidan oshmasligi kerak.</div>}
         {paid < props.total && <div className="alert warn">Yetishmayapti: {money(props.total - paid)} so'm</div>}
         {valid && change > 0 && <div className="alert ok"><b>Qaytim: {money(change)} so'm</b></div>}
@@ -107,18 +143,16 @@ export function ReceiptDialog(props: { receipt: ReceiptView; onClose: () => void
 }
 
 export function PrescriptionDialog(props: { value: Prescription | null; onClose: () => void; onSave: (p: Prescription | null) => void }) {
-  const [kind, setKind] = useState<Prescription['kind']>(props.value?.kind ?? 'paper');
-  const [number, setNumber] = useState(props.value?.number ?? '');
+  // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept bilan — qog'oz retsept qabul qilinmaydi.
+  const [number, setNumber] = useState(props.value?.kind === 'electronic' ? props.value.number : '');
   const [doctor, setDoctor] = useState(props.value?.doctor ?? '');
-  const save = () => number.trim() && props.onSave({ kind, number: number.trim(), verified: false, ...(doctor.trim() ? { doctor: doctor.trim() } : {}) });
+  const ok = /^[\p{L}\p{N}][\p{L}\p{N}._/-]{2,79}$/u.test(number.trim());
+  const save = () => ok && props.onSave({ kind: 'electronic', number: number.trim(), verified: false, ...(doctor.trim() ? { doctor: doctor.trim() } : {}) });
   return (
-    <Modal title="Retsept ma'lumoti" onClose={props.onClose} footer={<>{props.value && <button className="btn danger" onClick={() => props.onSave(null)}>O'chirish</button>}<button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!number.trim()} onClick={save}>Saqlash</button></>}>
+    <Modal title="Retsept ma'lumoti" onClose={props.onClose} footer={<>{props.value && <button className="btn danger" onClick={() => props.onSave(null)}>O'chirish</button>}<button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!ok} onClick={save}>Saqlash</button></>}>
       <div className="stack">
-        <div className="alert info small">Elektron retsept platformasi bilan avtomatik tekshiruv hali ulanmagan: retsept raqami chek bilan birga qayd qilinadi.</div>
-        <Field label="Retsept turi">
-          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as Prescription['kind'])}><option value="paper">Qog'oz retsept</option><option value="electronic">Elektron retsept</option></select>
-        </Field>
-        <Field label="Retsept raqami"><input className="input" value={number} autoFocus onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></Field>
+        <div className="alert info small">Retsept bilan beriladigan dori faqat elektron retsept bilan sotiladi, retsept raqami chekda chiqadi. Qog'oz retsept qabul qilinmaydi. Elektron retsept platformasi bilan avtomatik tekshiruv hali ulanmagan.</div>
+        <Field label="Elektron retsept raqami (retsept ID)"><input className="input" value={number} autoFocus onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></Field>
         <Field label="Shifokor (ixtiyoriy)"><input className="input" value={doctor} onChange={(e) => setDoctor(e.target.value)} /></Field>
       </div>
     </Modal>
@@ -155,6 +189,9 @@ export function RefundDialog(props: { initialNumber?: number; onClose: () => voi
   const [units, setUnits] = useState<Record<string, number>>({});
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [cardType, setCardType] = useState<CardType>('personal');
+  // 943-son qaror, 1-ilova 37-band: pul xaridorning F.I.O. ko'rsatilgan yozma arizasi asosida qaytariladi.
+  const [buyerName, setBuyerName] = useState('');
+  const [rrn, setRrn] = useState('');
   const [busy, run] = useAction();
 
   const search = () => run(async () => {
@@ -167,12 +204,12 @@ export function RefundDialog(props: { initialNumber?: number; onClose: () => voi
   useEffect(() => void (props.initialNumber && search()), []);
   const items = Object.entries(units).filter(([, u]) => u > 0).map(([lineId, u]) => ({ lineId, units: u }));
   const submit = () => run(async () => {
-    const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, ...(method === 'card' ? { cardType } : {}) });
+    const result = await api<{ sale: PosSale; receiptText: string; print: PrintResult | null }>('POST', '/refund', { saleId: found!.sale.id, items, method, buyerName: buyerName.trim(), ...(method === 'card' ? { cardType } : {}), ...(method !== 'cash' ? { rrn: rrn.trim() } : {}) });
     props.onDone({ saleId: result.sale.id, text: result.receiptText, print: result.print });
   }, 'Qaytarish cheki urildi');
 
   return (
-    <Modal title="Xaridordan qaytarish" wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button><button className="btn primary" disabled={busy || items.length === 0} onClick={submit}>Qaytarish chekini urish</button></>}>
+    <Modal title="Xaridordan qaytarish" wide onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button><button className="btn primary" disabled={busy || items.length === 0 || buyerName.trim().length < 3 || (method !== 'cash' && !validTxn(rrn))} onClick={submit}>Qaytarish chekini urish</button></>}>
       <div className="stack">
         <div className="row">
           <div className="grow"><Field label="Sotuv cheki raqami"><input className="input" value={number} autoFocus inputMode="numeric" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && number && search()} /></Field></div>
@@ -207,6 +244,10 @@ export function RefundDialog(props: { initialNumber?: number; onClose: () => voi
                 <select className="input" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethod)}>{(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}</select>
               </Field>
               {method === 'card' && <CardTypeSelect value={cardType} onChange={setCardType} />}
+            </div>
+            <div className="grid2">
+              <Field label="Xaridorning F.I.O. (yozma ariza bo'yicha)"><input className="input" value={buyerName} maxLength={150} onChange={(e) => setBuyerName(e.target.value)} /></Field>
+              {method !== 'cash' && <Field label="Qaytarish tranzaksiya raqami (RRN)"><input className="input" value={rrn} maxLength={40} onChange={(e) => setRrn(e.target.value)} /></Field>}
             </div>
             <div className="alert info small">Qaytgan dori qayta sotuvga chiqmaydi: u karantin joyiga tushadi va omborchi tomonidan ko'rib chiqiladi.</div>
           </>

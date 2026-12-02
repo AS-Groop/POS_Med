@@ -8,6 +8,7 @@ import {
   DEFAULT_OFFLINE_POLICY,
   DEFAULT_PRICING_RULES,
   DEFAULT_SALE_POLICY,
+  MAX_OFFLINE_HOURS,
   type OfflinePolicy,
   type PricingRules,
   type SalePolicy,
@@ -63,7 +64,8 @@ export const settingsPatchSchema = z
       .partial(),
     offline: z
       .object({
-        limitHours: z.number().int().min(1).max(72),
+        // 943-son qaror, 2-ilova 6-band: 48 soat oflayndan keyin bloklash — undan katta qiymat qabul qilinmaydi.
+        limitHours: z.number().int().min(1).max(MAX_OFFLINE_HOURS),
         warnBeforeHours: z.number().int().min(0).max(72),
         clockSkewToleranceMinutes: z.number().int().min(0).max(120),
       })
@@ -93,7 +95,7 @@ export function resolveSettings(raw: unknown): OrgSettings {
   return {
     pricing: { ...DEFAULT_PRICING_RULES, ...s.pricing },
     salePolicy: { ...DEFAULT_SALE_POLICY, ...s.salePolicy },
-    offline: { ...DEFAULT_OFFLINE_POLICY, ...s.offline },
+    offline: ((o) => ({ ...o, limitHours: Math.min(o.limitHours, MAX_OFFLINE_HOURS) }))({ ...DEFAULT_OFFLINE_POLICY, ...s.offline } as OfflinePolicy),
     receipt: { ...DEFAULT_RECEIPT_POLICY, ...s.receipt },
     aslBelgisi: { ...DEFAULT_ASL_POLICY, ...s.aslBelgisi },
   };

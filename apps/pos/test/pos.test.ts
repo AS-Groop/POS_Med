@@ -57,7 +57,7 @@ beforeAll(async () => {
   ids.branch = setup.branchId;
   ids.rx = (await admin('POST', '/products', { tradeName: 'Амоксиклав 625 мг', inn: 'Amoksitsillin', mxikCode: '03004001001000000', packageCode: '1500001', unitName: 'tabletka', packSize: 10, divisible: true, rx: true, marked: true, barcodes: [GTIN] })).id;
   ids.otc = (await admin('POST', '/products', { tradeName: 'Paratsetamol 500 mg', inn: 'Paratsetamol', mxikCode: '03004002001000000', packageCode: '1500002', packSize: 1, barcodes: ['4780000000014'] })).id;
-  ids.analog = (await admin('POST', '/products', { tradeName: 'Panadol 500 mg', inn: 'Paratsetamol', mxikCode: '03004002002000000', packageCode: '1500003', packSize: 1 })).id;
+  ids.analog = (await admin('POST', '/products', { tradeName: 'Panadol 500 mg', inn: 'Paratsetamol', mxikCode: '03004002002000000', packageCode: '1500003', packSize: 1, barcodes: ['4780000000021'] })).id;
   const partner = (await admin('POST', '/partners', { name: 'Grand Pharm', tin: '305555555' })).id;
   const doc = await admin('POST', '/documents', {
     kind: 'receipt', branchId: ids.branch, docDate: '2026-11-27', locationId: ids.sale, partnerId: partner,
@@ -202,10 +202,12 @@ describe('kassa yadrosi', () => {
     expect(quote.blocking).toBe(false);
 
     const noCode = engine.quote({ lines: [{ productId: ids.rx!, units: 10 }] });
-    // Retsept ma'lumoti yo'qligi — faqat ogohlantirish (standart siyosat); sotuvni markirovka kodi yo'qligi to'sadi.
-    expect(noCode.lines[0]!.issues.filter((i) => i.blocking).map((i) => i.code)).toEqual(['MARKING_REQUIRED']);
-    expect(noCode.lines[0]!.issues.find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: false });
-    await expect(engine.checkout({ lines: [{ productId: ids.rx!, units: 10 }] }, [{ method: 'cash', amount: 53_000_00 }])).rejects.toThrow(/DataMatrix/i);
+    // 943-son qaror: markirovka kodisiz va elektron retseptsiz retsept dorisi sotilmaydi (ikkalasi ham to'siq).
+    expect(noCode.lines[0]!.issues.filter((i) => i.blocking).map((i) => i.code).sort()).toEqual(['MARKING_REQUIRED', 'RX_PRESCRIPTION_REQUIRED']);
+    // Qog'oz retsept endi qabul qilinmaydi.
+    const paper = engine.quote({ lines: [{ productId: ids.rx!, units: 10, prescription: { kind: 'paper', number: 'R-15', verified: false } }] });
+    expect(paper.lines[0]!.issues.find((i) => i.code === 'RX_PRESCRIPTION_REQUIRED')).toMatchObject({ blocking: true });
+    await expect(engine.checkout({ lines: [{ productId: ids.rx!, units: 10 }] }, [{ method: 'cash', amount: 53_000_00 }])).rejects.toThrow(/DataMatrix|retsept/i);
     expect(engine.quote({ lines: [{ productId: ids.otc!, units: 1, discount: 2_000_00 }] }).blocking).toBe(true); // 10% dan ortiq chegirma
     expect(engine.quote({ lines: [{ productId: ids.otc!, units: 500 }] }).blocking).toBe(true);
   });
@@ -213,12 +215,14 @@ describe('kassa yadrosi', () => {
   it('sotuv: aralash to\'lov, qisman qadoq, serverga yetkazish', async () => {
     const cart = {
       lines: [
-        { productId: ids.rx!, units: 13, markingCodes: [code('SER0000000001'), code('SER0000000002')], prescription: { kind: 'paper' as const, number: 'R-15', verified: false } },
+        { productId: ids.rx!, units: 13, markingCodes: [code('SER0000000001'), code('SER0000000002')], prescription: { kind: 'electronic' as const, number: 'ERX-2026-000015', verified: false } },
         { productId: ids.otc!, units: 6 },
       ],
     };
     const total = 53_000_00 + 15_900_00 + 20_000_00 + 4_500_00;
     await expect(engine.checkout(cart, [{ method: 'card', amount: total }])).rejects.toThrow(/Karta turi/);
+    // Naqdsiz to'lovda tranzaksiya unikal raqami majburiy (943-son qaror, 1-ilova 3-band).
+    await expect(engine.checkout(cart, [{ method: 'card', amount: total, cardType: 'personal' }])).rejects.toThrow();
     const sale = await engine.checkout(cart, [{ method: 'card', amount: 50_000_00, cardType: 'personal', rrn: '123456789012' }, { method: 'cash', amount: 50_000_00 }]);
     expect(sale).toMatchObject({ number: 1, total, change: 100_000_00 - total, fiscal: { mode: 'test', status: 'not_fiscal' }, offline: false });
     expect(sale.lines).toHaveLength(3);
@@ -250,7 +254,7 @@ describe('kassa yadrosi', () => {
     expect(text).not.toContain('Fiskal belgi');
   });
 
-  it('oflayn: sotadi, navbatda saqlaydi, 24 soatdan keyin bloklanadi, aloqa tiklangach yuboradi', async () => {
+  it('oflayn: sotadi, navbatda saqlaydi, 48 soatdan keyin bloklanadi, aloqa tiklangach yuboradi', async () => {
     online = false;
     expect((await engine.sync()).ok).toBe(false);
     clock += 2 * 3_600_000;
@@ -259,9 +263,9 @@ describe('kassa yadrosi', () => {
     expect((await engine.status())).toMatchObject({ pendingEvents: 1, offline: { status: 'offline', warning: false } });
     expect(engine.search('paratsetamol 500').find((p) => p.id === ids.otc)!.available).toBe(46);
 
-    clock += 19 * 3_600_000; // 21 soat oflayn: ogohlantirish
+    clock += 43 * 3_600_000; // 45 soat oflayn: ogohlantirish
     expect(engine.offlineState()).toMatchObject({ status: 'offline', warning: true });
-    clock += 3 * 3_600_000 + 1; // 24 soatdan o'tdi
+    clock += 3 * 3_600_000 + 1; // 48 soatdan o'tdi (943-son qaror)
     expect(engine.lockReason()?.code).toBe('OFFLINE_LIMIT');
     await expect(engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'cash', amount: 4_500_00 }])).rejects.toMatchObject({ code: 'LOCKED' });
 
@@ -274,19 +278,22 @@ describe('kassa yadrosi', () => {
     expect(await engine.sync()).toMatchObject({ ok: true, pushed: 1 });
     expect(engine.lockReason()).toBeNull();
     expect(await stockOf(ids.otc!)).toBe(46);
-    await engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'qr', amount: 4_500_00 }]);
+    await engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'qr', amount: 4_500_00, rrn: 'QR-20261129-0001' }]);
   });
 
   it('qaytarish: qisman, kod bilan, karantinga', async () => {
     const original = engine.findSaleByNumber(1);
     const lines = engine.refundable(original.id);
     const rxLine = lines.find((l) => l.productName.startsWith('Амоксиклав'))!;
-    await expect(engine.refund(original.id, [{ lineId: rxLine.lineId, units: 99 }], 'cash')).rejects.toThrow(/oshib ketdi/);
-    const refund = await engine.refund(original.id, [{ lineId: rxLine.lineId, units: 10 }], 'cash');
+    await expect(engine.refund(original.id, [{ lineId: rxLine.lineId, units: 99 }], 'cash', undefined, { buyerName: 'Karimov Anvar' })).rejects.toThrow(/oshib ketdi/);
+    // Qaytarishda xaridor F.I.O. majburiy (943-son qaror, 37-band).
+    await expect(engine.refund(original.id, [{ lineId: rxLine.lineId, units: 10 }], 'cash')).rejects.toThrow(/F\.?I\.?O|xaridor/i);
+    const refund = await engine.refund(original.id, [{ lineId: rxLine.lineId, units: 10 }], 'cash', undefined, { buyerName: 'Karimov Anvar' });
+    expect(refund.refundBuyer).toBe('Karimov Anvar');
     expect(refund).toMatchObject({ type: 'refund', total: 53_000_00, originalSaleId: original.id });
     expect(refund.lines[0]!.markingCodes).toHaveLength(1);
     expect(engine.refundable(original.id).find((l) => l.lineId === rxLine.lineId)).toMatchObject({ refundedUnits: 10 });
-    await expect(engine.refund(original.id, [{ lineId: rxLine.lineId, units: 4 }], 'cash')).rejects.toThrow(/oshib ketdi/);
+    await expect(engine.refund(original.id, [{ lineId: rxLine.lineId, units: 4 }], 'cash', undefined, { buyerName: 'Karimov Anvar' })).rejects.toThrow(/oshib ketdi/);
     // Qaytgan kod qayta sotuvga chiqmaydi.
     expect(engine.scan(code('SER0000000001')).code?.status).toBe('returned');
 
@@ -317,8 +324,11 @@ describe('kassa yadrosi', () => {
     expect(report).toMatchObject({ closedAt: null, countedCash: null, difference: null });
     const xText = renderShiftReport(report, engine.config!);
     expect(xText).toContain('SMENA ORALIQ HISOBOTI (X)');
-    expect(xText).toContain('ICHKI HISOBOT - FISKAL HUJJAT EMAS');
-    expect(xText.split('\n').every((l) => l.length <= 42)).toBe(true);
+    // 58 mm (32 belgi, A shrift): belgi ikki qatorga bo'linadi, so'zlar uzilmaydi; 80 mm da bitta qator.
+    expect(xText).toContain('ICHKI HISOBOT');
+    expect(xText).toContain('FISKAL HUJJAT EMAS');
+    expect(xText.split('\n').every((l) => l.length <= 32)).toBe(true);
+    expect(renderShiftReport(report, engine.config!, 48)).toContain('ICHKI HISOBOT - FISKAL HUJJAT EMAS');
 
     // Cheklar jurnali: joriy smena, tur bo'yicha, raqam bo'yicha; qaytarilgan summa asl chekda ko'rinadi.
     const journal = engine.listSales({ scope: 'shift' });

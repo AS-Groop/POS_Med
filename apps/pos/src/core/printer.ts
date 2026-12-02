@@ -12,7 +12,9 @@
  *   queue:<nom>     — o'rnatilgan Windows printeri (masalan "Generic / Text Only"), RAW turida.
  *   file:<fayl>     — baytlarni faylga qo'shib boradi (sinov va nosozlikni tekshirish uchun).
  *
- * `POS_PRINTER_FONT` — `B` (standart, 58 mm qog'ozda 42 belgi) yoki `A` (80 mm qog'ozda 48 belgi, chek baribir 42 belgi).
+ * `POS_PRINTER_FONT` — `A` (standart, 12×24 nuqta: 58 mm da 32 belgi, 80 mm da 48 belgi). 943-son qaror, 1-ilova 7-band:
+ *                      harf balandligi kamida 2 mm — A shrift shunga mos. `B` (9×17, harfi ≈ 1,6 mm) talabga MOS EMAS,
+ *                      faqat sinov uchun qoldirilgan va ishga tushishda ogohlantiradi.
  * `POS_PRINTER_MODE` — `auto` (standart): chekda kirill bo'lsa u Windows shrifti bilan rasmga chizilib (GS v 0) chop etiladi,
  *                      lotin chek esa tez matn rejimida; `text` — doim matn (kirill lotinga o'giriladi); `image` — doim rasm.
  * `POS_PRINTER_PAPER`— `58` (standart, 384 nuqta) yoki `80` (576 nuqta): rasm rejimidagi qog'oz kengligi.
@@ -30,8 +32,10 @@ import { fileURLToPath } from 'node:url';
 export type PrintMode = 'auto' | 'text' | 'image';
 /** Rasm bo'laklari orasidagi tanaffus: printer bir bo'lakni (24 nuqta qatori, ~3 mm) bosib ulgurishi uchun. */
 const BAND_PAUSE_MS = 40;
-/** Chek kengligi, belgi (receipt.ts dagi WIDTH bilan bir xil). */
-const RECEIPT_COLS = 42;
+/** 30 mm 203 dpi (8 nuqta/mm) printerda — QR-kodning eng kichik tomoni (943-son qaror, 1-ilova 7-band: kamida 30×30 mm). */
+export const QR_MIN_DOTS = 240;
+/** Chekdagi QR qatori belgisi (receipt.ts dagi `QR_MARK` bilan bir xil). */
+const QR_MARK = '[QR] ';
 
 export type PrinterTarget =
   | { kind: 'auto' }
@@ -112,12 +116,63 @@ export function encodeEscPos(text: string, opts: { font?: 'A' | 'B'; feedLines?:
   return Buffer.concat([
     Buffer.from([ESC, 0x40]), // printerni boshlang'ich holatga keltirish
     Buffer.from([ESC, 0x74, 0x00]), // kod sahifasi: CP437 (ASCII qismi hamma printerda bir xil)
-    Buffer.from([ESC, 0x4d, opts.font === 'A' ? 0x00 : 0x01]), // shrift: B — 58 mm da 42 belgi
+    Buffer.from([ESC, 0x4d, opts.font === 'B' ? 0x01 : 0x00]), // shrift: A (standart) — harf ≥ 2 mm
     Buffer.from([ESC, 0x32]), // standart qator oralig'i
     Buffer.from(body, 'latin1'),
     Buffer.from([ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))]), // kesgichgacha qog'oz surish
     ...(opts.cut === false ? [] : [Buffer.from([GS, 0x56, 0x01])]), // qisman kesish (kesgichi yo'q printer e'tiborsiz qoldiradi)
   ]);
+}
+
+/** QR (model 2, xatoni tuzatish darajasi M) bayt rejimida har bir versiya sig'imi, bayt. */
+const QR_BYTE_CAPACITY_M = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666, 711, 779, 857, 911, 997, 1059, 1125, 1190, 1264, 1370, 1452, 1538, 1628, 1722, 1809, 1911, 1989, 2099, 2213, 2331];
+
+/**
+ * QR o'lchami: ma'lumot uzunligidan versiya (modullar soni) aniqlanadi va modul kattaligi (nuqta) shunday tanlanadiki,
+ * QR tomoni kamida `QR_MIN_DOTS` (30 mm) bo'lsin va qog'oz kengligiga sig'sin. `ok: false` — 30 mm ga yetkazib bo'lmaydi.
+ */
+export function qrLayout(data: string, widthDots = 384): { version: number; modules: number; moduleDots: number; sizeDots: number; sizeMm: number; ok: boolean } {
+  const bytes = Buffer.byteLength(data, 'utf8');
+  const index = QR_BYTE_CAPACITY_M.findIndex((c) => c >= bytes);
+  if (index < 0) throw new Error("QR uchun ma'lumot juda uzun");
+  const version = index + 1;
+  const modules = 17 + 4 * version;
+  const fit = Math.floor(widthDots / modules);
+  const moduleDots = Math.max(1, Math.min(16, fit, Math.ceil(QR_MIN_DOTS / modules)));
+  const sizeDots = modules * moduleDots;
+  return { version, modules, moduleDots, sizeDots, sizeMm: sizeDots / 8, ok: sizeDots >= QR_MIN_DOTS };
+}
+
+/** Printerning o'z QR buyrug'i (GS ( k, model 2, daraja M), markazda. Modul kattaligi `qrLayout` dan. */
+export function encodeEscPosQr(data: string, widthDots = 384): Buffer {
+  const layout = qrLayout(data, widthDots);
+  if (!layout.ok) throw new Error(`QR-kod ${layout.sizeMm} mm dan katta chiqmaydi (kamida 30 mm kerak)`);
+  const payload = Buffer.from(data, 'utf8');
+  const len = payload.length + 3;
+  return Buffer.concat([
+    Buffer.from([ESC, 0x61, 0x01]), // markazga
+    Buffer.from([GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]), // model 2
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, layout.moduleDots]), // modul kattaligi
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31]), // xatoni tuzatish: M
+    Buffer.from([GS, 0x28, 0x6b, len & 0xff, len >> 8, 0x31, 0x50, 0x30]), payload, // ma'lumotni saqlash
+    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]), // chop etish
+    Buffer.from([0x0a, ESC, 0x61, 0x00]), // chapga qaytarish
+  ]);
+}
+
+/** Chek matnini oddiy matn va QR bo'laklariga ajratadi (`[QR] <havola>` qatori). */
+export function splitQrSegments(text: string): ({ kind: 'text'; text: string } | { kind: 'qr'; data: string })[] {
+  const out: ({ kind: 'text'; text: string } | { kind: 'qr'; data: string })[] = [];
+  let buf: string[] = [];
+  for (const line of text.split('\n')) {
+    if (line.startsWith(QR_MARK) && line.length > QR_MARK.length) {
+      if (buf.length) out.push({ kind: 'text', text: buf.join('\n') });
+      buf = [];
+      out.push({ kind: 'qr', data: line.slice(QR_MARK.length).trim() });
+    } else buf.push(line);
+  }
+  if (buf.length) out.push({ kind: 'text', text: buf.join('\n') });
+  return out;
 }
 
 /** Matnda printerning ASCII shriftida yo'q belgi (kirill va h.k.) bormi — bo'lsa chek rasm qilib chop etiladi. */
@@ -279,14 +334,15 @@ export class ReceiptPrinter {
     this.mode = opts.mode ?? 'auto';
     this.widthDots = opts.widthDots ?? 384;
     this.autoPrint = opts.autoPrint ?? true;
-    this.font = opts.font ?? 'B';
+    this.font = opts.font ?? 'A';
     this.platform = opts.platform ?? process.platform;
     if (target.kind !== 'auto') this.resolved = { target, label: describeTarget(target) };
   }
 
   static fromEnv(env: NodeJS.ProcessEnv = process.env): ReceiptPrinter {
-    const font = (env.POS_PRINTER_FONT ?? 'B').toUpperCase();
+    const font = (env.POS_PRINTER_FONT ?? 'A').toUpperCase();
     if (font !== 'A' && font !== 'B') throw new Error(`POS_PRINTER_FONT noto'g'ri: ${font} (A yoki B)`);
+    if (font === 'B') console.warn("POS_PRINTER_FONT=B: harf balandligi 2 mm dan past — 943-son qaror talabiga mos emas, faqat sinov uchun.");
     const mode = (env.POS_PRINTER_MODE ?? 'auto').toLowerCase();
     if (mode !== 'auto' && mode !== 'text' && mode !== 'image') throw new Error(`POS_PRINTER_MODE noto'g'ri: ${mode} (auto | text | image)`);
     const paper = env.POS_PRINTER_PAPER ?? '58';
@@ -294,6 +350,11 @@ export class ReceiptPrinter {
     const raster = (env.POS_PRINTER_RASTER ?? 'gsv0').toLowerCase();
     if (raster !== 'gsv0' && raster !== 'escstar') throw new Error(`POS_PRINTER_RASTER noto'g'ri: ${raster} (gsv0 | escstar)`);
     return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font, mode, raster, widthDots: paper === '80' ? 576 : 384 });
+  }
+
+  /** Chek qatori kengligi (belgi): A shriftda 58 mm — 32, 80 mm — 48. Chek matni shu kenglikda tayyorlanadi. */
+  get columns(): number {
+    return Math.floor(this.widthDots / (this.font === 'A' ? 12 : 9));
   }
 
   private winHelper(): WindowsRawHelper {
@@ -365,19 +426,37 @@ export class ReceiptPrinter {
    * yordamchi xatosi), lotinga o'girilgan matn chop etiladi: chek baribir chiqishi kerak.
    */
   private async encode(text: string): Promise<Buffer[]> {
+    // Fiskal chekdagi QR qatori printerning o'z QR buyrug'i bilan kamida 30×30 mm qilib chiziladi; qolgan qism — matn/rasm.
+    const segments = splitQrSegments(text);
     const image = this.mode === 'image' || (this.mode === 'auto' && needsImage(text));
+    const out: Buffer[] = [];
+    for (const [i, seg] of segments.entries()) {
+      const last = i === segments.length - 1;
+      if (seg.kind === 'qr') {
+        out.push(encodeEscPosQr(seg.data, this.widthDots));
+        if (last) out.push(Buffer.from([ESC, 0x64, 4, GS, 0x56, 0x01]));
+        continue;
+      }
+      out.push(...(await this.encodeText(seg.text, image, last)));
+    }
+    return out;
+  }
+
+  private async encodeText(text: string, image: boolean, last: boolean): Promise<Buffer[]> {
+    const tail = { feedLines: last ? 4 : 0, cut: last };
     if (image && this.platform === 'win32') {
       try {
-        const body = wrapLines(softAscii(text), RECEIPT_COLS);
-        const reply = await this.winHelper().request(`RENDER ${this.widthDots} ${RECEIPT_COLS} ${Buffer.from(body, 'utf8').toString('base64')}`);
+        const cols = this.columns;
+        const body = wrapLines(softAscii(text), cols);
+        const reply = await this.winHelper().request(`RENDER ${this.widthDots} ${cols} ${Buffer.from(body, 'utf8').toString('base64')}`);
         const m = /^OK (\d+) (\d+) (\S+)$/.exec(reply);
         if (!m) throw new Error(reply.replace(/^ERR\s*/, '') || 'rasm chizilmadi');
-        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]), { method: this.raster });
+        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]), { method: this.raster, ...tail });
       } catch (err) {
         console.error("Chekni rasm qilib bo'lmadi, lotin matnda chop etiladi:", err instanceof Error ? err.message : err);
       }
     }
-    return [encodeEscPos(text, { font: this.font })];
+    return [encodeEscPos(text, { font: this.font, ...tail })];
   }
 
   private async send(target: Exclude<PrinterTarget, { kind: 'auto' }>, parts: Buffer[]): Promise<void> {

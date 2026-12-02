@@ -1,9 +1,9 @@
 /**
  * Oflayn ish siyosati.
  *
- * Operatorning texnik talablarida: virtual kassa 24 soat oflayn ishlagach
- * avtomatik bloklanadi. Manbalarda 48 soat degan qiymat ham uchraydi, shuning
- * uchun chegara sozlanadigan va 24 soatdan boshlanadi.
+ * 943-son qaror, 2-ilova 6-band (VM 23, 23.01.2026 tahriri): virtual kassa "48 соат оффлайн режимида ишлагандан сўнг
+ * автоматик блоклаш тизимига ўтиш"; 1-ilova 31-band: birinchi oflayn chek 48 soat ichida operatorga uzatilishi shart.
+ * Standart chegara — 48 soat; tashkilot uni kamaytirishi mumkin, lekin 48 dan oshirib bo'lmaydi (`MAX_OFFLINE_HOURS`).
  *
  * Soat orqaga surilishi (kompyuter vaqtini o'zgartirib chegarani aylanib o'tish)
  * ham hisobga olinadi: "hozir" dastur ko'rgan eng katta vaqtdan sezilarli kichik
@@ -19,8 +19,11 @@ export interface OfflinePolicy {
   clockSkewToleranceMinutes: number;
 }
 
+/** Qaror bo'yicha eng katta oflayn muddat (soat). Sozlamada bundan katta qiymat qabul qilinmaydi. */
+export const MAX_OFFLINE_HOURS = 48;
+
 export const DEFAULT_OFFLINE_POLICY: OfflinePolicy = {
-  limitHours: 24,
+  limitHours: MAX_OFFLINE_HOURS,
   warnBeforeHours: 4,
   clockSkewToleranceMinutes: 10,
 };
@@ -53,14 +56,15 @@ export function evaluateOffline(
   }
   if (connected) return { status: 'online' };
   if (lastOnlineAt === null) return { status: 'locked', reason: 'NEVER_SYNCED' };
-  const limitMs = policy.limitHours * 3_600_000;
+  // Eski sozlamada 48 dan katta qiymat qolgan bo'lsa ham qaror chegarasidan oshmaydi.
+  const limitMs = Math.min(policy.limitHours, MAX_OFFLINE_HOURS) * 3_600_000;
   const remainingMs = lastOnlineAt + limitMs - now;
   if (remainingMs <= 0) return { status: 'locked', reason: 'OFFLINE_LIMIT' };
   return { status: 'offline', remainingMs, warning: remainingMs <= policy.warnBeforeHours * 3_600_000 };
 }
 
 export const OFFLINE_LOCK_MESSAGES_UZ: Record<OfflineLockReason, string> = {
-  OFFLINE_LIMIT: "Kassa belgilangan muddatdan ortiq oflayn ishladi. Sotuvni davom ettirish uchun internetga ulaning.",
+  OFFLINE_LIMIT: "Kassa belgilangan muddatdan (ko'pi bilan 48 soat) ortiq oflayn ishladi. Sotuvni davom ettirish uchun internetga ulaning.",
   CLOCK_ROLLBACK: "Kompyuter vaqti orqaga surilgan. Vaqtni to'g'rilang va internetga ulaning.",
   NEVER_SYNCED: "Kassa hali server bilan bir marta ham sinxronlanmagan.",
 };

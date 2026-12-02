@@ -175,7 +175,30 @@ export interface PosSale {
   fiscal: FiscalOutcome;
   /** Oflayn holatda urilganmi (server keyin qayta tekshiradi). */
   offline: boolean;
+  /** Tuzatuvchi chek bo'lsa — uning asosi (943-son qaror, 1-ilova 38¹-band). Faqat `type: 'sale'` bilan. */
+  correction?: SaleCorrection | null;
+  /** Qaytarish chekida: pulni olgan xaridorning F.I.O. (943-son qaror, 1-ilova 37-band — yozma ariza asosida). */
+  refundBuyer?: string | null;
 }
+
+/**
+ * Tuzatuvchi kassa cheki (943-son qaror, 1-ilova 38¹-band, VM 23 tahriri): avval kassasiz hisob-kitob qilingan
+ * (masalan, kassa nosozligida maxsus kvitansiya daftari bo'yicha — 33-band) yoki kassa qoidalar buzilgan holda
+ * ishlatilgan bo'lsa shakllantiriladi. Tovar va to'lov oddiy sotuv kabi hisoblanadi (qoldiqdan chiqadi).
+ */
+export interface SaleCorrection {
+  /** `no_register` — hisob-kitob kassasiz qilingan; `violation` — kassa qoidalar buzilgan holda ishlatilgan. */
+  reason: 'no_register' | 'violation';
+  /** Asos: hujjat nomi va raqami (masalan, "Kvitansiya daftari № 3, kvitansiya № 15"). */
+  basis: string;
+  /** Asl hisob-kitob sanasi (YYYY-MM-DD). */
+  settledOn: string;
+}
+
+export const CORRECTION_REASON_UZ: Record<SaleCorrection['reason'], string> = {
+  no_register: 'Kassasiz qilingan hisob-kitob',
+  violation: "Kassa qoidalar buzilgan holda ishlatilgan",
+};
 
 export type PosEvent =
   | { kind: 'shift_opened'; id: string; shiftId: string; cashierId: string; at: string; openingCash: Tiyin }

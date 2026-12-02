@@ -45,9 +45,13 @@ import {
   loginFailed,
   loginLocked,
   registerSerial,
+  type SaleCorrection,
+  isValidTransactionId,
+  paymentForm,
 } from '@pos-med/domain';
 import { verifyPassword } from '@pos-med/domain/node';
-import { type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, FiscalError, fiscalLock } from '@pos-med/fiscal';
+import { type FiscalLock, type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, type FiscalZReport, FiscalError, fiscalBindingLock, fiscalLock } from '@pos-med/fiscal';
+import { type CardTerminal, type QrPaymentProvider, paymentConnections } from './payments.ts';
 import { Store } from './store.ts';
 
 export const APP_VERSION = PRODUCT_VERSION;
@@ -67,6 +71,13 @@ export interface EngineOptions {
   fiscal: FiscalModule;
   now?: () => Date;
   fetchImpl?: typeof fetch;
+  /**
+   * Bank kartasi terminali (PIN-pad) va QR to'lov provayderi — 943-son qaror, 2-ilova 6-band: "barcha bank kartalari va
+   * QR-kodlar orqali to'lovni to'g'ridan-to'g'ri shu qurilma orqali qabul qilish". Haqiqiy drayverlar bank/UzQR hujjati
+   * kelgach yoziladi (`payments.ts`); berilmasa kassir terminal chekidagi tranzaksiya raqamini qo'lda kiritadi.
+   */
+  cardTerminal?: CardTerminal;
+  qrProvider?: QrPaymentProvider;
 }
 
 export interface CartLine {
@@ -141,6 +152,8 @@ export class PosEngine {
   private readonly localNow: () => Date;
   private offsetMs = 0;
   private readonly fetchImpl: typeof fetch;
+  private readonly cardTerminal: CardTerminal | null;
+  private readonly qrProvider: QrPaymentProvider | null;
   private cashier: CashierRow | null = null;
   private connected = false;
   private tamper: string | null;
@@ -156,6 +169,8 @@ export class PosEngine {
     this.localNow = clock;
     this.now = () => new Date(clock().getTime() + this.offsetMs);
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.cardTerminal = options.cardTerminal ?? null;
+    this.qrProvider = options.qrProvider ?? null;
     this.offsetMs = Number(this.store.getMeta('clock_offset') ?? 0) || 0;
     this.tamper = this.store.getMeta('tamper') ?? this.store.verifyIntegrity();
     if (this.tamper) this.markTampered(this.tamper);
@@ -227,6 +242,8 @@ export class PosEngine {
     // Avval imzoli sozlamalar o'qiladi (o'qishda imzo tekshiriladi), keyin aniqlangan buzilish hisobga olinadi.
     const config = this.config;
     const revoked = this.store.getMeta('revoked');
+    // Bog'langan fiskal modul seriyasi ham imzoli: tashqaridan almashtirilsa sotuvdan OLDIN aniqlanadi.
+    this.store.getMeta('fiscal_module');
     const offline = config ? this.offlineState() : null;
     if (!this.tamper) {
       const flagged = this.store.flaggedProblem();
@@ -257,7 +274,9 @@ export class PosEngine {
       cashier: this.cashier ? { id: this.cashier.id, fullName: this.cashier.full_name, role: this.cashier.role } : null,
       shift,
       offline: this.offlineState(),
-      lock: this.lockReason() ?? fiscalLock(fiscal, this.now().getTime(), config?.offline.limitHours),
+      lock: this.lockReason() ?? this.fiscalBlock(fiscal, config?.offline.limitHours),
+      fiscalModuleSerial: this.store.getMeta('fiscal_module'),
+      payments: paymentConnections(this.cardTerminal, this.qrProvider),
       clockNotice: clockOffsetNotice(this.offsetMs),
       loginLocked: loginLocked(this.loginGuard(), this.now().getTime()),
       license: this.config?.license ?? null,
@@ -268,6 +287,26 @@ export class PosEngine {
       lastSyncError: this.lastSyncError,
       time: this.isoNow(),
     };
+  }
+
+  /**
+   * Fiskal modul bo'yicha blok: modul yo'q/nosoz/xotira to'lgan/48 soat yubora olmayapti (`fiscalLock`) yoki kassaga
+   * boshqa modul ulangan (`fiscalBindingLock` — bitta modul faqat bitta kassada, 943-son qaror 2-ilova 6-band).
+   */
+  private fiscalBlock(state: FiscalModuleState, limitHours?: number): FiscalLock | null {
+    return fiscalLock(state, this.now().getTime(), limitHours) ?? fiscalBindingLock(state, this.store.getMeta('fiscal_module'));
+  }
+
+  /** Haqiqiy fiskal modul birinchi marta ishlaganda uning seriyasi kassaga bog'lanadi (imzoli sozlama). */
+  private bindFiscalModule(state: FiscalModuleState): void {
+    if (state.ready && state.mode === 'fiscal' && !this.store.getMeta('fiscal_module')) this.store.setMeta('fiscal_module', state.moduleSerial);
+  }
+
+  private async assertFiscalReady(config: RegisterConfig): Promise<void> {
+    const state = await this.fiscal.state();
+    const block = this.fiscalBlock(state, config.offline.limitHours);
+    if (block) throw new PosError(block.code, block.message);
+    this.bindFiscalModule(state);
   }
 
   /* ================================================================ faollashtirish va sinxron */
@@ -547,7 +586,9 @@ export class PosEngine {
     if (!shift) throw new PosError('NO_SHIFT', 'Smena topilmadi');
     const sales = this.store.all<{ type: string; payload: string }>("select type, payload from sales where shift_id = ? and state = 'done'", shift.id).map((r) => ({ type: r.type, sale: JSON.parse(r.payload) as PosSale }));
     const report = { saleCount: 0, saleTotal: 0, refundCount: 0, refundTotal: 0, cash: 0, card: 0, qr: 0, vat: 0, discount: 0, nonFiscalCount: 0 };
+    let correctionCount = 0;
     for (const { type, sale } of sales) {
+      if (sale.correction) correctionCount += 1;
       const sign = type === 'sale' ? 1 : -1;
       if (type === 'sale') {
         report.saleCount += 1;
@@ -574,6 +615,8 @@ export class PosEngine {
       closedAt: shift.closed_at,
       countedCash: shift.counted_cash,
       difference: shift.counted_cash === null ? null : shift.counted_cash - expectedCash,
+      zReport: ((raw) => (raw ? (JSON.parse(raw) as FiscalZReport) : null))(this.store.get<{ payload: string }>('select payload from z_reports where shift_id = ?', shift.id)?.payload),
+      correctionCount,
     };
   }
 
@@ -594,16 +637,63 @@ export class PosEngine {
       .map((o) => ({ id: o.id, at: o.at, direction: o.direction, amount: o.amount, reason: o.reason, cashierName: this.cashierName(o.cashier_id) }));
   }
 
-  closeShift(countedCash: Tiyin) {
+  /**
+   * Smenani yopish + fiskal modulda Z-hisobot (943-son qaror, 2-ilova 11-band: Z-hisobot fiskal modul xotirasida
+   * shakllanadi). Avval modul Z-hisobotni shakllantiradi; muvaffaqiyatsiz bo'lsa smena ochiq qoladi. Modul Z-hisobot
+   * rekvizitlarini qaytarsa ular jurnal bilan saqlanadi. Sinov modulida Z-hisobot yo'q — faqat ichki hisobot.
+   */
+  async closeShiftWithZ(countedCash: Tiyin) {
+    this.requireCashier();
+    const shift = this.requireShift();
+    this.assertCanClose(shift.id, countedCash);
+    let z: FiscalZReport | void = undefined;
+    if (this.fiscal.closeShift) {
+      try {
+        z = await this.fiscal.closeShift(shift.id, this.isoNow());
+      } catch (err) {
+        throw new PosError('FISCAL_Z_FAILED', `Z-hisobot fiskal modulda shakllanmadi: ${err instanceof Error ? err.message : String(err)}. Smena ochiq qoldi.`);
+      }
+    }
+    const report = this.closeShift(countedCash, z ?? null);
+    return report;
+  }
+
+  /** Smena ochish + fiskal modulga xabar (modul talab qilsa). Modul rad etsa smena ochilmaydi. */
+  async openShiftWithFiscal(openingCash: Tiyin): Promise<{ id: string }> {
+    this.requireCashier();
+    this.assertUnlocked();
+    if (this.currentShift()) throw new PosError('SHIFT_OPEN', 'Smena allaqachon ochiq');
+    const result = this.openShift(openingCash);
+    if (this.fiscal.openShift) {
+      try {
+        await this.fiscal.openShift(result.id, this.isoNow());
+      } catch (err) {
+        // Smena lokal ochildi, lekin modul uni qabul qilmadi: chek urishda modul holati baribir tekshiriladi.
+        this.securityEvent('FISCAL_SHIFT', `Fiskal modul smenani ochmadi: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    return result;
+  }
+
+  private assertCanClose(shiftId: string, countedCash: Tiyin): void {
+    if (!Number.isSafeInteger(countedCash) || countedCash < 0) throw new PosError('BAD_AMOUNT', 'Summa noto\'g\'ri');
+    if (this.store.get("select 1 from sales where shift_id = ? and state = 'pending'", shiftId)) throw new PosError('PENDING_SALE', 'Yakunlanmagan chek bor');
+  }
+
+  closeShift(countedCash: Tiyin, zReport: FiscalZReport | null = null) {
     const cashier = this.requireCashier();
     const shift = this.requireShift();
-    if (!Number.isSafeInteger(countedCash) || countedCash < 0) throw new PosError('BAD_AMOUNT', 'Summa noto\'g\'ri');
-    if (this.store.get("select 1 from sales where shift_id = ? and state = 'pending'", shift.id)) throw new PosError('PENDING_SALE', 'Yakunlanmagan chek bor');
+    this.assertCanClose(shift.id, countedCash);
     const report = this.shiftReport(shift.id);
     const at = this.isoNow();
     this.store.tx(() => {
       this.store.run('update shifts set closed_at = ?, counted_cash = ?, expected_cash = ? where id = ?', at, countedCash, report.expectedCash, shift.id);
       this.journalRow('shift', 'shift:close', shift.id, at);
+      if (zReport) {
+        const zid = randomUUID();
+        this.store.run('insert into z_reports (id, shift_id, payload) values (?,?,?)', zid, shift.id, JSON.stringify(zReport));
+        this.store.appendJournal('zreport:close', zid, this.store.get('select * from z_reports where id = ?', zid), at);
+      }
       this.enqueue({ kind: 'shift_closed', id: randomUUID(), shiftId: shift.id, cashierId: cashier.id, at, countedCash, expectedCash: report.expectedCash });
     });
     this.store.persistHead();
@@ -882,6 +972,7 @@ export class PosEngine {
         const ownDiscount = partIndex === 0 ? discountLeft : 0;
         discountLeft -= ownDiscount;
         const lineCodes = partIndex === 0 ? codes : [];
+        let duplicateInLine = false;
         const codeStates = lineCodes.map((raw) => {
           const parsed = tryParseMarkingCode(raw);
           const row = parsed ? this.store.get<{ status: MarkingStatus; units_left: number; batch_id: string }>('select status, units_left, batch_id from marking_codes where identity = ?', parsed.identity) : undefined;
@@ -889,7 +980,8 @@ export class PosEngine {
           if (parsed) usedCodes.add(parsed.identity);
           const wrongBatch = row && row.batch_id !== batch.id;
           const asl = parsed ? this.store.get<{ verdict: 'ok' | 'negative'; message: string }>('select verdict, message from asl_checks where identity = ?', parsed.identity) : undefined;
-          return { code: raw, status: !parsed || !row || wrongBatch ? ('unknown' as MarkingStatus) : duplicate ? ('sold' as MarkingStatus) : row.status, unitsLeft: row && !wrongBatch ? row.units_left : 0, ...(asl ? { asl } : {}) };
+          if (duplicate) duplicateInLine = true;
+          return { code: raw, status: !parsed || !row || wrongBatch ? ('unknown' as MarkingStatus) : duplicate ? ('sold' as MarkingStatus) : row.status, unitsLeft: row && !wrongBatch ? row.units_left : 0, expiry: parsed?.expiry ?? null, ...(asl ? { asl } : {}) };
         });
         const input: ReceiptLineInput = { productId: product.id, batchId: batch.id, units, packSize: product.pack_size, packPrice: batch.retail_price, vatRateBp: product.vat_rate_bp, discount: ownDiscount, markingCodes: lineCodes, prescription: line.prescription ?? null };
         const issues = checkSaleLine(
@@ -898,6 +990,7 @@ export class PosEngine {
             product: {
               rx: Boolean(product.rx), marked: Boolean(product.marked), divisible: Boolean(product.divisible), packSize: product.pack_size,
               regAnnulled: Boolean(product.mxik_code && this.store.get('select 1 from reg_annulled where mxik_code = ?', product.mxik_code)),
+              mxikCode: product.mxik_code, packageCode: product.package_code, barcode: this.barcodeOf(product.id),
             },
             batch: { expiryDate: batch.expiry_date, blocked: Boolean(batch.blocked), unitsAvailable: batch.available, price: { rx: Boolean(product.rx), basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: product.vat_rate_bp, referentPrice: product.referent_price } },
             codes: codeStates,
@@ -907,7 +1000,8 @@ export class PosEngine {
           config.salePolicy,
           config.pricing,
         );
-        if (!product.mxik_code || !product.package_code) issues.push({ code: 'MARKING_UNKNOWN', blocking: false, message: 'Tovar kartochkasida MXIK yoki qadoq kodi yo\'q: fiskal chek uchun to\'ldirish kerak' });
+        // Bitta chekda ikkita bir xil markirovka kodi bo'lmasligi (943-son qaror, 2-ilova 6-band) — boshqa qatorda ham.
+        if (duplicateInLine) issues.unshift({ code: 'MARKING_DUPLICATE', blocking: true, message: 'Bu markirovka kodi chekda allaqachon bor: bitta qadoq kodi chekda ikki marta bo\'lmaydi' });
         drafts.push({
           productId: product.id, productName: product.trade_name, unitName: product.unit_name, packSize: product.pack_size, divisible: Boolean(product.divisible), rx: Boolean(product.rx), marked: Boolean(product.marked),
           batchId: batch.id, series: batch.series, expiryDate: batch.expiry_date, units, packPrice: batch.retail_price, vatRateBp: product.vat_rate_bp,
@@ -951,15 +1045,22 @@ export class PosEngine {
       register: { serial: registerSerial(config.registerId), appVersion: APP_VERSION },
       items: sale.lines.map((l) => {
         const p = this.store.get<ProductRow>('select * from products where id = ?', l.productId)!;
-        const barcode = this.store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 limit 1', l.productId)?.gtin ?? null;
-        return { name: p.trade_name, mxikCode: p.mxik_code ?? '', packageCode: p.package_code ?? '', barcode, markingCodes: l.markingCodes, markingLabels: l.markingCodes.map(fiscalLabel).filter((x): x is string => x !== null), unitName: p.unit_name, units: l.units, packSize: l.packSize, packPrice: l.packPrice, discount: l.discount, total: l.total, vatRateBp: l.vatRateBp, vat: l.vat };
+        const barcode = this.barcodeOf(l.productId);
+        return { name: p.trade_name, mxikCode: p.mxik_code ?? '', packageCode: p.package_code ?? '', barcode, rx: Boolean(p.rx), prescriptionId: l.prescription?.number ?? null, markingCodes: l.markingCodes, markingLabels: l.markingCodes.map(fiscalLabel).filter((x): x is string => x !== null), unitName: p.unit_name, units: l.units, packSize: l.packSize, packPrice: l.packPrice, discount: l.discount, total: l.total, vatRateBp: l.vatRateBp, vat: l.vat };
       }),
       // Fiskal chekda to'lov = chek summasi: qaytim naqd to'lovdan ayiriladi.
       payments: sale.payments.map((p) => ({ ...p, amount: p.method === 'cash' ? p.amount - sale.change : p.amount })).filter((p) => p.amount > 0),
+      paymentForm: paymentForm(sale.payments.map((p) => ({ ...p, amount: p.method === 'cash' ? p.amount - sale.change : p.amount }))),
       total: sale.total,
       vatTotal: sale.vatTotal,
       ...(refundOf ? { refundOf } : {}),
+      ...(sale.correction ? { correction: sale.correction } : {}),
     };
+  }
+
+  /** Tovarning chekka chiqadigan shtrix-kodi (faol, birinchisi). */
+  private barcodeOf(productId: string): string | null {
+    return this.store.get<{ gtin: string }>('select gtin from barcodes where product_id = ? and active = 1 order by gtin limit 1', productId)?.gtin ?? null;
   }
 
   private writePending(sale: PosSale, codeUse: { lineId: string; identity: string; units: number; raw: string }[]): void {
@@ -1015,15 +1116,18 @@ export class PosEngine {
     return done;
   }
 
-  /** Savatni chekka aylantiradi: tekshiruv → fiskal modul → lokal yozuv → server navbati. */
-  async checkout(cart: Cart, payments: Payment[]): Promise<PosSale> {
+  /**
+   * Savatni chekka aylantiradi: tekshiruv → fiskal modul → lokal yozuv → server navbati.
+   * `correction` berilsa — tuzatuvchi chek (943-son qaror, 1-ilova 38¹-band; masalan, kvitansiya daftari bo'yicha
+   * kassasiz qilingan savdoni kassaga kiritish — 33-band). Tuzatuvchi chek ham barcha sotuv tekshiruvlaridan o'tadi.
+   */
+  async checkout(cart: Cart, payments: Payment[], options: { correction?: SaleCorrection | null } = {}): Promise<PosSale> {
     const cashier = this.requireCashier();
     const config = this.requireConfig();
     this.assertUnlocked();
     const shift = this.requireShift();
-    const fiscalState = await this.fiscal.state();
-    const fiscalBlock = fiscalLock(fiscalState, this.now().getTime(), config.offline.limitHours);
-    if (fiscalBlock) throw new PosError(fiscalBlock.code, fiscalBlock.message);
+    const correction = options.correction ? this.validateCorrection(options.correction, cashier) : null;
+    await this.assertFiscalReady(config);
 
     const quote = this.quote(cart);
     const blocking = quote.lines.flatMap((l) => l.issues.filter((i) => i.blocking).map((i) => `${l.productName}: ${i.message}`));
@@ -1051,12 +1155,24 @@ export class PosEngine {
       id: saleId, type: 'sale', shiftId: shift.id, cashierId: cashier.id, number: 0, createdAt: this.isoNow(), lines, payments,
       subtotal: quote.subtotal, discountTotal: quote.discountTotal, total: quote.total, vatTotal: quote.vatTotal, change: settlement.change,
       originalSaleId: null, fiscal: { mode: 'test', status: 'not_fiscal', notice: '' }, offline: this.offlineState().status !== 'online',
+      ...(correction ? { correction } : {}),
     };
     this.store.tx(() => {
       sale.number = this.nextNumber();
     });
     this.writePending(sale, codeUse);
     return this.finalize(sale, this.fiscalRequest(sale, config, cashier));
+  }
+
+  private validateCorrection(c: SaleCorrection, cashier: CashierRow): SaleCorrection {
+    // Tuzatuvchi chek — mas'uliyatli amal: qaytarish huquqi bor xodim (farmatsevt, mudir, rahbar) uradi.
+    if (!can(cashier.role, 'pos.refund')) throw new PosError('FORBIDDEN', 'Tuzatuvchi chek urish huquqingiz yo\'q');
+    if (c.reason !== 'no_register' && c.reason !== 'violation') throw new PosError('BAD_CORRECTION', 'Tuzatish sababi noto\'g\'ri');
+    const basis = (c.basis ?? '').trim();
+    if (basis.length < 3 || basis.length > 200) throw new PosError('BAD_CORRECTION', 'Tuzatuvchi chek asosini kiriting (masalan, kvitansiya daftari va kvitansiya raqami)');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.settledOn) || !Number.isFinite(Date.parse(c.settledOn))) throw new PosError('BAD_CORRECTION', 'Asl hisob-kitob sanasini kiriting');
+    if (c.settledOn > this.today()) throw new PosError('BAD_CORRECTION', 'Asl hisob-kitob sanasi kelajakda bo\'lishi mumkin emas');
+    return { reason: c.reason, basis, settledOn: c.settledOn };
   }
 
   /** Dastur kutilmaganda to'xtagan bo'lsa, yakunlanmagan cheklarni fiskal modul orqali tugatadi. */
@@ -1178,15 +1294,28 @@ export class PosEngine {
    * Qaytarish cheki. Faqat SHU kassada urilgan chek bo'yicha (boshqa kassa cheki uchun
    * server orqali qidiruv — keyingi bosqich). Qaytgan dori karantinga tushadi.
    */
-  async refund(originalSaleId: string, items: { lineId: string; units: number }[], method: 'cash' | 'card' | 'qr', cardType?: Payment['cardType']): Promise<PosSale> {
+  /**
+   * Qaytarish cheki (943-son qaror, 1-ilova 35–38-band). Pul xaridorning F.I.O. ko'rsatilgan yozma arizasi asosida
+   * qaytariladi (37-band) — shuning uchun `buyerName` majburiy va chekda aks etadi. Naqd bo'lmagan qaytarishda bank
+   * terminali / to'lov tizimining tranzaksiya raqami (`rrn`) majburiy.
+   */
+  async refund(
+    originalSaleId: string,
+    items: { lineId: string; units: number }[],
+    method: 'cash' | 'card' | 'qr',
+    cardType?: Payment['cardType'],
+    extra: { rrn?: string; buyerName?: string } = {},
+  ): Promise<PosSale> {
     const cashier = this.requireCashier();
     const config = this.requireConfig();
     this.assertUnlocked();
     if (!can(cashier.role, 'pos.refund')) throw new PosError('FORBIDDEN', 'Qaytarish huquqingiz yo\'q');
     const shift = this.requireShift();
-    const fiscalState = await this.fiscal.state();
-    const fiscalBlock = fiscalLock(fiscalState, this.now().getTime(), config.offline.limitHours);
-    if (fiscalBlock) throw new PosError(fiscalBlock.code, fiscalBlock.message);
+    const buyerName = (extra.buyerName ?? '').trim().replace(/\s+/g, ' ');
+    if (buyerName.length < 3 || buyerName.length > 150) throw new PosError('BUYER_REQUIRED', 'Xaridorning familiyasi, ismi va otasining ismini kiriting (yozma ariza bo\'yicha)');
+    const rrn = extra.rrn?.trim();
+    if (method !== 'cash' && !isValidTransactionId(rrn)) throw new PosError('TRANSACTION_ID_REQUIRED', 'Qaytarish tranzaksiyasining raqamini (RRN) kiriting');
+    await this.assertFiscalReady(config);
     const original = this.getSale(originalSaleId);
     const state = this.refundable(originalSaleId);
     if (items.length === 0) throw new PosError('EMPTY', 'Qaytariladigan qator tanlanmagan');
@@ -1210,7 +1339,7 @@ export class PosEngine {
         codes.push(raw);
         left -= back;
       }
-      return { id, productId: src.productId, batchId: src.batchId, units: item.units, packSize: src.packSize, packPrice: src.packPrice, vatRateBp: src.vatRateBp, gross: total, discount: 0, total, vat: vatIncluded(total, src.vatRateBp), markingCodes: codes, prescription: null, originalLineId: src.id };
+      return { id, productId: src.productId, batchId: src.batchId, units: item.units, packSize: src.packSize, packPrice: src.packPrice, vatRateBp: src.vatRateBp, gross: total, discount: 0, total, vat: vatIncluded(total, src.vatRateBp), markingCodes: codes, prescription: src.prescription ?? null, originalLineId: src.id };
     });
     const total = lines.reduce((a, l) => a + l.total, 0);
     if (method === 'cash' && total > this.shiftReport(shift.id).expectedCash) throw new PosError('NOT_ENOUGH_CASH', 'Kassada qaytarish uchun yetarli naqd pul yo\'q');
@@ -1219,9 +1348,10 @@ export class PosEngine {
     const sale: PosSale = {
       id: randomUUID(), type: 'refund', shiftId: shift.id, cashierId: cashier.id, number: 0, createdAt: this.isoNow(),
       lines,
-      payments: [{ method, amount: total, ...(cardType ? { cardType } : {}) }],
+      payments: [{ method, amount: total, ...(cardType ? { cardType } : {}), ...(method !== 'cash' && rrn ? { rrn } : {}) }],
       subtotal: total, discountTotal: 0, total, vatTotal: lines.reduce((a, l) => a + l.vat, 0), change: 0,
       originalSaleId, fiscal: { mode: 'test', status: 'not_fiscal', notice: '' }, offline: this.offlineState().status !== 'online',
+      refundBuyer: buyerName,
     };
     this.store.tx(() => {
       sale.number = this.nextNumber();

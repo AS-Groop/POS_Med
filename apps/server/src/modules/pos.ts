@@ -89,6 +89,9 @@ const zSale = z.object({
   originalSaleId: zUuid.nullable(),
   fiscal: zFiscal,
   offline: z.boolean(),
+  // 943-son qaror: tuzatuvchi chek asosi (1-ilova 38¹-band) va qaytarishda xaridor F.I.O. (37-band). Eski kassada yo'q.
+  correction: z.object({ reason: z.enum(['no_register', 'violation']), basis: z.string().min(1).max(200), settledOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).nullable().optional(),
+  refundBuyer: z.string().max(150).nullable().optional(),
 });
 const zEvent = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('shift_opened'), id: zUuid, shiftId: zUuid, cashierId: zUuid, at: zIso, openingCash: zMoney }),
@@ -154,8 +157,8 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
   await q.query(
     `insert into sales (id, org_id, branch_id, register_id, shift_id, cashier_id, type, number, created_at, subtotal, discount_total,
                         total, vat_total, change, payments, original_sale_id, fiscal_mode, fiscal_status, fiscal_sign,
-                        fiscal_receipt_seq, fiscal_module_serial, fiscal_qr_url, offline)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23)`,
+                        fiscal_receipt_seq, fiscal_module_serial, fiscal_qr_url, offline, correction, refund_buyer)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16,$17,$18,$19,$20,$21,$22,$23,$24::jsonb,$25)`,
     [
       sale.id, reg.orgId, reg.branchId, reg.registerId, sale.shiftId, sale.cashierId, sale.type, sale.number, sale.createdAt,
       sale.subtotal, sale.discountTotal, sale.total, sale.vatTotal, sale.change, json(sale.payments), sale.originalSaleId,
@@ -165,6 +168,8 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
       sale.fiscal.mode === 'fiscal' ? sale.fiscal.moduleSerial : null,
       sale.fiscal.mode === 'fiscal' ? sale.fiscal.qrUrl : null,
       sale.offline,
+      sale.correction ? json(sale.correction) : null,
+      sale.refundBuyer ?? null,
     ],
   );
 
@@ -202,7 +207,8 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
       if (batch.blocked) await alert('BLOCKED_SOLD', 'critical', `${batch.trade_name}: bloklangan seriya sotilgan`, { batchId: l.batchId });
       // Kassa buni o'zi to'xtatadi; bu yerga yetib kelgan bo'lsa (eski kassa, sinxronlanmagan ro'yxat) — qayd qilinadi (7-qoida).
       if (batch.reg_annulled && (settings.salePolicy.annulledRegPolicy ?? 'block') !== 'off') await alert('REG_ANNULLED_SOLD', 'critical', `${batch.trade_name}: ro'yxatdan o'tkazish guvohnomasi bekor qilingan dori sotilgan`, { batchId: l.batchId });
-      if (batch.rx && !l.prescription && settings.salePolicy.rxPolicy === 'require') await alert('RX_WITHOUT_PRESCRIPTION', 'warning', `${batch.trade_name}: retsept ma'lumotisiz sotilgan`);
+      // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan. Kassa buni o'zi to'xtatadi; eski kassadan kelsa — qayd.
+      if (batch.rx && (!l.prescription || l.prescription.kind !== 'electronic')) await alert('RX_WITHOUT_PRESCRIPTION', 'warning', `${batch.trade_name}: elektron retseptsiz sotilgan`);
       const limits = computePriceLimits({ rx: batch.rx, basePrice: batch.base_price, purchasePrice: batch.purchase_price, vatRateBp: batch.vat_rate_bp, referentPrice: batch.referent_price }, settings.pricing);
       if (limits.max !== null && l.packPrice > limits.max) await alert('PRICE_OVER_LIMIT', 'critical', `${batch.trade_name}: narx ruxsat etilgan chegaradan yuqori`, { batchId: l.batchId });
 
@@ -223,7 +229,8 @@ async function ingestSale(q: Queryable, reg: RegisterCtx, sale: PosSale): Promis
         }
       }
       const uncovered = await consumeCodes(q, usable, l.units, 'sold', sale.id);
-      if (batch.marked && uncovered > 0 && settings.salePolicy.requireMarkingCodes) {
+      // Markirovka kodi chekda majburiy (943-son qaror, 2-ilova 6-band) — sozlamaga bog'liq emas.
+      if (batch.marked && uncovered > 0) {
         await alert('MARKING_MISSING', 'critical', `${batch.trade_name}: markirovka kodisiz sotilgan (${uncovered} birlik)`);
       }
     } else {

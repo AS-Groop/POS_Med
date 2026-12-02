@@ -184,14 +184,18 @@ function Rules(props: { session: Session }) {
       <div className="card stack">
         <h2>Kassa</h2>
         <div className="grid3">
-          <Field label="Retsept dorisini retseptsiz sotish"><select className="input" value={s.salePolicy.rxPolicy} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, rxPolicy: e.target.value } })}><option value="require">Taqiqlash (retsept ma'lumoti majburiy)</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
           <Field label="Guvohnomasi bekor qilingan dori"><select className="input" value={s.salePolicy.annulledRegPolicy ?? 'block'} onChange={(e) => setS({ ...s, salePolicy: { ...s.salePolicy, annulledRegPolicy: e.target.value } })}><option value="block">Sotishni to'xtatish</option><option value="warn">Faqat ogohlantirish</option><option value="off">Tekshirmaslik</option></select></Field>
           {num('salePolicy', 'maxDiscountBp', 'Kassir bera oladigan chegirma, %', 100)}
           {num('salePolicy', 'expiryWarnDays', 'Muddat ogohlantirishi, kun')}
-          {num('offline', 'limitHours', 'Oflayn ish chegarasi, soat', 1, 'Operator talabi: 24 soat')}
+          {num('offline', 'limitHours', 'Oflayn ish chegarasi, soat', 1, "943-son qaror: ko'pi bilan 48 soat")}
           {num('offline', 'warnBeforeHours', 'Bloklashdan oldin ogohlantirish, soat')}
         </div>
-        {bool('salePolicy', 'requireMarkingCodes', 'Markirovkalangan tovarni DataMatrix kodsiz sotishni taqiqlash')}
+        {bool('salePolicy', 'requireMarkingCodes', "Kirim qilinmagan (bazada yo'q) markirovka kodi bilan sotishni taqiqlash")}
+        <div className="alert info small">
+          943-son qaror bo'yicha kassada sozlanmaydigan qoidalar: markirovkalangan tovar DataMatrix kodisiz sotilmaydi, bitta chekda bir xil kod
+          ikki marta bo'lmaydi, retsept dorisi faqat elektron retsept raqami (retsept ID) bilan sotiladi, muddati o'tgan yoki ko'rsatilmagan
+          tovar sotilmaydi, MXIK kodi yoki shtrix-kodi yo'q tovarga chek urilmaydi, kassa 48 soatdan ortiq oflayn ishlamaydi.
+        </div>
       </div>
       <div className="card stack">
         <h2>Kirim</h2>

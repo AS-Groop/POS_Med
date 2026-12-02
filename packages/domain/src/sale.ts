@@ -16,15 +16,22 @@ export interface Payment {
   method: PaymentMethod;
   amount: Tiyin;
   cardType?: CardType;
-  /** Bank tranzaksiyasining noyob raqami (RRN). */
+  /**
+   * Tranzaksiyaning unikal raqami (943-son qaror, 1-ilova 7-band rekviziti): karta to'lovida bank terminali RRN i,
+   * QR to'lovda to'lov tizimining to'lov identifikatori (UzQR `pay_id` va h.k.). Naqd bo'lmagan to'lovda majburiy.
+   */
   rrn?: string;
   /** Ijtimoiy karta raqamining birinchi va oxirgi 4 raqami. */
   socialCardMasked?: string;
 }
 
 export interface Prescription {
+  /**
+   * 943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026): retsept bilan beriladigan dori FAQAT elektron retsept bilan sotiladi.
+   * `paper` — eski yozuvlar bilan moslik uchun qoldirilgan; kassada retsept dorisi uchun qabul qilinmaydi.
+   */
   kind: 'electronic' | 'paper';
-  /** Retsept raqami yoki elektron retsept identifikatori. */
+  /** Elektron retsept raqami (retsept ID) — chekda majburiy aks etadi. */
   number: string;
   /** Elektron retsept platformada tekshirilganmi (integratsiya paydo bo'lgach). */
   verified: boolean;
@@ -123,6 +130,30 @@ export function computeReceipt(lines: readonly ReceiptLineInput[], receiptDiscou
   };
 }
 
+/**
+ * To'lov shakli — chek rekviziti (943-son qaror, 1-ilova 7-band, VM 393 tahriri, 22.10.2026 dan):
+ * "naqd, bank kartalari, QR-kodli to'lov yoki aralash". Bir nechta turli usul bo'lsa — aralash.
+ */
+export type PaymentForm = 'cash' | 'card' | 'qr' | 'mixed';
+
+export const PAYMENT_FORM_UZ: Record<PaymentForm, string> = {
+  cash: 'Naqd',
+  card: 'Bank kartalari',
+  qr: "QR-kodli to'lov",
+  mixed: 'Aralash',
+};
+
+export function paymentForm(payments: readonly Pick<Payment, 'method' | 'amount'>[]): PaymentForm {
+  const methods = [...new Set(payments.filter((p) => p.amount > 0).map((p) => p.method))];
+  if (methods.length === 1) return methods[0]!;
+  return methods.length === 0 ? 'cash' : 'mixed';
+}
+
+/** Tranzaksiya raqami: bo'sh joysiz, 1–40 belgi (harf, raqam, `-`, `_`, `/`, `.`). */
+export function isValidTransactionId(value: string | undefined): boolean {
+  return typeof value === 'string' && /^[A-Za-z0-9._/-]{1,40}$/.test(value.trim());
+}
+
 export interface Settlement {
   /** Naqd bo'lmagan to'lovlar yig'indisi. */
   nonCash: Tiyin;
@@ -146,6 +177,10 @@ export function settlePayments(total: Tiyin, payments: readonly Payment[]): Sett
   for (const p of payments) {
     if (!Number.isSafeInteger(p.amount) || p.amount <= 0) throw new SaleError('BAD_PAYMENT', "To'lov summasi noto'g'ri");
     if (p.method === 'card' && !p.cardType) throw new SaleError('CARD_TYPE_REQUIRED', 'Karta turini tanlang (shaxsiy, korporativ yoki ijtimoiy)');
+    // Chek rekviziti: tranzaksiyaning unikal raqami (943-son qaror, 1-ilova 7-band).
+    if (p.method !== 'cash' && !isValidTransactionId(p.rrn)) {
+      throw new SaleError('TRANSACTION_ID_REQUIRED', p.method === 'card' ? 'Bank terminali chekidagi tranzaksiya raqamini (RRN) kiriting' : "QR to'lovning tranzaksiya raqamini kiriting");
+    }
     if (p.method === 'cash') cash += p.amount;
     else nonCash += p.amount;
   }
@@ -177,9 +212,15 @@ export type RxPolicy = 'require' | 'warn' | 'off';
 export type AnnulledRegPolicy = 'block' | 'warn' | 'off';
 
 export interface SalePolicy {
-  /** Retsept dorisini retsept ma'lumotisiz sotish: taqiqlash / ogohlantirish / tekshirmaslik. */
+  /**
+   * ESKIRGAN (2026-12-02 dan kassada hisobga olinmaydi): 943-son qaror (PF-191) bo'yicha retsept dorisi elektron retseptsiz
+   * sotilmaydi — bu sozlanmaydi. Eski tugun sozlamalari bilan moslik uchun qoldirilgan.
+   */
   rxPolicy: RxPolicy;
-  /** Markirovkalangan tovarni kodsiz sotishni taqiqlash. */
+  /**
+   * Markirovka kodi kirim qilinmagan (tugun bazasida topilmagan) bo'lsa sotuvni to'xtatish. Kodning O'ZI majburiy va bu
+   * sozlamaga bog'liq emas (943-son qaror: kod bo'lmasa chek shakllantirilmaydi).
+   */
   requireMarkingCodes: boolean;
   /** Kassir bera oladigan eng katta chegirma (bp). */
   maxDiscountBp: BasisPoints;
@@ -193,9 +234,8 @@ export interface SalePolicy {
 }
 
 export const DEFAULT_SALE_POLICY: SalePolicy = {
-  // Standart — faqat ogohlantirish (Aziz qarori, 2026-11-28): kassir retsept ma'lumotini xohlasa kiritadi, sotuv to'xtamaydi.
-  // Qat'iy rejim kerak bo'lgan dorixona uni sozlamalarda `require` ga o'tkazadi.
-  rxPolicy: 'warn',
+  // 943-son qaror (PF-191): retsept dorisi faqat elektron retsept ID bilan — kassada doim majburiy (2026-12-02).
+  rxPolicy: 'require',
   requireMarkingCodes: true,
   maxDiscountBp: 1000,
   expiryWarnDays: 30,
@@ -205,6 +245,7 @@ export const DEFAULT_SALE_POLICY: SalePolicy = {
 
 export type SaleIssueCode =
   | 'EXPIRED'
+  | 'EXPIRY_MISSING'
   | 'EXPIRING_SOON'
   | 'SERIES_BLOCKED'
   | 'INSUFFICIENT_STOCK'
@@ -215,7 +256,11 @@ export type SaleIssueCode =
   | 'MARKING_NOT_SELLABLE'
   | 'MARKING_UNKNOWN'
   | 'MARKING_ASL'
+  | 'MARKING_EXPIRED'
+  | 'MARKING_NO_EXPIRY'
   | 'RX_PRESCRIPTION_REQUIRED'
+  | 'MXIK_REQUIRED'
+  | 'BARCODE_REQUIRED'
   | 'REG_ANNULLED'
   | 'PRICE_OVER_LIMIT'
   | 'DISCOUNT_OVER_LIMIT';
@@ -228,8 +273,15 @@ export interface SaleIssue {
 
 export interface LineCheckInput {
   line: ReceiptLineInput;
-  /** `regAnnulled` — tovar MXIK kodi dorilar ma'lumotnomasida "guvohnoma bekor qilingan" deb belgilangan. */
-  product: { rx: boolean; marked: boolean; divisible: boolean; packSize: number; regAnnulled?: boolean };
+  /**
+   * `regAnnulled` — tovar MXIK kodi dorilar ma'lumotnomasida "guvohnoma bekor qilingan" deb belgilangan.
+   * `mxikCode`, `packageCode`, `barcode` — chekning majburiy rekvizitlari (943-son qaror, 1-ilova 3, 7-band). Berilmasa
+   * (eski chaqiruv) tekshirilmaydi; kassa ularni doim beradi.
+   */
+  product: {
+    rx: boolean; marked: boolean; divisible: boolean; packSize: number; regAnnulled?: boolean;
+    mxikCode?: string | null; packageCode?: string | null; barcode?: string | null;
+  };
   batch: {
     expiryDate: string;
     blocked: boolean;
@@ -239,7 +291,8 @@ export interface LineCheckInput {
   };
   /** Qatordagi har bir kod uchun: holati va qolgan birliklar (ochilgan qadoq uchun). */
   /** `asl` — Asl Belgisi tekshiruvi natijasi (kassa keshidan), bo'lsa. Tekshirilmagan kod ichki tekshiruv bilan o'tadi. */
-  codes: { code: string; status: MarkingStatus; unitsLeft: number; asl?: { verdict: AslVerdict; message: string } }[];
+  /** `expiry` — DataMatrix ichidagi yaroqlilik muddati (AI 17), kodda bo'lsa (YYYY-MM-DD). */
+  codes: { code: string; status: MarkingStatus; unitsLeft: number; asl?: { verdict: AslVerdict; message: string }; expiry?: string | null }[];
   todayIso: string;
   /** Asl Belgisi salbiy natijasi bilan nima qilinadi (tashkilot sozlamasi). Berilmasa — tekshirilmaydi. */
   aslMode?: AslMode;
@@ -255,9 +308,20 @@ export function checkSaleLine(
   const block = (code: SaleIssueCode, message: string) => issues.push({ code, blocking: true, message });
   const warn = (code: SaleIssueCode, message: string) => issues.push({ code, blocking: false, message });
 
-  const daysLeft = daysBetween(todayIso, batch.expiryDate);
-  if (daysLeft < 0) block('EXPIRED', "Yaroqlilik muddati o'tgan partiya sotilmaydi");
-  else if (daysLeft <= policy.expiryWarnDays) warn('EXPIRING_SOON', `Yaroqlilik muddati ${daysLeft} kundan keyin tugaydi`);
+  // 943-son qaror, 1-ilova 6-band: yaroqlilik muddati ko'rsatilmagan yoki o'tgan tovar sotilmaydi (chek chop etilmaydi).
+  if (!isIsoDate(batch.expiryDate)) {
+    block('EXPIRY_MISSING', "Partiyada yaroqlilik muddati ko'rsatilmagan: sotib bo'lmaydi");
+  } else {
+    const daysLeft = daysBetween(todayIso, batch.expiryDate);
+    if (daysLeft < 0) block('EXPIRED', "Yaroqlilik muddati o'tgan partiya sotilmaydi");
+    else if (daysLeft <= policy.expiryWarnDays) warn('EXPIRING_SOON', `Yaroqlilik muddati ${daysLeft} kundan keyin tugaydi`);
+  }
+
+  // Chekning majburiy rekvizitlari: MXIK kodi va o'lchov birligi (qadoq kodi), shtrix-kod (943-son qaror, 1-ilova 3, 7-band;
+  // 2-ilova 8-band: majburiy rekvizitsiz chek bilan foydalanish taqiqlanadi).
+  if (product.mxikCode !== undefined && !/^\d{17}$/.test(product.mxikCode ?? '')) block('MXIK_REQUIRED', "Tovar kartochkasida MXIK kodi yo'q yoki noto'g'ri: boshqaruv panelida to'ldiring");
+  else if (product.packageCode !== undefined && !product.packageCode) block('MXIK_REQUIRED', "Tovar kartochkasida MXIK bo'yicha o'lchov birligi (qadoq kodi) yo'q: boshqaruv panelida to'ldiring");
+  if (product.barcode !== undefined && !product.barcode) block('BARCODE_REQUIRED', "Tovar kartochkasida shtrix-kod yo'q: chekda majburiy rekvizit, boshqaruv panelida qo'shing");
 
   if (batch.blocked) block('SERIES_BLOCKED', 'Seriya bloklangan (chaqirib olingan yoki karantinda)');
 
@@ -280,7 +344,12 @@ export function checkSaleLine(
 
   if (product.marked) {
     const given = line.markingCodes ?? [];
-    if (new Set(given).size !== given.length) block('MARKING_DUPLICATE', 'Bir xil markirovka kodi ikki marta kiritilgan');
+    // 943-son qaror, 2-ilova 6-band: bitta chekda ikkita bir xil markirovka kodi bo'lmasligi.
+    if (new Set(given).size !== given.length) block('MARKING_DUPLICATE', 'Bir xil markirovka kodi chekda ikki marta: takror skanerlangan kodni olib tashlang');
+    // 943-son qaror, 1-ilova 6-band: 2D skaner kodidan o'qilgan yaroqlilik muddati o'tgan bo'lsa — chek chop etilmaydi.
+    for (const c of codes) {
+      if (c.expiry && isIsoDate(c.expiry) && daysBetween(todayIso, c.expiry) < 0) block('MARKING_EXPIRED', `Markirovka kodidagi yaroqlilik muddati o'tgan (${c.expiry}): sotib bo'lmaydi`);
+    }
     for (const c of codes) {
       if (c.status === 'unknown') {
         (policy.requireMarkingCodes ? block : warn)('MARKING_UNKNOWN', 'Markirovka kodi kirim qilinmagan (bazada topilmadi)');
@@ -298,15 +367,19 @@ export function checkSaleLine(
       .filter((c) => c.status === 'in_stock' || c.status === 'opened')
       .reduce((a, c) => a + c.unitsLeft, 0);
     if (given.length === 0) {
-      (policy.requireMarkingCodes ? block : warn)('MARKING_REQUIRED', 'Markirovkalangan tovar: qadoqdagi DataMatrix kodni skanerlang');
+      // 943-son qaror, 2-ilova 6-band: markirovka kodi aks ettirilmasa chek shakllantirilmaydi — sozlanmaydi.
+      block('MARKING_REQUIRED', 'Markirovkalangan tovar: qadoqdagi DataMatrix kodni skanerlang');
     } else if (coverable < line.units) {
       block('MARKING_NOT_ENOUGH', 'Skanerlangan kodlar miqdorni qoplamaydi: har bir qadoq kodini skanerlang');
     }
   }
 
-  if (product.rx && !line.prescription) {
-    if (policy.rxPolicy === 'require') block('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori: retsept ma'lumotini kiriting");
-    else if (policy.rxPolicy === 'warn') warn('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori — retsept ma'lumoti kiritilmagan");
+  // 943-son qaror, 2-ilova 6-band (PF-191, 10.09.2026): retsept dorisi faqat elektron retsept bilan; chekda retsept ID
+  // majburiy, bo'lmasa chek shakllantirilmaydi. Tashkilot sozlamasiga (`rxPolicy`) bog'liq emas.
+  if (product.rx) {
+    const rx = line.prescription;
+    if (!rx || !isValidPrescriptionId(rx.number)) block('RX_PRESCRIPTION_REQUIRED', "Retsept bo'yicha beriladigan dori: elektron retsept raqamini (retsept ID) kiriting");
+    else if (rx.kind !== 'electronic') block('RX_PRESCRIPTION_REQUIRED', "Retsept dorisi faqat elektron retsept bilan sotiladi: qog'oz retsept qabul qilinmaydi");
   }
 
   const limits = computePriceLimits(batch.price, pricing);
@@ -320,6 +393,15 @@ export function checkSaleLine(
     block('DISCOUNT_OVER_LIMIT', `Chegirma ${policy.maxDiscountBp / 100}% dan oshmasligi kerak`);
   }
   return issues;
+}
+
+function isIsoDate(value: string | null | undefined): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+}
+
+/** Elektron retsept raqami (retsept ID): 3–80 belgi, harf/raqam va `-`, `/`, `_`, `.`. */
+export function isValidPrescriptionId(value: string | null | undefined): boolean {
+  return typeof value === 'string' && /^[\p{L}\p{N}][\p{L}\p{N}._/-]{2,79}$/u.test(value.trim());
 }
 
 /** Qaytarish: asl chekdagi qatordan qaytariladigan summa (mutanosib, tiyingacha aniq). */

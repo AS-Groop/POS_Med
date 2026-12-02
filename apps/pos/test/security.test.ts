@@ -97,7 +97,7 @@ describe('domen va fiskal qoidalar', () => {
     expect(clockOffset('xato', 0, 42)).toBe(42);
   });
 
-  it('fiskal modul: nosoz, xotirasi to\'lgan va 24 soat yubora olmagan holatlarda blok', () => {
+  it('fiskal modul: nosoz, xotirasi to\'lgan va 48 soat yubora olmagan holatlarda blok', () => {
     const now = Date.parse('2026-11-27T04:00:00Z');
     const fiscal = (extra: object): FiscalModuleState => ({ ready: true, mode: 'fiscal', moduleSerial: 'FM1', pendingCount: 0, lastSentAt: null, ...extra });
     expect(fiscalLock({ ready: true, mode: 'test', notice: '' }, now)).toBeNull();
@@ -106,9 +106,12 @@ describe('domen va fiskal qoidalar', () => {
     expect(fiscalLock({ ready: false, reason: 'USB uzildi', code: 'MODULE_MISSING' }, now)?.code).toBe('FISCAL_FAULT');
     expect(fiscalLock({ ready: false, reason: 'to\'la', code: 'MODULE_FULL' }, now)?.code).toBe('FISCAL_MEMORY_FULL');
     expect(fiscalLock(fiscal({ capacityLeft: 0 }), now)?.code).toBe('FISCAL_MEMORY_FULL');
-    const old = new Date(now - 25 * 3_600_000).toISOString();
+    const old = new Date(now - 49 * 3_600_000).toISOString();
     expect(fiscalLock(fiscal({ pendingCount: 3, oldestPendingAt: old }), now)?.code).toBe('FISCAL_OFFLINE_LIMIT');
     expect(fiscalLock(fiscal({ pendingCount: 3, oldestPendingAt: new Date(now - 3_600_000).toISOString() }), now)).toBeNull();
+    // 48 soatdan katta chegara berilsa ham qaror chegarasi (48) ishlaydi.
+    expect(fiscalLock(fiscal({ pendingCount: 3, oldestPendingAt: old }), now, 72)?.code).toBe('FISCAL_OFFLINE_LIMIT');
+    expect(fiscalLock(fiscal({ pendingCount: 3, oldestPendingAt: new Date(now - 30 * 3_600_000).toISOString() }), now)).toBeNull();
   });
 });
 
@@ -169,7 +172,7 @@ describe('kassa xavfsizligi', () => {
     expect(b.engine.lockReason()?.code).toBe('TAMPERED');
 
     const c = await activatedEngine();
-    c.store.run("update meta set value = replace(value, '\"limitHours\":24', '\"limitHours\":999') where key = 'config'");
+    c.store.run("update meta set value = replace(value, '\"limitHours\":48', '\"limitHours\":999') where key = 'config'");
     expect(c.engine.lockReason()?.code).toBe('TAMPERED');
   });
 

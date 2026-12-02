@@ -49,7 +49,7 @@ describe('server', () => {
     const login = await ok('POST', '/auth/login', { login: 'egasi', password: 'Parol-12345' });
     token = login.token;
     const me = await ok('GET', '/auth/me');
-    expect(me.org.settings.offline.limitHours).toBe(24);
+    expect(me.org.settings.offline.limitHours).toBe(48); // 943-son qaror
     expect(me.org.settings.pricing.rxRetailMarkupCapBp).toBe(2000);
 
     const { locations } = await ok('GET', '/branches');
@@ -161,7 +161,7 @@ describe('server', () => {
 
     const sync = await ok<SyncPullResponse>('GET', '/pos/sync', undefined, registerAuth);
     state.cursor = sync.cursor;
-    expect(sync.config).toMatchObject({ orgTin: '301234567', registerName: 'Kassa 1', offline: { limitHours: 24 } });
+    expect(sync.config).toMatchObject({ orgTin: '301234567', registerName: 'Kassa 1', offline: { limitHours: 48 } });
     expect(sync.products).toHaveLength(2);
     expect(sync.batches).toHaveLength(2);
     expect(sync.balances.map((b) => b.units).sort()).toEqual([20, 30]);
@@ -175,7 +175,7 @@ describe('server', () => {
     const rxLine = { productId: state.rx!, batchId: state.batchRx!, packSize: 10, packPrice: 53_000_00, vatRateBp: 1200 };
     const sale = saleEvent([
       // 1 to'liq qadoq + ikkinchi qadoqdan 3 tabletka
-      { ...rxLine, units: 13, markingCodes: [code(GTIN_RX, 'S000000000001'), code(GTIN_RX, 'S000000000002')], prescription: { kind: 'paper', number: 'R-15', verified: false } },
+      { ...rxLine, units: 13, markingCodes: [code(GTIN_RX, 'S000000000001'), code(GTIN_RX, 'S000000000002')], prescription: { kind: 'electronic', number: 'R-15', verified: false } },
       { productId: state.otc!, batchId: state.batchOtc!, packSize: 1, packPrice: 10_000_00, vatRateBp: 1200, units: 2 },
     ]);
     state.saleId = sale.sale.id;
@@ -194,7 +194,7 @@ describe('server', () => {
     expect(codes.rows).toEqual([{ status: 'sold', units_left: 0 }, { status: 'opened', units_left: 7 }, { status: 'in_stock', units_left: 10 }]);
 
     // Boshqa kassa oflayn holatda o'sha kodni sotgan: server qayd qiladi va ogohlantiradi.
-    const dup = saleEvent([{ ...rxLine, units: 10, markingCodes: [code(GTIN_RX, 'S000000000001')], prescription: { kind: 'paper', number: 'R-16', verified: false } }], { offline: true });
+    const dup = saleEvent([{ ...rxLine, units: 10, markingCodes: [code(GTIN_RX, 'S000000000001')], prescription: { kind: 'electronic', number: 'R-16', verified: false } }], { offline: true });
     const res = await ok('POST', '/pos/push', { events: [dup] }, registerAuth);
     expect(res.results[0].status).toBe('accepted');
     expect(res.results[0].alerts).toEqual(expect.arrayContaining(['MARKING_DOUBLE_SALE', 'MARKING_MISSING']));
