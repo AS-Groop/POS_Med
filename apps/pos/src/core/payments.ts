@@ -75,6 +75,8 @@ export function paymentConnections(card: CardTerminal | null, qr: QrPaymentProvi
   return {
     card: card?.name ?? null,
     qr: qr?.name ?? null,
-    notice: missing.length ? `${missing.join(' va ')} kassaga ulanmagan: to'lovni terminalda o'tkazing va tranzaksiya raqamini qo'lda kiriting` : null,
+    notice: missing.length ? `${capitalize(missing.join(' va '))} kassaga ulanmagan: to'lovni terminalda o'tkazing va tranzaksiya raqamini qo'lda kiriting` : null,
   };
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
