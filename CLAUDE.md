@@ -75,7 +75,7 @@ packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, ma
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi, keystore (kalitlar Windows DPAPI da)   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi) + fiscalLock (nosoz/xotira/48 soat blok, bitta modul — fiscalBindingLock, validateFiscalRequest)
 packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
-packages/ui       Umumiy CSS va kichik React komponentlar (Modal, Field, MoneyInput, toast)
+packages/ui       Umumiy CSS (base.css: rang tokenlari, komponentlar, panel qobig'i — yon menyu) va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
                   src/edo/* (Didox — faqat markaz orqali), src/orders/hub.ts + src/modules/orders.ts (distribyutorlarga buyurtma), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
@@ -85,6 +85,7 @@ apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, 
                   distribyutorlar/prays/buyurtmalar (src/orders.ts), Telegram bot (src/telegram.ts), Excel (src/xlsx.ts), ma'lumotnoma nusxasi (src/catalog.ts). src/app.ts, migrations/
 apps/operator     Operator paneli (React + Vite) — yig'ilgach markaziy serverning o'zi beradi
 docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMALAR (chek printeri va skaner),
+                  DESIGN (dizayn tizimi: ranglar tokenlari, tipografiya, komponent qoidalari — interfeysga tegishdan oldin o'qing),
                   DORILAR-MALUMOTNOMASI (umumiy dorilar bazasi: manbalar, ustunlar, yangilash tartibi),
                   ASL-BELGISI (markirovka Open API: metodlar, kalit, sotuv tavsiyalari; 13-bo'lim — POS_Med dagi integratsiya, qoralama),
                   XAVFSIZLIK (virtual kassa texnik talablari jadvali, baza himoyasi, qoldiq xavflar — ekspertiza uchun ham)
@@ -130,6 +131,8 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 - Kassa interfeysini sinash: Azizning ishlab turgan `pnpm demo:*` jarayonlarini to'xtatmang — `scripts/sandbox.mts` (tartibi fayl boshida) alohida portda toza muhit beradi.
 - Smena hisobotining bosma shakli (`renderShiftReport`) har doim "ICHKI HISOBOT - FISKAL HUJJAT EMAS" deb belgilanadi (2-qoida).
 - Har bir yangi qoida uchun test: domen qoidasi → `packages/domain/test`, server oqimi → `apps/server/test`, kassa → `apps/pos/test`.
+- Ko'rinish: rang va o'lchamni kodga qotirmang — `packages/ui/src/base.css` tokenlari (`var(--accent)`, `var(--surface-2)`...) va tayyor klasslar; qoidalar `docs/DESIGN.md` da.
+  Panel qobig'i (`.shell`, `.nav`, `.main`, `.tabs`) boshqaruv va operator panellari uchun umumiy — base.css da; operator.css faqat yon menyu rangini almashtiradi.
 - Izohlar va foydalanuvchiga ko'rinadigan matnlar o'zbek tilida; identifikatorlar ingliz tilida.
 - Git: ish `feat/...` shoxida, `main` ga to'g'ridan-to'g'ri yozilmaydi. Commit xabarlari o'zbek tilida, qisqa.
 

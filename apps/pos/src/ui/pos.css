@@ -1,24 +1,29 @@
+/* Kassir ekrani. Tokenlar va umumiy komponentlar — packages/ui/src/base.css; qoidalar — docs/DESIGN.md. */
 .pos { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
-.topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: #14323a; color: #e8f1f2; }
-.topbar .brand { font-weight: 700; letter-spacing: 0.02em; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: var(--ink); color: var(--on-ink); }
+.topbar .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; color: #fff; }
 .topbar .sep { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.2); }
 .topbar .btn { background: transparent; color: inherit; border-color: rgba(255, 255, 255, 0.3); }
-.topbar .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.topbar .btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.5); }
+.topbar .btn:disabled { opacity: 0.5; }
+.topbar .btn:focus-visible, .menu-btn:focus-visible { outline: 2px solid var(--accent-on-ink); outline-offset: 1px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
-.dot.on { background: #4fd18b; }
-.dot.off { background: #f0b541; }
-.dot.lock { background: #ef6a60; }
+.dot.on { background: #4fd18b; box-shadow: 0 0 0 3px rgba(79, 209, 139, 0.22); }
+.dot.off { background: #f0b541; box-shadow: 0 0 0 3px rgba(240, 181, 65, 0.22); }
+.dot.lock { background: #ef6a60; box-shadow: 0 0 0 3px rgba(239, 106, 96, 0.22); }
 
 .strip { padding: 7px 16px; font-size: 14px; font-weight: 600; text-align: center; }
-.strip.test { background: #fbe9a8; color: #5c4300; border-bottom: 1px solid #e6cf7a; }
-.strip.lock { background: #b3261e; color: #fff; }
+.strip.test { background: #fbe9a8; color: #4f3a00; border-bottom: 1px solid #e6cf7a; }
+.strip.lock { background: var(--danger); color: #fff; }
 .strip.warn { background: var(--warn-soft); color: var(--warn); }
 
 .sale { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: minmax(0, 1fr); gap: 14px; padding: 14px 16px; min-height: 0; overflow: hidden; }
 .sale-main { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .scanbox { position: relative; }
-.scanbox .input { height: 48px; font-size: 18px; padding: 0 14px; }
-.results { position: absolute; left: 0; right: 0; top: 52px; z-index: 20; background: #fff; border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); max-height: 55vh; overflow-y: auto; }
+.scanbox .input { height: 52px; font-size: 18px; padding: 0 16px; border-radius: var(--radius); border-width: 2px; border-color: var(--accent-line); }
+.scanbox .input:hover:not(:focus) { border-color: var(--accent); }
+.scanbox .input:focus { border-color: var(--accent); }
+.results { position: absolute; left: 0; right: 0; top: 56px; z-index: 20; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); max-height: 55vh; overflow-y: auto; }
 .result { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .result:last-child { border-bottom: 0; }
 .result:hover, .result.active { background: var(--accent-soft); }
@@ -32,24 +37,29 @@
 .issue.warn { color: var(--warn); }
 
 .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
-.total { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.total { font-size: 38px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.total .small { font-size: 15px; font-weight: 600; letter-spacing: 0; }
+.side > .card { border-radius: var(--radius-lg); padding: 18px; }
+.side .btn.lg { height: 58px; font-size: 19px; margin-top: 4px; }
+.actions .btn { height: 42px; }
 .totals-row { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.kbd { font-size: 11px; opacity: 0.75; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+.kbd { font-size: 11px; font-weight: 600; line-height: 16px; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; margin-left: 4px; }
 
-.center-screen { min-height: 100%; overflow-y: auto; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.center-screen .card { width: 100%; max-width: 420px; padding: 24px; }
+.center-screen .card { max-width: 420px; }
 .pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.pay-methods .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.pay-methods .btn { height: 44px; }
+.pay-methods .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); box-shadow: inset 0 0 0 1px var(--accent); }
 
 /* Yuqori menyular (Cheklar, Kassa, Smena) */
 .topbar .place { opacity: 0.8; }
 .menus { display: flex; gap: 2px; }
 .menu { position: relative; }
-.menu-btn { background: transparent; color: inherit; border: 0; border-radius: 6px; padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.menu-btn { background: transparent; color: inherit; border: 0; border-radius: var(--radius-sm); padding: 7px 12px; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .12s; }
 .menu-btn:hover, .menu-btn.open { background: rgba(255, 255, 255, 0.14); }
 .menu-btn .caret { font-size: 11px; opacity: 0.7; }
-.menu-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; min-width: 290px; padding: 6px; background: #fff; color: var(--text, #1b2a2f); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow); }
+.menu-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; min-width: 290px; padding: 6px; background: var(--surface); color: var(--text); border-radius: var(--radius); box-shadow: 0 0 0 1px rgba(18, 48, 47, 0.12), var(--shadow-lg); animation: menu-in .16s var(--ease); }
+@keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } }
 .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .menu-item:hover:not(:disabled) { background: var(--accent-soft); }
 .menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -61,32 +71,33 @@
 /* Savat (tepada) va dorilar ro'yxati (pastda) */
 .cart { flex: 0 1 auto; max-height: 52%; min-height: 96px; }
 .catalog { flex: 1 1 0; min-height: 140px; overflow-y: auto; }
-.list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px; background: #f3f7f8; border-bottom: 1px solid var(--border); }
+.list-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 14px; background: var(--surface-3); border-bottom: 1px solid var(--border); }
 .cart .list-head { position: static; }
-.result.head { position: sticky; top: 38px; z-index: 1; padding: 6px 14px; background: #fff; cursor: default; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted, #6b7c82); }
-.result.head:hover { background: #fff; }
+.result.head { position: sticky; top: 38px; z-index: 1; padding: 6px 14px; background: var(--surface); cursor: default; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.result.head:hover { background: var(--surface); }
 .col-exp { width: 96px; text-align: right; }
 .col-qty { width: 150px; text-align: right; }
 .col-price { width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Jurnal, kassa amallari, hisobotlar */
-.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
-.seg button { border: 0; background: #fff; padding: 6px 12px; font: inherit; cursor: pointer; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 6px 12px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; transition: background-color .12s, color .12s; }
+.seg button:hover:not(.on):not(:disabled) { background: var(--surface-2); color: var(--text); }
 .seg button + button { border-left: 1px solid var(--border-strong); }
-.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg button.on { background: var(--accent-soft); color: var(--accent-hover); font-weight: 650; }
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
-.journal-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 8px 12px; background: #f3f7f8; border-radius: 8px; }
-.table-scroll { max-height: 52vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; }
-.table-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.journal-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 14px; background: var(--surface-3); border-radius: var(--radius-sm); }
+.table-scroll { max-height: 52vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+.table-scroll thead th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
 .journal-detail { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: 18px; align-items: start; }
 .journal-detail .receipt { margin: 0; max-height: 60vh; overflow: auto; white-space: pre; }
 .table.report td { padding-top: 6px; padding-bottom: 6px; }
-.table.report tr.section td { padding-top: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted, #6b7c82); border-bottom: 1px solid var(--border-strong); }
-.chip { border: 1px solid var(--border-strong); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; cursor: pointer; }
-.chip:hover, .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.table.report tr.section td { padding-top: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); border-bottom: 1px solid var(--border-strong); }
+.chip { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s, color .12s; }
+.chip:hover, .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); }
 .cash-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-.cash-cards > div { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-variant-numeric: tabular-nums; }
-.cash-cards > div.accent { background: var(--accent-soft); border-color: var(--accent); }
+.cash-cards > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.cash-cards > div.accent { background: var(--accent-soft); border-color: var(--accent-line); }
 
 /* .card.flush `overflow: hidden` qo'yadi (burchaklarni kesish uchun) — ro'yxat va savat esa aylanishi kerak. */
 .card.flush.cart, .card.flush.catalog { overflow-x: hidden; overflow-y: auto; }
@@ -96,23 +107,27 @@
  *  - savat — asosiy narsa: oq fon, yashil (accent) sarlavha va hoshiya, yirik qalin yozuv;
  *  - dorilar ro'yxati — ma'lumotnoma: kulrang fon, ixcham qatorlar, kichikroq va qalin bo'lmagan yozuv.
  */
-.card.cart { border: 2px solid var(--accent); box-shadow: var(--shadow); }
+.card.cart { border: 2px solid var(--accent); }
 .cart .list-head { background: var(--accent); color: #fff; border-bottom: 0; padding: 10px 14px; }
 .cart .list-head b { font-size: 16px; letter-spacing: 0.02em; text-transform: uppercase; }
-.cart .table th { background: var(--accent-soft); color: var(--accent); }
+.cart .list-head .small { color: #d9f1ec; }
+.cart .table th { background: var(--accent-soft); color: var(--accent-hover); border-bottom-color: var(--accent-line); }
 .cart .table td { font-size: 16px; padding-top: 11px; padding-bottom: 11px; }
 .cart .table td b { font-size: 17px; }
 
-.card.catalog { background: var(--surface-2); border-style: dashed; border-color: var(--border-strong); }
-.catalog .list-head { background: #e9eef1; padding: 6px 14px; }
+.card.catalog { background: var(--surface-2); }
+.catalog .list-head { background: var(--surface-3); padding: 7px 14px; }
 .catalog .list-head b { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .catalog .result { padding: 6px 14px; font-size: 14px; background: transparent; }
 .catalog .result .name { font-weight: 500; }
 .catalog .result .small { font-size: 12px; }
 .catalog .result .col-price b { font-weight: 600; }
 .catalog .result .badge { font-size: 11px; padding-top: 0; padding-bottom: 0; }
-.catalog .result:hover:not(.head), .catalog .result.active { background: #fff; box-shadow: inset 3px 0 0 var(--accent); }
-.catalog .result.head { top: 30px; background: var(--surface-2); padding-top: 5px; padding-bottom: 5px; font-size: 11px; }
+.catalog .result { transition: background-color .08s; }
+.catalog .result:hover:not(.head):not(.reference) { background: var(--surface); }
+.catalog .result.active { background: var(--accent-soft); }
+.catalog .result.active .name { color: var(--accent-active); }
+.catalog .result.head { top: 32px; background: var(--surface-2); padding-top: 5px; padding-bottom: 5px; font-size: 11px; }
 .catalog .result.head:hover { background: var(--surface-2); box-shadow: none; }
 
 .scan-code { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }

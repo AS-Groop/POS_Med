@@ -18,7 +18,9 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
       <div className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} ref={ref}>
         <div className="modal-head">
           <h2>{props.title}</h2>
-          <button className="btn ghost sm" onClick={props.onClose} aria-label="Yopish">✕</button>
+          <button className="btn ghost sm modal-close" onClick={props.onClose} aria-label="Yopish">
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+          </button>
         </div>
         <div className="modal-body">{props.children}</div>
         {props.footer && <div className="modal-foot">{props.footer}</div>}
