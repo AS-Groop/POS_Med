@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-12-03 (uchala interfeysning ko'rinishi yagona dizayn tizimiga keltirildi — `docs/DESIGN.md`, faqat CSS; undan oldin 2026-12-02: kassa VM 943-son qaror talablariga moslandi, `docs/VM-943.md`; «Kodni sinash» oynasida kod haqida to'liq ma'lumot; `feat/vm943-kassa` shoxi). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-12-04 (tanishtiruv sayti qoralamasi — `site/`; undan oldin 2026-12-03: uchala interfeysning ko'rinishi yagona dizayn tizimiga keltirildi — `docs/DESIGN.md`, faqat CSS; undan oldin 2026-12-02: kassa VM 943-son qaror talablariga moslandi, `docs/VM-943.md`; «Kodni sinash» oynasida kod haqida to'liq ma'lumot; `feat/vm943-kassa` shoxi). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -24,6 +24,7 @@ bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy Postg
 | Markaz namoyish ma'lumotlari: har xil obuna bosqichidagi 10 dorixona, to'lovlar, onlayn/oflayn tugunlar | Tayyor |
 | Dizayn tizimi (`docs/DESIGN.md`, `packages/ui/src/base.css`): yagona rang tokenlari, komponentlar, panel qobig'i, tor ekranda menyu | Sinalgan (qo'lda) — 2026-12-03, uchala interfeys brauzerda ko'rib chiqildi; biznes mantiq va chek formati o'zgarmagan |
 | Qo'llanma suratlari | **Ortda** — 2026-12-03 dagi ko'rinish yangilanishidan oldingi holatda (ranglar, yon menyu, tugmalar boshqacha); Aziz so'raganda qayta olinadi |
+| Tanishtiruv (marketing) sayti — `site/`, POS Med + M Med, o'zbekcha, bir sahifali, statik | **Qoralama** (2026-12-04): brauzerda 1440 va 390 px kenglikda ko'rilgan; kompaniya nomi, aloqa, narxlar va «biz haqimizda» matni Azizdan kutilmoqda (sariq belgili joylar); joylashtirilmagan. Saytdagi «Holat» bo'limi shu faylga mos yuritiladi (`site/README.md`) |
 | Dorixona serveri va markaziy serverni o'rnatish bo'yicha foydalanuvchi qo'llanmasi | **Yo'q** — faqat RUNBOOK.md (dasturchi uchun); o'rnatuvchi paydo bo'lgach yoziladi |
 
 Suratga olish skripti interfeysning 100 dan ortiq holatini haqiqiy brauzerda bosib o'tadi; shu jarayonda barcha sahifa va oynalar ochilib

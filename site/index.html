@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS Med va M Med — dorixonalar uchun kassa va boshqaruv tizimi</title>
+  <meta name="description" content="POS Med kassasi va M Med boshqaruv paneli: markirovka, retsept, yaroqlilik muddati va narx nazorati har bir chekda. Internet uzilsa ham savdo toʻxtamaydi.">
+  <meta name="theme-color" content="#0c2423">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- QORALAMA BELGISI: sayt eʼlon qilinishidan oldin shu blokni oʻchiring (README.md ga qarang) -->
+<div class="draft-note" role="note">
+  <b>Qoralama.</b> <span class="ph">Sariq</span> bilan belgilangan joylar hali toʻldirilmagan.
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></symbol>
+    <symbol id="i-rx" viewBox="0 0 24 24"><path d="M7 20V4h5a4 4 0 0 1 0 8H7M11 12l7 8M18 13l-5 7"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.6M19 13a10 10 0 0 0-5-2.8M2 9.5A15 15 0 0 1 6.5 6.6M22 9.5A15 15 0 0 0 11 5.1M12 20h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8zM7.5 8h.01"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13v2H6M9 7h6M9 11h6"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4a6.5 6.5 0 0 1 3.5 5.6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16V6"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L3 10.5l7 2.5 2.5 7zM10 13l5-5"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.500"/><rect x="3" y="13" width="18" height="7" rx="1.500"/><path d="M7 7.500h.01M7 16.500h.01"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.500 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 10a4 4 0 0 1 0 8z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="logo-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#0b7a6b"/><path d="M13 6.500h6v6.500h6.500v6H19v6.500h-6V19H6.500v-6H13z" fill="#fff"/><path d="M11.500 16.200l3.200 3.200 6-6.400" fill="none" stroke="#0b7a6b" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="top" id="top">
+  <div class="wrap top-in">
+    <a class="logo" href="#top" aria-label="POS Med bosh sahifa">
+      <svg width="30" height="30"><use href="#logo-mark"/></svg>
+      <span>POS Med <i>+</i> M Med</span>
+    </a>
+    <nav class="menu" id="menu" aria-label="Asosiy menyu">
+      <a href="#imkoniyatlar">Imkoniyatlar</a>
+      <a href="#mahsulotlar">Mahsulotlar</a>
+      <a href="#qanday">Qanday ishlaydi</a>
+      <a href="#holat">Holat</a>
+      <a href="#narxlar">Narxlar</a>
+      <a href="#savollar">Savollar</a>
+    </nav>
+    <a class="btn btn-mint top-cta" href="#aloqa">Namoyish soʻrash</a>
+    <button class="burger" id="burger" aria-label="Menyu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================ HERO ============================ -->
+<section class="hero">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <p class="eyebrow"><span class="dot"></span>Dorixonalar uchun kassa va boshqaruv tizimi</p>
+      <h1>Dorixonangiz —<br><em>tartibda.</em></h1>
+      <p class="lead">
+        <b>POS Med</b> kassasi va <b>M Med</b> boshqaruv paneli: markirovka, retsept, yaroqlilik muddati va narx chegarasi
+        har bir chekda tekshiriladi. Internet uzilsa ham savdo toʻxtamaydi.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-mint btn-lg" href="#aloqa">Namoyish soʻrash <svg class="ic"><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-ghost btn-lg" href="#mahsulotlar">Ekranlarni koʻrish</a>
+      </div>
+      <p class="hero-note">Tizim hozir sinov bosqichida. <a href="#holat">Nima tayyor, nima navbatda — ochiq yozilgan.</a></p>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="frame frame-main">
+        <div class="frame-bar"><i></i><i></i><i></i><span>M Med — boshqaruv paneli</span></div>
+        <img src="img/mmed-bosh.jpg" alt="" width="2160" height="1350" fetchpriority="high">
+      </div>
+      <div class="frame frame-pos">
+        <div class="frame-bar"><i></i><i></i><i></i><span>POS Med — kassa</span></div>
+        <img src="img/pos-savat.png" alt="" width="1366" height="768">
+      </div>
+      <div class="chip chip-a"><svg class="ic"><use href="#i-scan"/></svg>DataMatrix tekshirildi</div>
+      <div class="chip chip-b"><svg class="ic"><use href="#i-wifi-off"/></svg>Aloqasiz ham ishlaydi</div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <dl class="facts">
+      <div><dt>42 796</dt><dd>dori MXIK kodi bilan tayyor maʼlumotnomada</dd></div>
+      <div><dt>48 soat</dt><dd>gacha kassa aloqasiz savdo qiladi</dd></div>
+      <div><dt>6 rol</dt><dd>egasidan kassirgacha — har kimga oʻz huquqi</dd></div>
+      <div><dt>58 / 80 mm</dt><dd>chek printeri va 2D skaner bilan ishlaydi</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ============================ UCH TALAB ============================ -->
+<section class="sec" id="imkoniyatlar">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Nima uchun kerak</p>
+      <h2>Markirovka. Retsept. Onlayn kassa.<br><span>Uch talab — bitta tizimda.</span></h2>
+      <p>Dorixonadan bugun talab qilinadigan narsalarni kassir eslab yurishi shart emas. Tizim har bir qatorni oʻzi tekshiradi va sababini aniq aytadi.</p>
+    </div>
+
+    <div class="trio">
+      <article class="trio-card reveal">
+        <div class="trio-ic"><svg class="ic"><use href="#i-scan"/></svg></div>
+        <h3>Markirovka</h3>
+        <p>Qadoqdagi DataMatrix kodi skanerlanadi. Avval sotilgan yoki muddati oʻtgan kod chekka tushmaydi, kirimda esa har bir kod hujjatga bogʻlanadi.</p>
+        <ul class="ticks">
+          <li>Takror va muddati oʻtgan kod — toʻsiq</li>
+          <li>Kirimda kodlarni qabul qilish</li>
+          <li>Asl Belgisi tekshiruvi <span class="tag tag-warn">sinovda</span></li>
+        </ul>
+      </article>
+      <article class="trio-card reveal">
+        <div class="trio-ic"><svg class="ic"><use href="#i-rx"/></svg></div>
+        <h3>Retsept</h3>
+        <p>Retsept boʻyicha beriladigan dori savatda «Rx» bilan ajralib turadi va elektron retsept raqamisiz sotilmaydi. Raqam chekda qoladi.</p>
+        <ul class="ticks">
+          <li>Retseptli dori aniq belgilanadi</li>
+          <li>Elektron retsept raqami chekda</li>
+          <li>Nazoratdagi dorilar uchun predmet-miqdoriy hisob</li>
+        </ul>
+      </article>
+      <article class="trio-card reveal">
+        <div class="trio-ic"><svg class="ic"><use href="#i-receipt"/></svg></div>
+        <h3>Onlayn kassa talablari</h3>
+        <p>Kassa Vazirlar Mahkamasining 943-son qarori talablariga bandma-band moslab qurilgan: chek rekvizitlari, smena, qaytarish, aloqasiz ishlash chegarasi.</p>
+        <ul class="ticks">
+          <li>Chek rekvizitlari qaror boʻyicha</li>
+          <li>Smena, X-hisobot, tuzatuvchi chek</li>
+          <li>Fiskal modulni ulash <span class="tag tag-plan">navbatda</span></li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ MAHSULOTLAR ============================ -->
+<section class="sec sec-tint" id="mahsulotlar">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Ikki dastur — bitta baza</p>
+      <h2>Kassir uchun POS Med, <span>boshqaruv uchun M Med</span></h2>
+      <p>Quyidagi suratlar — dasturning oʻzidan, namoyish maʼlumotlari bilan olingan haqiqiy ekranlar.</p>
+    </div>
+
+    <div class="product reveal">
+      <div class="product-text">
+        <span class="pill">POS Med · kassa</span>
+        <h3>Tez sotadi. Xatoni oʻtkazmaydi.</h3>
+        <p>Kassir skanerlaydi yoki nomini yozadi — qolganini tizim hisoblaydi: qaysi partiyadan berish, narx, QQS, qaytim. Sotib boʻlmaydigan qator qizil bilan, sababi bilan koʻrinadi.</p>
+        <ul class="ticks cols">
+          <li>Lotin va kirillda qidiruv, MNN boʻyicha analoglar</li>
+          <li>Shtrix-kod va DataMatrix skaneri</li>
+          <li>Avval muddati yaqin partiya (FEFO)</li>
+          <li>Qadoqni boʻlib, donalab sotish</li>
+          <li>Naqd, karta, QR va aralash toʻlov hisobi</li>
+          <li>Kechiktirilgan chek va qaytarish</li>
+          <li>Smena, X-hisobot, naqd pul kirim-chiqimi</li>
+          <li>Chek printerida avtomatik chop etish</li>
+        </ul>
+      </div>
+      <figure class="product-shot">
+        <div class="frame">
+          <div class="frame-bar"><i></i><i></i><i></i><span>POS Med — savat</span></div>
+          <img src="img/pos-savat.png" alt="POS Med kassa ekrani: savatda ikki dori, markirovka va retsept tekshiruvi ogohlantirishlari, oʻngda toʻlanadigan summa" width="1366" height="768" loading="lazy">
+        </div>
+        <figcaption>Savatdagi har bir qator tekshiriladi: bu yerda kassa markirovka kodi va retsept raqamini soʻrayapti.</figcaption>
+      </figure>
+    </div>
+
+    <div class="product product-rev reveal">
+      <div class="product-text">
+        <span class="pill">M Med · boshqaruv paneli</span>
+        <h3>Ombor, narx va natija — bir joyda.</h3>
+        <p>Kirimdan inventarizatsiyagacha boʻlgan hamma hujjat, partiya va muddat boʻyicha qoldiq, savdo va foyda grafiklari. Brauzerda ochiladi, alohida dastur oʻrnatish shart emas.</p>
+        <ul class="ticks cols">
+          <li>Kirim: seriya, muddat, narx, markirovka kodlari</li>
+          <li>Koʻchirish, hisobdan chiqarish, yetkazib beruvchiga qaytarish</li>
+          <li>Inventarizatsiya va farqlar</li>
+          <li>Ustama chegarasi bilan narx hisoblash</li>
+          <li>Savdo, yalpi foyda, minimal qoldiq hisobotlari</li>
+          <li>Ogohlantirishlar va harakatlar jurnali</li>
+          <li>Filial, saqlash joylari, kassalar, xodimlar</li>
+          <li>Tovar, qoldiq va cheklarni CSV ga eksport</li>
+        </ul>
+      </div>
+      <figure class="product-shot">
+        <div class="tabs" role="tablist" aria-label="M Med ekranlari">
+          <button role="tab" aria-selected="true" data-shot="mmed-bosh" data-cap="Bosh sahifa: tushum, cheklar soni, oʻrtacha chek va yalpi foyda — oldingi davr bilan solishtirib.">Bosh sahifa</button>
+          <button role="tab" aria-selected="false" data-shot="mmed-kirim" data-cap="Kirim hujjatlari: qoralama, oʻtkazilgan va bekor qilingan hujjatlar bir roʻyxatda.">Kirim</button>
+          <button role="tab" aria-selected="false" data-shot="mmed-qoldiq" data-cap="Qoldiq va narxlar: har bir partiya, uning muddati, joyi va narxi; muddati yaqinlari ajratib koʻrsatiladi.">Qoldiq</button>
+          <button role="tab" aria-selected="false" data-shot="mmed-tovarlar" data-cap="Tovarlar: MXIK, qadoq, retsept va markirovka belgilari; kartochka maʼlumotnomadan bir bosishda toʻldiriladi.">Tovarlar</button>
+        </div>
+        <div class="frame">
+          <div class="frame-bar"><i></i><i></i><i></i><span>M Med</span></div>
+          <img id="mmed-img" src="img/mmed-bosh.jpg" alt="M Med boshqaruv paneli ekrani" width="2160" height="1350" loading="lazy">
+        </div>
+        <figcaption id="mmed-cap">Bosh sahifa: tushum, cheklar soni, oʻrtacha chek va yalpi foyda — oldingi davr bilan solishtirib.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ AFZALLIKLAR ============================ -->
+<section class="sec">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Afzalliklar</p>
+      <h2>Kundalik ishda <span>seziladigan farq</span></h2>
+    </div>
+    <div class="grid6">
+      <article class="feat reveal"><svg class="ic"><use href="#i-wifi-off"/></svg><h3>Internetga bogʻliq emas</h3><p>Maʼlumot dorixonaning oʻzida yuritiladi. Aloqa uzilsa kassa sotishda davom etadi, tiklangach oʻzi sinxronlanadi.</p></article>
+      <article class="feat reveal"><svg class="ic"><use href="#i-clock"/></svg><h3>Muddat nazorati</h3><p>Har bir partiyaning yaroqlilik muddati koʻrinib turadi. Muddati oʻtgan dori sotilmaydi, yaqinlashayotgani oldindan koʻrsatiladi.</p></article>
+      <article class="feat reveal"><svg class="ic"><use href="#i-tag"/></svg><h3>Narx chegarasi</h3><p>Retseptli dorilarga ustama chegarasi va referent narx kirimning oʻzida tekshiriladi — ruxsat etilgandan yuqori narx qoʻyilmaydi.</p></article>
+      <article class="feat reveal"><svg class="ic"><use href="#i-book"/></svg><h3>Tayyor dorilar maʼlumotnomasi</h3><p>42 796 ta MXIK kodli dori: nomi, shakli, ishlab chiqaruvchisi. Tovar kartochkasi qoʻlda yozilmaydi — bir bosishda toʻladi.</p></article>
+      <article class="feat reveal"><svg class="ic"><use href="#i-shield"/></svg><h3>Kim nima qilgani koʻrinadi</h3><p>Har bir narx oʻzgarishi, hujjat va chek jurnalda qoladi. Qoldiq qoʻlda tahrirlanmaydi — faqat hujjat orqali oʻzgaradi.</p></article>
+      <article class="feat reveal"><svg class="ic"><use href="#i-chart"/></svg><h3>Raqamlar tayyor turadi</h3><p>Tushum, foyda, eng koʻp sotilgan dorilar, soatlar boʻyicha savdo, kam qolgan tovarlar — hisobot yigʻib oʻtirish shart emas.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ KIMLAR UCHUN ============================ -->
+<section class="sec sec-ink">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Kimlar uchun</p>
+      <h2>Har bir xodimga <span>oʻz ish joyi</span></h2>
+      <p>Har kim faqat oʻz ishiga kerakli boʻlimni koʻradi. Huquqlar rolga qarab beriladi.</p>
+    </div>
+    <div class="roles">
+      <div class="role reveal"><b>Egasi</b><p>Butun dorixona bir ekranda: tushum, foyda, qoldiq qiymati va ogohlantirishlar.</p></div>
+      <div class="role reveal"><b>Mudir</b><p>Narxlar, hujjatlar, xodimlar va kassalar nazorati.</p></div>
+      <div class="role reveal"><b>Provizor-kassir</b><p>Tez qidiruv, skaner, aniq toʻsiq va ogohlantirishlar bilan savdo.</p></div>
+      <div class="role reveal"><b>Omborchi</b><p>Kirim, koʻchirish, inventarizatsiya — narx va foydani koʻrmasdan.</p></div>
+      <div class="role reveal"><b>Buxgalter</b><p>Cheklar, hisobotlar va eksport.</p></div>
+      <div class="role reveal"><b>Kuzatuvchi</b><p>Faqat koʻrish huquqi — hech narsani oʻzgartira olmaydi.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ QANDAY ISHLAYDI ============================ -->
+<section class="sec" id="qanday">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Qanday ishlaydi</p>
+      <h2>Maʼlumotingiz <span>dorixonangizda qoladi</span></h2>
+      <p>Tizim uch qismdan iborat. Asosiy ish dorixona ichida kechadi, shuning uchun internet sifati savdoga taʼsir qilmaydi.</p>
+    </div>
+    <div class="flow reveal">
+      <div class="flow-node">
+        <div class="flow-ic"><svg class="ic"><use href="#i-monitor"/></svg></div>
+        <h3>POS Med kassasi</h3>
+        <p>Kassir kompyuterida. Chek printeri va skaner shu yerga ulanadi. Oʻz lokal bazasi bor.</p>
+      </div>
+      <div class="flow-link"><span>lokal tarmoq</span></div>
+      <div class="flow-node flow-main">
+        <div class="flow-ic"><svg class="ic"><use href="#i-server"/></svg></div>
+        <h3>Dorixona serveri + M Med</h3>
+        <p>Dorixonadagi bitta kompyuter. Tovar, qoldiq, hujjatlar va cheklar shu yerda saqlanadi; panel brauzerda ochiladi.</p>
+      </div>
+      <div class="flow-link flow-dash"><span>internet boʻlganda</span></div>
+      <div class="flow-node">
+        <div class="flow-ic"><svg class="ic"><use href="#i-cloud"/></svg></div>
+        <h3>Markaz</h3>
+        <p>Obuna va litsenziya, maʼlumotning zaxira nusxasi. Dorixonaning kundalik ishi unga bogʻliq emas.</p>
+      </div>
+    </div>
+
+    <div class="steps">
+      <div class="step reveal"><i>1</i><h3>Dorixona serveri sozlanadi</h3><p>Filial, saqlash joylari (savdo zali, ombor, sovutgich, karantin) va xodimlar kiritiladi.</p></div>
+      <div class="step reveal"><i>2</i><h3>Kassa faollashtiriladi</h3><p>Panelda bir martalik kod olinadi va kassaga kiritiladi — kassa serverga bogʻlanadi.</p></div>
+      <div class="step reveal"><i>3</i><h3>Tovar va qoldiq kiritiladi</h3><p>Kartochkalar maʼlumotnomadan toʻldiriladi, qoldiq kirim hujjati bilan kiritiladi.</p></div>
+      <div class="step reveal"><i>4</i><h3>Savdo boshlanadi</h3><p>Smena ochiladi. Har bir chek shu zahoti qoldiq va hisobotlarda aks etadi.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TAQQOSLASH ============================ -->
+<section class="sec sec-tint">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Taqqoslash</p>
+      <h2>Daftar va Excel bilan <span>solishtirganda</span></h2>
+    </div>
+    <div class="cmp-wrap reveal">
+      <table class="cmp">
+        <thead><tr><th></th><th>Daftar / Excel</th><th class="cmp-us">POS Med + M Med</th></tr></thead>
+        <tbody>
+          <tr><th>Muddati oʻtgan dori</th><td><svg class="ic no"><use href="#i-x"/></svg>Kassir oʻzi qarab turishi kerak</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Kassa sotishga qoʻymaydi</td></tr>
+          <tr><th>Markirovka kodi</th><td><svg class="ic no"><use href="#i-x"/></svg>Takror sotilgani bilinmaydi</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Har bir kod hisobda, takrori toʻsiladi</td></tr>
+          <tr><th>Narx chegarasi</th><td><svg class="ic no"><use href="#i-x"/></svg>Qoʻlda hisoblanadi</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Kirimda avtomatik tekshiriladi</td></tr>
+          <tr><th>Qoldiq</th><td><svg class="ic no"><use href="#i-x"/></svg>Inventarizatsiyada maʼlum boʻladi</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Partiya va joy boʻyicha har doim aniq</td></tr>
+          <tr><th>Kim nima qilgani</th><td><svg class="ic no"><use href="#i-x"/></svg>Aniqlash qiyin</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Harakatlar jurnalida</td></tr>
+          <tr><th>Foyda va hisobot</th><td><svg class="ic no"><use href="#i-x"/></svg>Oy oxirida, qoʻlda</td><td class="cmp-us"><svg class="ic yes"><use href="#i-check"/></svg>Har kuni, tayyor</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ HOLAT ============================ -->
+<section class="sec" id="holat">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Ochiq holat</p>
+      <h2>Hozir qayerdamiz — <span>bezaksiz</span></h2>
+      <p>Tizim ishlab chiqilmoqda. Nima ishlayotganini, nima sinovda ekanini va nima hali yoʻqligini yashirmaymiz.</p>
+    </div>
+    <div class="road">
+      <div class="road-col road-ok reveal">
+        <h3><span class="tag tag-ok">Tayyor</span> Ishlaydi va tekshirilgan</h3>
+        <ul>
+          <li>Kassa: savdo, qaytarish, smena, hisobotlar</li>
+          <li>Ombor hujjatlari va inventarizatsiya</li>
+          <li>Qoldiq, partiya, yaroqlilik muddati (FEFO)</li>
+          <li>Narx chegarasi va narx tarixi</li>
+          <li>Dorilar maʼlumotnomasi (42 796 MXIK)</li>
+          <li>Rollar, huquqlar, harakatlar jurnali</li>
+          <li>Chek printeri (58 mm) va 2D skaner</li>
+          <li>Aloqasiz ishlash va sinxronlash</li>
+        </ul>
+      </div>
+      <div class="road-col road-test reveal">
+        <h3><span class="tag tag-warn">Sinovda</span> Yozilgan, tashqi tizim bilan sinalmoqda</h3>
+        <ul>
+          <li>Asl Belgisi orqali markirovka kodini tekshirish</li>
+          <li>Elektron hisob-fakturani (Didox) kirimga aylantirish</li>
+          <li>Distribyutorlarga buyurtma: prays-listlar va Telegram</li>
+        </ul>
+      </div>
+      <div class="road-col road-plan reveal">
+        <h3><span class="tag tag-plan">Navbatda</span> Hali yoʻq</h3>
+        <ul>
+          <li>Fiskal modulni (fiskal maʼlumotlar operatori) ulash</li>
+          <li>Dasturni davlat reyestriga kiritish</li>
+          <li>Bank terminali va QR-toʻlov bilan toʻgʻridan-toʻgʻri ulanish</li>
+          <li>Elektron retseptni platformada tekshirish</li>
+          <li>Dorixona uchun oʻrnatuvchi dastur</li>
+          <li>Excel / 1C dan tovar bazasini koʻchirish</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout reveal">
+      <svg class="ic"><use href="#i-shield"/></svg>
+      <p><b>Muhim.</b> Fiskal modul ulanmaguncha tizim haqiqiy savdoda ishlatilmaydi: hozir u faqat namoyish va sinov rejimida koʻrsatiladi, cheklar «fiskal chek emas» deb belgilanadi.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ NARXLAR ============================ -->
+<section class="sec sec-tint" id="narxlar">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <p class="kicker">Narxlar</p>
+      <h2>Obuna asosida, <span>yashirin toʻlovlarsiz</span></h2>
+    </div>
+    <div class="price reveal">
+      <div class="price-main">
+        <h3>Tariflar tayyorlanmoqda</h3>
+        <p><span class="ph">[Tarif nomlari va oylik narxlar shu yerga yoziladi]</span></p>
+        <p class="muted">Tariflar kassalar va filiallar soniga hamda kerakli modullarga qarab farqlanadi.</p>
+        <a class="btn btn-accent" href="#aloqa">Narx boʻyicha bogʻlanish</a>
+      </div>
+      <ul class="price-list">
+        <li><svg class="ic"><use href="#i-check"/></svg><div><b>Maʼlumotingiz yopilmaydi</b><span>Obuna tugasa ham maʼlumotni koʻrish va eksport qilish ochiq qoladi.</span></div></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><div><b>Bosqichma-bosqich cheklov</b><span>Toʻlov kechiksa tizim birdan oʻchmaydi: avval ogohlantiradi.</span></div></li>
+        <li><svg class="ic"><use href="#i-check"/></svg><div><b>Zaxira nusxa</b><span>Dorixona maʼlumotining nusxasi markazda ham saqlanadi.</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ SAVOLLAR ============================ -->
+<section class="sec" id="savollar">
+  <div class="wrap narrow">
+    <div class="sec-head reveal">
+      <p class="kicker">Savol-javob</p>
+      <h2>Koʻp beriladigan <span>savollar</span></h2>
+    </div>
+    <div class="faq reveal">
+      <details open>
+        <summary>Internet oʻchib qolsa nima boʻladi?</summary>
+        <p>Savdo toʻxtamaydi. Kassa ham, dorixona serveri ham dorixonaning ichida ishlaydi. Kassa server bilan aloqasiz 48 soatgacha sotadi, aloqa tiklangach cheklar oʻzi yuboriladi.</p>
+      </details>
+      <details>
+        <summary>Tizimni hozir dorixonamda ishlatsam boʻladimi?</summary>
+        <p>Hozircha yoʻq. Fiskal modul hali ulanmagan, shuning uchun tizim faqat namoyish va sinov rejimida koʻrsatiladi. Qaysi qism qaysi bosqichda ekani <a href="#holat">«Holat»</a> boʻlimida yozilgan.</p>
+      </details>
+      <details>
+        <summary>Qanday jihoz kerak?</summary>
+        <p>Windows oʻrnatilgan kompyuter, USB chek printeri (ESC/POS, 58 yoki 80 mm) va klaviatura rejimida ishlaydigan 2D skaner. Boshqaruv paneli oddiy brauzerda ochiladi.</p>
+      </details>
+      <details>
+        <summary>Maʼlumotlarim qayerda saqlanadi?</summary>
+        <p>Dorixonangizdagi kompyuterda. Markazga faqat obuna holati, kuzatuv maʼlumoti va zaxira nusxa yuboriladi.</p>
+      </details>
+      <details>
+        <summary>Obuna tugab qolsa maʼlumotimni yoʻqotamanmi?</summary>
+        <p>Yoʻq. Cheklov bosqichma-bosqich qoʻllanadi, maʼlumotni koʻrish va eksport qilish esa hech qachon yopilmaydi.</p>
+      </details>
+      <details>
+        <summary>Tovarlarni qoʻlda kiritish kerakmi?</summary>
+        <p>Kartochkalar 42 796 ta dorili maʼlumotnomadan nom, MXIK yoki shtrix-kod boʻyicha topilib, bir bosishda toʻldiriladi. Mavjud bazani Excel yoki 1C dan koʻchirish — navbatdagi ishlar roʻyxatida.</p>
+      </details>
+      <details>
+        <summary>Bir nechta kassa va filial boʻlsa-chi?</summary>
+        <p>Bir dorixonada bir nechta kassa va saqlash joyi ishlaydi, filiallar ham yuritiladi. Har bir filialning oʻz aloqasiz serveri boʻlishi — hali rejada.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ BIZ HAQIMIZDA + ALOQA ============================ -->
+<section class="sec sec-ink" id="aloqa">
+  <div class="wrap contact">
+    <div class="contact-text reveal">
+      <p class="kicker">Biz haqimizda</p>
+      <h2>Namoyishni <span>birga koʻramiz</span></h2>
+      <p><span class="ph">[Kompaniya haqida 2–3 jumla: nomi, qachondan beri ishlaydi, jamoa, nima bilan shugʻullanadi]</span></p>
+      <p>Tizimni oʻz koʻzingiz bilan koʻrmoqchimisiz? Bogʻlaning — kassa va panelni namoyish maʼlumotlari bilan koʻrsatib beramiz, savollaringizga javob beramiz.</p>
+    </div>
+    <div class="contact-cards reveal">
+      <div class="ccard"><svg class="ic"><use href="#i-phone"/></svg><div><small>Telefon</small><b><span class="ph">[+998 __ ___ __ __]</span></b></div></div>
+      <div class="ccard"><svg class="ic"><use href="#i-send"/></svg><div><small>Telegram</small><b><span class="ph">[@manzil]</span></b></div></div>
+      <div class="ccard"><svg class="ic"><use href="#i-mail"/></svg><div><small>E-pochta</small><b><span class="ph">[pochta@domen.uz]</span></b></div></div>
+      <div class="ccard"><svg class="ic"><use href="#i-pin"/></svg><div><small>Manzil</small><b><span class="ph">[Shahar, koʻcha, uy]</span></b></div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <a class="logo" href="#top"><svg width="26" height="26"><use href="#logo-mark"/></svg><span>POS Med <i>+</i> M Med</span></a>
+    <nav aria-label="Pastki menyu">
+      <a href="#imkoniyatlar">Imkoniyatlar</a>
+      <a href="#mahsulotlar">Mahsulotlar</a>
+      <a href="#holat">Holat</a>
+      <a href="#narxlar">Narxlar</a>
+      <a href="#savollar">Savollar</a>
+      <a href="#aloqa">Aloqa</a>
+    </nav>
+    <p>© 2026 <span class="ph">[Kompaniya nomi]</span>. Ekran suratlaridagi dorixona, xodim va raqamlar — namoyish maʼlumotlari.</p>
+  </div>
+</footer>
+
+<script src="script.js" defer></script>
+</body>
+</html>

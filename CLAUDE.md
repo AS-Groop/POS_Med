@@ -93,6 +93,8 @@ docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMA
                   BUYURTMA (distribyutorlarga buyurtma, prays-list, Telegram bot: tahlil, arxitektura, qarorlar, sinov ro'yxati)
                   DIDOX (EHF: token markazda, shlyuz, kirish/olish/qabul qilish/rad etish oqimi, E-IMZO cheklovi, haqiqiy sinov ro'yxati)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
+site/             Tanishtiruv (marketing) sayti — POS Med + M Med, statik HTML/CSS/JS, yig'ishsiz; QORALAMA (kompaniya ma'lumoti va narxlar
+                  kutilmoqda). Mazmuni docs/STATUS.md ga mos bo'lishi shart — holat o'zgarsa saytning «Holat» bo'limini ham yangilang (site/README.md)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
                   sandbox-orders.mts — markaz (3119) + tugun (3029) xotirada: buyurtma zanjirini sinash;
                   dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
