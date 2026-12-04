@@ -275,6 +275,31 @@ h1, h2, h3 { font-family: var(--font-d); letter-spacing: -.02em; line-height: 1.
 .foot nav a:hover { color: #fff; }
 .foot p { grid-column: 1 / -1; padding-top: 22px; border-top: 1px solid rgba(230, 240, 238, .1); }
 
+/* oraliq chaqiriq */
+.band { background: linear-gradient(100deg, var(--ink-deep), var(--accent-hover)); color: var(--on-ink); padding: 56px 0; }
+.band-in { display: flex; align-items: center; justify-content: space-between; gap: 32px; }
+.band h2 { font-size: clamp(24px, 2.6vw, 34px); font-weight: 750; color: #fff; }
+.band p { margin-top: 10px; color: #c4d6d3; max-width: 36em; }
+
+/* ulanishlar */
+.ints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.int { display: flex; align-items: center; gap: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 20px 20px 22px; transition: border-color .2s, transform .2s; }
+.int:hover { border-color: var(--accent-line); transform: translateY(-2px); }
+.int > .ic { font-size: 22px; color: var(--accent); }
+.int > div { flex: 1; min-width: 0; }
+.int b { display: block; font-size: 16.5px; letter-spacing: -.005em; }
+.int span { display: block; color: var(--muted); font-size: 14px; line-height: 1.4; margin-top: 2px; }
+.int .tag { font-style: normal; flex: none; }
+
+/* qayerdan boshlaysiz */
+.starts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.start { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 34px 34px 32px; display: flex; flex-direction: column; align-items: flex-start; }
+.start h3 { font-size: 24px; font-weight: 730; margin-bottom: 12px; }
+.start p { color: var(--muted); margin-bottom: 22px; }
+.more { margin-top: auto; display: inline-flex; align-items: center; gap: 8px; font-weight: 650; text-decoration: none; color: var(--accent-hover); }
+.more .ic { transition: transform .2s; }
+.more:hover .ic { transform: translateX(4px); }
+
 /* paydo bo'lish */
 .js .reveal { opacity: 0; transform: translateY(22px); transition: opacity .6s cubic-bezier(.2, .7, .2, 1), transform .6s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--d, 0ms); }
 .js .reveal.in { opacity: 1; transform: none; }
@@ -289,7 +314,8 @@ h1, h2, h3 { font-family: var(--font-d); letter-spacing: -.02em; line-height: 1.
   .product, .product-rev { grid-template-columns: 1fr; gap: 32px; }
   .product-rev .product-text { order: 0; }
   .trio, .road { grid-template-columns: 1fr; }
-  .grid6, .roles { grid-template-columns: 1fr 1fr; }
+  .grid6, .roles, .ints { grid-template-columns: 1fr 1fr; }
+  .band-in { flex-direction: column; align-items: flex-start; }
   .flow { grid-template-columns: 1fr; }
   .flow-link { width: auto; height: 56px; }
   .flow-link span { top: 0; left: 62px; }
@@ -299,7 +325,7 @@ h1, h2, h3 { font-family: var(--font-d); letter-spacing: -.02em; line-height: 1.
   .price, .contact { grid-template-columns: 1fr; }
   .contact { gap: 40px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
   .burger { display: block; }
   .top-cta { display: none; }
   .menu { position: absolute; left: 0; right: 0; top: 68px; flex-direction: column; gap: 0; margin: 0; padding: 8px 24px 18px; background: var(--ink-deep); border-bottom: 1px solid rgba(230, 240, 238, .1); display: none; }
@@ -322,7 +348,8 @@ h1, h2, h3 { font-family: var(--font-d); letter-spacing: -.02em; line-height: 1.
   .facts > div + div { padding-left: 0; border-left: 0; }
   .facts > div:nth-child(even) { padding-left: 18px; border-left: 1px solid rgba(230, 240, 238, .12); }
   .facts > div:nth-child(n+3) { border-top: 1px solid rgba(230, 240, 238, .12); }
-  .grid6, .roles, .steps, .contact-cards, .ticks.cols { grid-template-columns: 1fr; }
+  .grid6, .roles, .ints, .starts, .steps, .contact-cards, .ticks.cols { grid-template-columns: 1fr; }
+  .start { padding: 26px 22px; }
   .trio-card, .feat, .road-col { padding: 26px 22px; }
   .price-main, .price-list { padding: 30px 24px; }
   .cmp th, .cmp td { padding: 14px 16px; font-size: 15px; }

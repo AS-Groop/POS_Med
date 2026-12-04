@@ -51,6 +51,30 @@ Hammasi to'ldirilgach: `index.html` boshidagi `<div class="draft-note">` blokini
 - Tashqi shrift, CDN, kuzatuv skripti yo'q. Matndagi tutuq belgilari tipografik: oʻ, gʻ (U+02BB) va ʼ (U+02BC).
 - `https://auditapteka.uz/` faqat bo'limlar tarkibi uchun namuna bo'lgan; matn, dizayn va brend o'zimizniki.
 
+## O'xshash saytlar tahlili (2026-12-04, Aziz so'rovi)
+
+Ko'rilgan: auditapteka.uz (dorixona dasturi, UZ), billz.io (chakana savdo kassasi, UZ), pioneerrx.com va primerx.io (dorixona
+dasturlari, AQSh), fom.uz (dorixonalar uchun prays-list platformasi, UZ). squareup.com dan faqat sarlavha o'qildi; efarma.ru va
+poster ochilmadi. Sahifalar matn sifatida o'qilgan — rang va rasmlar ko'rilmagan, xulosalar tuzilish va ishontirish usullari haqida.
+
+| Kuzatuv | Kimda | Bizda |
+|---|---|---|
+| Bosh qismda aniq va'da + ikki tugma (namoyish / ko'rish) | hammasida | bor |
+| Bosh qismda mahsulotning haqiqiy ekrani | kamchilikda (ko'pi bezak yoki foto) | bor — ustunligimiz |
+| Raqamlar qatori | auditapteka, billz, fom | bor, faqat tekshiriladigan raqamlar (mijozlar soni yo'q) |
+| Sahifa bo'ylab takrorlanadigan «namoyish» chaqirig'i | pioneerrx, primerx, billz | qo'shildi: mahsulotlardan keyingi oraliq blok |
+| Ulanishlar (integratsiyalar) ro'yxati | primerx, auditapteka | qo'shildi: «Ulanishlar va jihozlar», har birida haqiqiy holat belgisi |
+| Boshlang'ich holatga qarab ikki yo'l (daftardan / boshqa dasturdan) | billz | qo'shildi: «Qayerdan boshlaysiz?» |
+| Taqqoslash jadvali | auditapteka | bor (daftar/Excel bilan, raqobatchilar bilan emas) |
+| Savol-javob, joriy etish bosqichlari | auditapteka, primerx | bor |
+| Mijoz fikrlari, logotiplar, matbuot, sertifikatlar, mukofotlar | deyarli hammasida — eng kuchli ishontirish vositasi | **yo'q** — haqiqiy ma'lumot bo'lmaguncha qo'shilmaydi |
+| Ochiq narxlar yoki bepul sinov | billz, auditapteka | narxlar Azizdan kutilmoqda |
+| Video | billz, auditapteka, pioneerrx | tanishtiruv videosi bor (loyiha fayllarida), saytga qo'yilmagan — xosting hal bo'lgach |
+| «Tayyor / sinovda / navbatda» ochiq holat bo'limi | hech kimda | bor — bizning farqimiz; ishonch uchun mijoz fikrlari o'rnini qisman bosadi |
+
+Keyin qo'shishga arziydiganlar (ma'lumot paydo bo'lgach): birinchi sinov dorixonasi fikri, video, narx jadvali, hujjatlar (reyestr,
+guvohnoma) bo'limi.
+
 ## Suratlarni yangilash
 
 ```
