@@ -61,7 +61,7 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
   let calls = 0;
   const call = async <T = any>(method: string, url: string, body?: unknown, auth?: string): Promise<T> => {
     // Har bir so'rov o'z manzilidan: o'nlab tugun bir daqiqada ulanadi, IP bo'yicha urinishlar cheklovi esa namoyishda ham yoqiq.
-    const remoteAddress = `10.0.${calls >> 8}.${calls++ & 255}`;
+    const remoteAddress = url === '/setup' ? '127.0.0.1' : `10.0.${calls >> 8}.${calls++ & 255}`;
     const res = await hub.http.inject({ method: method as 'GET', url, payload: body as object, headers: auth ? { authorization: auth } : {}, remoteAddress });
     if (res.statusCode >= 300) throw new Error(`Namoyish ma'lumotini yuklashda xato: ${method} ${url} → ${res.body}`);
     return JSON.parse(res.body) as T;

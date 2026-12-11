@@ -1,7 +1,7 @@
 /** HTTP qatlami: ilova yig'ilishi, autentifikatsiya, xatolar, umumiy yordamchilar. */
 import cors from '@fastify/cors';
 import { SessionStore } from '@pos-med/db/sessions';
-import { type AttemptGuard, TRUST_PROXY, TooManyAttempts, attemptGuards } from '@pos-med/http';
+import { type AttemptGuard, EIMZO_ORIGINS, TRUST_PROXY, TooManyAttempts, attemptGuards, securityHeaders } from '@pos-med/http';
 import { PANEL_IDLE_MINUTES, type Permission, type Role, SESSION_MAX_HOURS, can } from '@pos-med/domain';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -176,6 +176,7 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
     // Veb-panel va kassa API ga /api prefiksi bilan ham murojaat qila oladi (panel shu serverdan berilganda).
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
+  securityHeaders(http, { connect: EIMZO_ORIGINS });
   await http.register(cors, { origin: config.corsOrigins });
   const guard = await attemptGuards(http);
 

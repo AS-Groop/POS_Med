@@ -14,9 +14,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from '@fastify/cors';
 import { type Db, type Queryable, json, migrate } from '@pos-med/db';
-import { decryptSecret, encryptSecret, randomActivationCode, randomToken, sha256, signToken, verifyToken } from '@pos-med/db/security';
+import { decryptSecret, encryptSecret, randomActivationCode, randomToken, secretEquals, sha256, signToken, verifyToken } from '@pos-med/db/security';
 import { SessionStore, sessionConfigFromEnv } from '@pos-med/db/sessions';
-import { TRUST_PROXY, TooManyAttempts, attemptGuards, loginFailurePause } from '@pos-med/http';
+import { TRUST_PROXY, TooManyAttempts, attemptGuards, corsOriginsFromEnv, isLocalRequest, loginFailurePause, securityHeaders } from '@pos-med/http';
 import { LOGIN_FAILED_MESSAGE, OPERATOR_IDLE_MINUTES, SESSION_MAX_HOURS, LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage, validatePassword } from '@pos-med/domain';
 import { canonicalJson, DUMMY_PASSWORD_HASH, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -37,6 +37,8 @@ export interface HubConfig {
   /** Harakatsizlik chegarasi; standart va eng katta qiymat — `OPERATOR_IDLE_MINUTES`. */
   sessionIdleSeconds?: number;
   corsOrigins: (string | RegExp)[] | true;
+  /** Birinchi sozlash kaliti (`HUB_SETUP_TOKEN`). Berilmasa `/setup` faqat shu kompyuterning o'zidan ishlaydi. */
+  setupToken?: string;
   logger?: boolean;
   now?: () => Date;
   /** HTTPS: sertifikat va maxfiy kalit (PEM). Berilmasa HTTP — u holda markaz teskari proksi (HTTPS) ortida ishlashi shart. */
@@ -153,6 +155,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     // Operator paneli API ga /api prefiksi bilan murojaat qiladi.
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
+  securityHeaders(http);
   await http.register(cors, { origin: config.corsOrigins });
   const guard = await attemptGuards(http);
 
@@ -220,7 +223,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   };
   const online = (lastSeenAt: Date | null) => Boolean(lastSeenAt && now().getTime() - lastSeenAt.getTime() <= ONLINE_WINDOW_MS);
 
-  http.get('/health', async () => ({ ok: true, version: HUB_VERSION, time: now().toISOString() }));
+  http.get('/health', async () => ({ ok: true, time: now().toISOString() }));
 
   /* ============================================================ operatorlar */
 
@@ -234,6 +237,10 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     checkPassword(body.password, body.login);
     const count = (await db.query<{ n: number }>('select count(*)::int as n from operators')).rows[0]!.n;
     if (count > 0) throw new HubError(403, 'SETUP_CLOSED', 'Tizim allaqachon sozlangan');
+    // Internetga ochilgan bo'sh markazni begona odam egallab olmasin (X11).
+    if (config.setupToken ? !secretEquals(req.headers['x-setup-token'], config.setupToken) : !isLocalRequest(req)) {
+      throw new HubError(403, 'SETUP_CLOSED', "Birinchi sozlash faqat server turgan kompyuterning o'zidan yoki sozlash kaliti (HUB_SETUP_TOKEN) bilan bajariladi");
+    }
     const row = (await db.query<{ id: string }>("insert into operators (login, full_name, password_hash, role) values ($1,$2,$3,'admin') returning id", [body.login, body.fullName, hashPassword(body.password)])).rows[0]!;
     return { id: row.id };
   });
@@ -272,7 +279,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
 
   http.get('/auth/me', async (req) => {
     const { sessionId: _sid, ...operator } = op(req);
-    return { operator, publicKey };
+    return { operator, publicKey, version: HUB_VERSION };
   });
 
   http.get('/operators', async (req) => {
@@ -642,7 +649,8 @@ export function hubConfigFromEnv(env: NodeJS.ProcessEnv = process.env): HubConfi
   if (!jwtSecret || jwtSecret.length < 32) throw new Error('JWT_SECRET kamida 32 belgi bo\'lishi kerak');
   if (!secretsKey || !/^[0-9a-f]{64}$/i.test(secretsKey)) throw new Error('SECRETS_KEY 64 ta hex belgi bo\'lishi kerak');
   return {
-    jwtSecret, secretsKey, ...sessionConfigFromEnv(env, OPERATOR_IDLE_MINUTES), corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [], logger: env.LOG !== 'off',
+    jwtSecret, secretsKey, ...sessionConfigFromEnv(env, OPERATOR_IDLE_MINUTES), corsOrigins: corsOriginsFromEnv(env.CORS_ORIGINS), logger: env.LOG !== 'off',
+    ...(env.HUB_SETUP_TOKEN ? { setupToken: env.HUB_SETUP_TOKEN } : {}),
     ...(env.HUB_PUBLIC_URL ? { publicUrl: env.HUB_PUBLIC_URL.replace(/\/+$/, '') } : {}),
   };
 }

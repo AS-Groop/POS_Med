@@ -475,7 +475,7 @@ export function TelegramPage(props: { operator: Operator }) {
                 <td className="small">{dateTimeUz(m.createdAt)}<div className="muted">{m.direction === 'in' ? '← kiruvchi' : '→ chiquvchi'}</div></td>
                 <td className="small">{m.contactName ?? `chat ${m.chatId}`}<div className="muted">{m.distributorName ?? ''}</div></td>
                 <td>
-                  <div style={{ whiteSpace: 'pre-wrap', maxWidth: 560 }} className="small" dangerouslySetInnerHTML={{ __html: sanitizeTelegramHtml(m.text) }} />
+                  <div style={{ whiteSpace: 'pre-wrap', maxWidth: 560 }} className="small">{telegramText(m.text)}</div>
                   {demo && m.direction === 'out' && m.buttons && <div className="row wrap" style={{ marginTop: 6 }}>{m.buttons.flat().map((b: any) => <button key={b.data} className="btn sm" disabled={busy} onClick={() => press(m.id, b.data)}>{b.text}</button>)}</div>}
                   {demo && m.direction === 'out' && m.kind === 'order' && <button className="btn sm" style={{ marginTop: 6 }} disabled={busy} onClick={() => reply(m.id)}>Javob yozish</button>}
                 </td>
@@ -490,10 +490,13 @@ export function TelegramPage(props: { operator: Operator }) {
   );
 }
 
-/** Bot xabari HTML (faqat <b>) — boshqa teglar matn bo'lib ko'rsatiladi. */
-function sanitizeTelegramHtml(text: string): string {
-  const escaped = text.replace(/&(?!(amp|lt|gt);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  return escaped.replace(/&lt;(\/?)b&gt;/g, '<$1b>');
+/** Bot xabari: faqat <b> qalin bo'ladi, boshqa hamma narsa oddiy matn (HTML hech qachon sahifaga qo'shilmaydi). */
+function telegramText(text: string) {
+  const plain = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  return text.split(/(<b>[\s\S]*?<\/b>)/).map((part, i) => {
+    const bold = /^<b>([\s\S]*)<\/b>$/.exec(part);
+    return bold ? <b key={i}>{plain(bold[1]!)}</b> : plain(part);
+  });
 }
 
 function TelegramSettingsDialog(props: { current: any; onClose: () => void }) {

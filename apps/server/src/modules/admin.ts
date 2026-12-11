@@ -1,7 +1,7 @@
 /** Kirish, tashkilot, filiallar, joylar, foydalanuvchilar, kassalar. */
 import { LOGIN_FAILED_MESSAGE, ROLES, type Role, registerSerial, validatePassword } from '@pos-med/domain';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '@pos-med/domain/node';
-import { loginFailurePause } from '@pos-med/http';
+import { isLocalRequest, loginFailurePause } from '@pos-med/http';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import {
@@ -21,6 +21,7 @@ import { loadSettings, resolveSettings, settingsPatchSchema } from '../settings.
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
+const SETUP_DENIED = "Birinchi sozlash faqat server turgan kompyuterning o'zidan yoki sozlash kaliti (SETUP_TOKEN) bilan bajariladi";
 const ACTIVATION_TTL_MINUTES = 30;
 
 const zLogin = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, 'Login 3-40 ta lotin harfi, raqam yoki . _ -');
@@ -35,8 +36,8 @@ export function registerAdminRoutes({ http, db, config, license, sessions, guard
 
   /* ------------------------------------------------------------ birinchi sozlash */
 
-  // Tizimda hali birorta tashkilot bo'lmaganda birinchi tashkilot va egasini yaratadi.
-  // Keyingi tashkilotlar uchun SETUP_TOKEN talab qilinadi (SaaS operatori ulaydi).
+  // Birinchi tashkilot va egasini yaratadi. SETUP_TOKEN berilgan bo'lsa har doim u talab qilinadi; berilmagan bo'lsa faqat
+  // birinchi tashkilot va faqat tugun turgan kompyuterning o'zidan (lokal tarmoqdagi boshqa qurilma egallab olmasin, X11).
   http.post('/setup', { onRequest: guard() }, async (req) => {
     const body = parse(
       z.object({
@@ -55,8 +56,8 @@ export function registerAdminRoutes({ http, db, config, license, sessions, guard
     if (pwError) throw badRequest('WEAK_PASSWORD', pwError);
     const existing = (await db.query<{ n: number }>('select count(*)::int as n from organizations')).rows[0]!.n;
     const setupToken = process.env.SETUP_TOKEN;
-    if (existing > 0 && (!setupToken || !secretEquals(req.headers['x-setup-token'], setupToken))) {
-      throw new ApiError(403, 'SETUP_CLOSED', 'Tizim allaqachon sozlangan');
+    if (setupToken ? !secretEquals(req.headers['x-setup-token'], setupToken) : existing > 0 || !isLocalRequest(req)) {
+      throw new ApiError(403, 'SETUP_CLOSED', existing > 0 ? 'Tizim allaqachon sozlangan' : SETUP_DENIED);
     }
     return db.tx(async (q) => {
       const org = (await q.query<{ id: string }>('insert into organizations (name, tin, vat_payer) values ($1, $2, $3) returning id', [body.orgName, body.tin, body.vatPayer])).rows[0]!;

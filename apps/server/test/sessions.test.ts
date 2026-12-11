@@ -27,7 +27,7 @@ describe.each(['tugun', 'markaz'] as const)('sessiyalar: %s', (name) => {
   // Har bir so'rov alohida manzildan: kirish urinishlari IP bo'yicha cheklangan (login-limits.test.ts).
   let requests = 0;
   const call = async (method: string, url: string, token?: string, body?: unknown, headers: Record<string, string> = {}) => {
-    const res = await http.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, remoteAddress: `10.0.0.${++requests}` });
+    const res = await http.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, remoteAddress: url === '/setup' ? '127.0.0.1' : `10.0.0.${++requests}` });
     return { status: res.statusCode, body: res.json() as any };
   };
   const login = async (who: { login: string; password: string }) => {

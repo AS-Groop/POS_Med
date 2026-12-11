@@ -6,5 +6,6 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react()],
   server: { host: '127.0.0.1', port: 5175, strictPort: true, proxy: { '/api': { target: process.env.HUB_URL ?? 'http://127.0.0.1:3100' } } },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // Source map ishchi yig'ishga qo'shilmaydi (X6): u dastur manbasini brauzerga beradi.
+  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false },
 });

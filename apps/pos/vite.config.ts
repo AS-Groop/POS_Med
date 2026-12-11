@@ -10,5 +10,6 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': { target: 'http://127.0.0.1:4310', changeOrigin: false } },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  // Source map ishchi yig'ishga qo'shilmaydi (X6): u dastur manbasini brauzerga beradi.
+  build: { outDir: 'dist', emptyOutDir: true, sourcemap: false },
 });

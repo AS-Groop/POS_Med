@@ -39,7 +39,7 @@ describe.each(['tugun', 'markaz'] as const)('kirish urinishlari: %s', (name) => 
   let token = '';
   let ip = 0;
   const post = async (url: string, payload: object, opts: { from?: string; headers?: Record<string, string> } = {}) => {
-    const res = await http.inject({ method: 'POST', url, payload, headers: opts.headers ?? {}, remoteAddress: opts.from ?? `10.1.0.${++ip}` });
+    const res = await http.inject({ method: 'POST', url, payload, headers: opts.headers ?? {}, remoteAddress: opts.from ?? (url === '/setup' ? '127.0.0.1' : `10.1.0.${++ip}`) });
     return { status: res.statusCode, body: res.json() as any, raw: res.body, headers: res.headers };
   };
   const auth = () => ({ authorization: `Bearer ${token}` });

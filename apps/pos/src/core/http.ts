@@ -10,6 +10,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { appendFileSync, existsSync } from 'node:fs';
 import fastifyStatic from '@fastify/static';
 import { type ReceiptType, SaleError } from '@pos-med/domain';
+import { securityHeaders } from '@pos-med/http';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Cart, type PosEngine, PosError } from './engine.ts';
@@ -45,6 +46,7 @@ export interface LocalApiOptions {
 export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyInstance> {
   const { engine, store } = options;
   const app = Fastify({ logger: false });
+  securityHeaders(app);
   const sessionToken = randomBytes(32).toString('base64url');
   const allowedHosts = new Set([`127.0.0.1:${options.port}`, `localhost:${options.port}`, '127.0.0.1:5174', 'localhost:5174']);
 
