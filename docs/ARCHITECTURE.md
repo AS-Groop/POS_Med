@@ -82,7 +82,9 @@ Miqdorlar baza birlikda: qadoq = `pack_size` ta birlik. 1 qadoq va 3 tabletka = 
 
 - Har bir so'rov `db.tenant(orgId, fn)` ichida: tranzaksiya ochiladi, `SET LOCAL ROLE pos_app`, `app.org_id` o'rnatiladi. Barcha jadvalda `org_id = app_org()` siyosati.
 - `pos_app` roli jurnallarni (`stock_movements`, `audit_log`, `price_history`, `pos_events`) o'zgartira yoki o'chira olmaydi; cheklarni o'chira olmaydi.
-- Foydalanuvchi: HS256 token (12 soat), har so'rovda foydalanuvchi faolligi va roli bazadan qayta o'qiladi. 5 ta xato urinishdan keyin 15 daqiqa blok.
+- Foydalanuvchi: HS256 token + serverdagi sessiya (`packages/db/src/sessions.ts`); har so'rovda sessiya, foydalanuvchi faolligi va roli bazadan o'qiladi.
+  Harakatsizlik: panel 30, operator 15 daqiqa; umumiy 8 soat. 5 ta xato urinishdan keyin 15 daqiqa blok, kirish va ulash yo'llarida IP bo'yicha cheklov.
+- HTTP himoyasi (`packages/http`): CSP va boshqa sarlavhalar, urinishlar cheklovi, CORS — tugun, markaz va kassa lokal API uchun umumiy.
 - Kassa: bir martalik faollashtirish kodi (30 daqiqa) → doimiy token; bazada faqat xeshi. Yangi kod berilsa eski token bekor bo'ladi.
 - Parollar: scrypt. Tashqi tokenlar: AES-256-GCM (`SECRETS_KEY`).
 - Kassaning lokal API si: faqat 127.0.0.1, `Host` tekshiruvi, `SameSite=Strict` sessiya cookie si — boshqa sayt brauzer orqali kassaga buyruq bera olmaydi.

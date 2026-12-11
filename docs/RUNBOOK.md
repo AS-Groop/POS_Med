@@ -77,14 +77,22 @@ Hali yo'q: o'rnatuvchi, Windows xizmati sifatida ishga tushirish, sertifikatni a
 ## Markaziy serverni joylashtirish (operator)
 
 `.env`: `DATABASE_URL`, `JWT_SECRET` (≥32 belgi), `SECRETS_KEY` (64 hex — litsenziya imzosining maxfiy kaliti shu bilan shifrlanadi; yo'qotilsa
-barcha tugunlarni qayta ulash kerak), `PORT` (3100), `CORS_ORIGINS`.
+barcha tugunlarni qayta ulash kerak), `PORT` (3100), `HUB_SETUP_TOKEN` (birinchi sozlash kaliti). Ixtiyoriy: `SESSION_IDLE_MINUTES` (standart va eng ko'pi 15),
+`TOKEN_TTL_SECONDS` (eng ko'pi 28800) — faqat kamaytiradi; `CORS_ORIGINS` — odatda bo'sh, faqat aniq `https://` manba (`*` yoki `http://` bo'lsa server ishga tushmaydi).
 
 ```
 pnpm --filter @pos-med/operator build
 pnpm --filter @pos-med/hub start       # migratsiyalar avtomatik; operator paneli shu manzilda
 ```
 
-Birinchi administrator: `POST /setup`. HTTPS shart — tugunlar internet orqali ulanadi va `https://` dan boshqa manzilga ulanmaydi:
+Birinchi administrator: `POST /setup` — `HUB_SETUP_TOKEN` berilgan bo'lsa `x-setup-token` sarlavhasi bilan, berilmagan bo'lsa faqat serverning o'zidan
+(`curl http://127.0.0.1:3100/setup ...`, proksi orqali emas). Parol kamida 10 belgi, login qatnashmasin.
+
+Teskari proksi **shu kompyuterda** tursin va `X-Forwarded-For`, `X-Forwarded-Proto` ni yuborsin (nginx: `proxy_set_header X-Forwarded-For
+$proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme;`; Caddy o'zi yuboradi). Aks holda hamma mijoz bitta IP bo'lib
+ko'rinadi va kirish cheklovi (10/daqiqa, 50/soat) hammaga birga tushadi.
+
+HTTPS shart — tugunlar internet orqali ulanadi va `https://` dan boshqa manzilga ulanmaydi:
 yoki `TLS_CERT_FILE` + `TLS_KEY_FILE` (PEM) bering (server o'zi HTTPS), yoki standart `HOST=127.0.0.1` da qoldirib oldiga teskari proksi
 (nginx/Caddy, Let's Encrypt) qo'ying. HTTPS siz tashqi manzilda tinglasa server ogohlantiradi. Bazani kunlik zaxiralang:
 unda to'lovlar tarixi, litsenziya kaliti va barcha dorixonalar nusxasi bor.
@@ -107,9 +115,12 @@ Markazda dorilar ma'lumotnomasi `apps/server/reference/` dan ishga tushishda yuk
 2. `.env.example` dan `.env` yarating: `DATABASE_URL`, `JWT_SECRET` (≥32 belgi), `SECRETS_KEY` (64 hex), `CORS_ORIGINS`.
    Muhit o'zgaruvchilarini jarayonga o'zingiz yuklaysiz (server `.env` ni o'zi o'qimaydi), masalan: `node --env-file=.env ...`.
 3. `pnpm --filter @pos-med/server start` — migratsiyalar avtomatik qo'llanadi. Faqat migratsiya: `pnpm --filter @pos-med/server migrate`.
-4. Birinchi tashkilot: `POST /setup`. Keyingilari uchun `SETUP_TOKEN` o'rnating va `x-setup-token` sarlavhasini yuboring.
+4. Birinchi tashkilot: `POST /setup` — server turgan kompyuterning o'zidan. Boshqa joydan yoki keyingi tashkilotlar uchun `SETUP_TOKEN` o'rnating va
+   `x-setup-token` sarlavhasini yuboring (berilgan bo'lsa birinchi marta ham talab qilinadi). Panel sessiyasi: `SESSION_IDLE_MINUTES` (eng ko'pi 30),
+   `TOKEN_TTL_SECONDS` (eng ko'pi 28800).
 5. Server oldiga HTTPS teskari proksi qo'ying; veb-panelni `pnpm --filter @pos-med/web build` → `apps/web/dist` statik fayllar sifatida bering va
-   `/api/*` ni serverga yo'naltiring (prefiksni olib tashlab).
+   `/api/*` ni serverga yo'naltiring (prefiksni olib tashlab). Sahifani proksi o'zi bersa, xavfsizlik sarlavhalarini (CSP, X-Frame-Options...) ham
+   proksida qo'shing — server ularni faqat o'z javobiga qo'yadi (`packages/http/src/headers.ts`).
 
 HOLAT: haqiqiy PostgreSQL da hali sinalmagan (testlar PGlite da). Birinchi ishga tushirishda `pnpm test` dagi oqimlarni qo'lda takrorlab ko'ring.
 
@@ -126,6 +137,10 @@ Qurilma kaliti `data/device.key.dpapi` da: kassa yadrosini doim bir xil Windows 
 ochilmaydi (kassa ishga tushmaydi, xabar aniq aytadi). `data/` papkasini boshqa kompyuterga ko'chirib bo'lmaydi — u yerda kassa qayta faollashtiriladi.
 Hozircha kassa lokal xizmat + brauzer oynasi sifatida ishlaydi (masalan Edge'ning ilova rejimi: `msedge --app=http://127.0.0.1:4310`).
 O'rnatuvchi va desktop qobig'i hali yo'q (STATUS.md).
+
+Panelga kirib bo'lmasa: xabar ataylab umumiy («Login yoki parol noto'g'ri yoki hisob vaqtincha bloklangan»). 5 ta xatodan keyin hisob 15 daqiqaga
+yopiladi — egasi buni audit jurnalida `login_locked` yozuvidan ko'radi; kutiladi yoki 15 daqiqadan keyin qayta uriniladi. «Juda ko'p urinish» (429) —
+shu IP dan urinishlar ko'p; xabardagi daqiqa kutiladi.
 
 Kassa bloklansa:
 - **Oflayn chegara** — internetni tiklang; sinxron muvaffaqiyatli bo'lgach blok o'zi ochiladi.

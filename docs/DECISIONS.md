@@ -153,7 +153,28 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
 54. **Telefon/planshet ishi kompyuter ko'rinishi va mavjud jarayonlarni o'zgartirmaydi** (Aziz talabi, 2026-12-11) — faqat ko'rinish, faqat kichik ekranda.
     Kassa yadrosi, tugun va markaz kodiga tegilmaydi. Tekshirish usuli: docs/DESIGN.md 8-bo'lim boshida.
 
+## 2026-12-11 — ekspertizaga tayyorgarlik: kirish va sessiya (Aziz: «1-6 bandni boshla»)
+
+55. **Sessiya serverda.** JWT faqat kim ekanini aytadi, `sid` esa bazadagi sessiyaga bog'laydi (`user_sessions`, `operator_sessions`); har so'rovda
+    tekshiriladi. Sabab: «Chiqish» dan keyin ishlaydigan token — ekspertizada eng ko'p uchraydigan topilma. Parolni o'zi almashtirgan odamning
+    joriy sessiyasi qoladi, qolganlari yopiladi. Vaqt bazaning soati bo'yicha (`now()`), jarayon soati emas.
+56. **Harakatsizlik: panel 30, operator 15 daqiqa, umumiy 8 soat; sozlama faqat kamaytiradi.** Panelning fon so'rovlari (`x-background: 1`) sessiyani
+    uzaytirmaydi. Kassada chiqarib yuborish emas, ekran qulfi (5–60 daqiqa, standart 15): savat saqlanadi, smena yopilmaydi.
+57. **CAPTCHA qo'llanmaydi** (Aziz qarori, 2026-12-11: «CAPTCHA shart emas»). O'rniga hisob bloki (5 xato → 15 daqiqa) va IP bo'yicha cheklov
+    (10/daqiqa, 50/soat). Bloklangan, yo'q va xato parolli hisob bir xil 401 oladi, shuning uchun foydalanuvchiga blok aytilmaydi — u audit
+    jurnalida (`login_locked`). `/pos/*` almashinuvi cheklanmaydi (7-qoida).
+58. **Namoyish parollari o'zgarmadi.** Ular loginga o'xshash, yangi qoida esa bunday parolni rad etadi. Qoidaga istisno qo'shilmadi: seed hisobni
+    tasodifiy parol bilan ochib, namoyish parolining xeshini bazaga o'zi yozadi (faqat `seed.ts`).
+59. **HTTP himoyasi alohida paketda** (`packages/http`): tugun, markaz va kassa lokal API bir xil sarlavha va cheklovdan foydalanadi.
+    `X-Forwarded-For` ga faqat shu kompyuterdagi proksidan ishoniladi, aks holda mijoz IP ni soxtalashtirib cheklovni chetlab o'tardi.
+60. **Birinchi `/setup` faqat shu kompyuterdan yoki kalit bilan** — markazda ham, tugunda ham (tugun lokal tarmoqda `0.0.0.0` da tinglaydi).
+61. **Huquq jadvali koddan olinadi.** Yo'llar `onRoute` dan, huquq haqiqiy javobdan aniqlanadi; jadval hujjati testda solishtiriladi.
+    Shu tekshiruv topgan kamchiliklar tuzatildi: hujjat yo'llarida sxema huquqdan oldin tekshirilardi; boshqa filial qoralamasini o'z
+    filialiga o'tkazib olish, boshqa filial cheki va ogohlantirishiga tegish mumkin edi.
+
 ## Azizdan kutilayotgan qarorlar
+
+- Operator paneli: ikki bosqichli kirish (TOTP) va alohida manzil + IP ro'yxati (XAVFSIZLIK.md X10) qachon qilinadi.
 
 - Kassa Android/iOS telefon yoki planshetda ham ishlashi kerakmi (hozir: sensorli monoblok va Windows planshet) — DECISIONS 52.
 

@@ -12,18 +12,22 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 - JSON. Summalar tiyinda (butun son), miqdor baza birlikda, sana `yyyy-MM-dd`, vaqt ISO 8601.
 - Foydalanuvchi: `Authorization: Bearer <token>`. Kassa: `Authorization: Register <token>`.
 - Xato: `{ "error": { "code", "message", "details"? } }`. 400 tekshiruv, 401 kirilmagan, 403 huquq yo'q, 404 topilmadi,
-  409 holat ziddiyati, 422 hujjatni o'tkazib bo'lmadi (`details.errors[]`), 423 kirish bloklangan.
+  409 holat ziddiyati, 422 hujjatni o'tkazib bo'lmadi (`details.errors[]`), 429 `TOO_MANY_REQUESTS` (bitta IP dan 10/daqiqa yoki 50/soat; `retry-after` sarlavhasi).
+- Sessiya serverda: token har so'rovda tekshiriladi; chiqish, parol/rol o'zgarishi yoki harakatsizlikdan (panel 30, operator 15 daqiqa; umumiy
+  8 soat) keyin 401. Odam harakatisiz fon so'rovi `x-background: 1` bilan yuboriladi — u sessiyani uzaytirmaydi.
+- Yo'l × rol jadvali (avtomatik): `docs/XAVFSIZLIK-ROLLAR.md`. Har bir javobda xavfsizlik sarlavhalari (CSP va b.), JSON javobda `cache-control: no-store`.
 - Veb-panel ishlab chiqishda `/api/...` orqali murojaat qiladi (Vite proksi prefiksni olib tashlaydi).
 
 ## Tugun (dorixonadagi server)
 
 | Yo'l | Huquq | Vazifa |
 |---|---|---|
-| `GET /health` | — | Holat |
-| `POST /setup` | birinchi marta ochiq; keyin `x-setup-token` | Tashkilot, filial, 3 ta joy va egasini yaratadi |
-| `POST /auth/login` | — | Token |
+| `GET /health` | — | Holat (`ok`, `time`; versiyasiz) |
+| `POST /setup` | `SETUP_TOKEN` berilgan bo'lsa `x-setup-token`; aks holda faqat birinchi marta va faqat shu kompyuterdan (403 `SETUP_CLOSED`) | Tashkilot, filial, 3 ta joy va egasini yaratadi |
+| `POST /auth/login` | — | Token. Login yo'q, parol xato, hisob o'chirilgan yoki bloklangan (5 xato → 15 daqiqa) — bir xil 401 `INVALID_CREDENTIALS`. IP cheklovi (429) `/setup`, `/pos/activate`, `/auth/change-password` da ham |
+| `POST /auth/logout` | kirgan | Sessiyani serverda yopadi |
 | `GET /auth/me` | kirgan | Foydalanuvchi, tashkilot, sozlamalar |
-| `POST /auth/change-password` | kirgan | Parolni almashtirish |
+| `POST /auth/change-password` | kirgan | Parolni almashtirish; boshqa sessiyalar yopiladi. Qisqa, loginli yoki oddiy parol — 400 `WEAK_PASSWORD` (foydalanuvchi yaratishda ham) |
 | `PATCH /org/settings` | `org.manage` | Qoidalar (narx, kassa, oflayn, kirim) |
 | `GET /branches` · `POST /branches` · `POST /locations` | kirgan · `org.manage` | Filiallar va joylar |
 | `GET/POST /users` · `PATCH /users/:id` | `org.manage` | Foydalanuvchilar |
@@ -45,7 +49,7 @@ Shartnoma manbasi — kod: har bir yo'lning kirish sxemasi (zod) `apps/server/sr
 | `POST /recalls` | `recall.manage` | Seriyani bloklash / blokni olish |
 | `GET /sales?from=&to=` · `GET /sales/:id` | `sales.read` | Cheklar |
 | `GET /reports/sales-summary` · `/profit` · `/low-stock` · `/controlled-journal` | `reports.read` | Hisobotlar |
-| `GET /dashboard` | `stock.read` | Qisqa ko'rsatkichlar (eski; panel endi `/dashboard/overview` ni ishlatadi) |
+| `GET /dashboard` | `stock.read` | Qisqa ko'rsatkichlar (eski; panel endi `/dashboard/overview` ni ishlatadi); `sales.read` bo'lmasa `today: null` |
 | `GET /dashboard/overview?days=7\|14\|30\|90&branchId=` | `stock.read` | Bosh sahifa: `stock`, `alerts`, `draftDocuments` har doim; `sales` (kunlar, jami va oldingi davr, bugun/kecha, to'lov turlari, hafta kuni×soat, kassirlar, top tovarlar, retseptli ulush, ochiq smenalar) — `sales.read` bo'lmasa `null`; `profit` va `stock.costValue` — `reports.read` + tarifda `reports` bo'lmasa `null`. Kunlar Toshkent vaqti bo'yicha |
 | `GET /alerts?open=` · `POST /alerts/:id/resolve` | `stock.read` / `stock.move` | Ogohlantirishlar |
 | `GET /audit?entity=&entityId=` | `audit.read` | Harakatlar jurnali |
@@ -138,8 +142,8 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 
 | Yo'l | Kim | Vazifa |
 |---|---|---|
-| `POST /setup` | birinchi marta ochiq | Birinchi administrator |
-| `POST /auth/login` · `GET /auth/me` | — · operator | Kirish; operator va litsenziya ochiq kaliti |
+| `POST /setup` | `HUB_SETUP_TOKEN` berilgan bo'lsa `x-setup-token`; aks holda faqat shu kompyuterdan; bir marta | Birinchi administrator |
+| `POST /auth/login` · `POST /auth/logout` · `GET /auth/me` | — · operator · operator | Kirish (tugundagi kabi bir xil 401 va 429; `/setup`, `/node/enroll` ham cheklangan), chiqish; operator, litsenziya ochiq kaliti va markaz versiyasi |
 | `GET/POST /operators` · `PATCH /operators/:id` | admin | Operatorlar |
 | `GET /plans` · `POST /plans` · `PUT /plans/:id` | operator · billing | Tariflar (narx, modullar, kassa/filial chegarasi) |
 | `GET /overview` | operator | Yig'ma holat va e'tibor talab qiladigan dorixonalar |

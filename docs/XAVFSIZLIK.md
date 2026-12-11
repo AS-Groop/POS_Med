@@ -87,7 +87,14 @@ bilan ochib ishlatish (eski versiya ma'lumotnomani qayta muhrlamaydi) keyingi ya
 4. **Obuna cheklovi** dasturiy: tugun kompyuteriga to'liq kirish huquqi bor odam uni aylanib o'tishi mumkin (STATUS.md).
 5. **Litsenziya ochiq kaliti** birinchi ulanishda qabul qilinadi (trust-on-first-use) — o'rnatuvchi chiqqach dastur bilan birga beriladi.
 6. **Lokal tarmoqda HTTPS ixtiyoriy**: sertifikat berilmasa kassa ↔ tugun va panel trafigi shifrlanmaydi (tugun ishga tushishda ogohlantiradi).
-7. **Panel tokeni** brauzerning `sessionStorage` ida; ikki bosqichli kirish yo'q (operatorlar uchun ham).
+7. **Panel tokeni** brauzerning `sessionStorage` ida. Token o'g'irlansa ham uzoq ishlamaydi: sessiya serverda yuritiladi, «Chiqish», parol yoki rol
+   o'zgarishi va harakatsizlik uni yopadi (6.1-jadval X1, X2); sahifaga begona skript tushishini CSP to'sadi. Ikki bosqichli kirish yo'q
+   (operatorlar uchun ham, X10).
+8. **Hisobni ataylab bloklash**: loginni bilgan odam 5 ta xato urinish bilan hisobni 15 daqiqaga yopib qo'ya oladi (bir IP dan takrorlash
+   cheklangan). Bu parol tanlashdan himoyaning narxi; bloklash jurnalda `login_locked` bo'lib ko'rinadi. Panelda ochiq sessiya yopilmaydi,
+   kassadagi kirish bundan mustaqil.
+9. **IP cheklovi jarayon xotirasida**: server qayta ishga tushsa nollanadi (hisob bloki bazada qoladi). Teskari proksi boshqa kompyuterda bo'lsa
+   hamma mijoz bitta IP bo'lib ko'rinadi — proksi shu kompyuterda turishi kerak (RUNBOOK.md).
 
 ## 4. Fiskal modul ulanganda (OFD shartnomasidan keyin) qilinadiganlar
 
@@ -109,7 +116,11 @@ bilan ochib ishlatish (eski versiya ma'lumotnomani qayta muhrlamaydi) keyingi ya
 | Kassa bloklari, kirish bloki, server vaqti, xavfsizlik hodisalari | `apps/pos/src/core/engine.ts` (`lockReason`, `login`, `checkSecurity`, `pull`) |
 | Tugunda xavfsizlik hodisasini qabul qilish (`POS_SECURITY`) | `apps/server/src/modules/pos.ts` |
 | HTTPS, markazga faqat https | `apps/server/src/node-main.ts`, `apps/server/src/uplink.ts` (`hubUrlProblem`), `apps/hub/src/main.ts` |
-| Testlar | `apps/pos/test/security.test.ts`, `apps/server/test/security.test.ts`, `packages/domain/test/keystore.test.ts` |
+| Server sessiyasi (X1, X2) | `packages/db/src/sessions.ts` |
+| IP bo'yicha urinishlar cheklovi, sarlavhalar (CSP...), CORS va lokal so'rov tekshiruvi | `packages/http/src` |
+| Parol talabi va oddiy parollar ro'yxati | `packages/domain/src/roles.ts`, `common-passwords.ts` |
+| Yo'l × rol jadvali | `apps/server/test/access-matrix.ts` → `docs/XAVFSIZLIK-ROLLAR.md` (`npx tsx scripts/rollar-jadvali.mts`) |
+| Testlar | `apps/server/test/{sessions,login-limits,headers,roles,static}.test.ts`, `apps/pos/test/idle.test.ts`, `apps/pos/test/security.test.ts`, `apps/server/test/security.test.ts`, `packages/domain/test/keystore.test.ts` |
 
 ## 6. Kiberxavfsizlik markazi ekspertizasi: tekshiruv tartibi va doimiy qoidalar
 
@@ -135,20 +146,20 @@ ajratish va faqat ishonchli IP manzillardan ruxsat berish.
 
 ### 6.1. Doimiy qoidalar (yangi kod yozilganda tekshiriladi)
 
-| # | Qoida | Bog'liq CWE |
-|---|---|---|
-| X1 | «Chiqish» serverda sessiyani bekor qiladi. Parol o'zgarsa, foydalanuvchi bloklansa yoki o'chirilsa — uning barcha sessiyalari bekor bo'ladi. Faqat brauzerdan tokenni o'chirish yetarli emas | 613 |
-| X2 | Har bir sessiyaning harakatsizlik muddati va umumiy chegarasi bor (panel ~30 daqiqa, operator ~15 daqiqa, umumiy ≤ 8 soat; kassada ekran qulfi). Qiymatlar sozlamada, chegaralar `packages/domain` da | 613 |
-| X3 | Har bir yangi API yo'li `requireUser(req, '<huquq>')` (tugun) yoki `op(req, ...rollar)` / `node(req)` (markaz) bilan boshlanadi; ochiq yo'llar ro'yxati qisqa va ataylab. Interfeysda tugmani yashirish huquq tekshiruvi emas. Yangi yo'l uchun rol bo'yicha 403 testi yoziladi | 862, 639 |
-| X4 | CORS ishchi rejimda bo'sh. `*`, `true` yoki `http://` manba ishchi rejimda qabul qilinmaydi | 942 |
-| X5 | Kirish, faollashtirish va ulash kodi yo'llarida: hisob bo'yicha blok + IP bo'yicha cheklov; bir necha xatodan keyin CAPTCHA (oflayn ishlaydigan). Yo'q hisob va bloklangan hisob bir xil javob oladi. Oddiy va standart parollar rad etiladi; namoyish parollari ishchi o'rnatishda bo'lmaydi | 307, 204, 521 |
-| X6 | Javoblarda ichki ma'lumot yo'q: stack, SQL xatosi, versiya, ichki yo'llar. Statik fayl beruvchida katalog ro'yxati yo'q, source map ishchi yig'ishda yo'q. Xavfsizlik sarlavhalari (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, HTTPS da HSTS) har bir javobda | 200, 1021 |
-| X7 | Kutubxonalar: `pnpm audit --prod` da yuqori va kritik zaiflik bo'lmasligi kerak; har relizdan oldin tekshiriladi | 1104 |
-| X8 | SQL faqat parametrli (`$1`), satrga qo'shib so'rov yozilmaydi. Tashqi jarayon (`spawn`) faqat qotirilgan buyruq va argumentlar bilan, foydalanuvchi matni buyruq qatoriga tushmaydi | 89, 78 |
-| X9 | Foydalanuvchi matni HTML sifatida chizilmaydi (`dangerouslySetInnerHTML` ishlatilmaydi). Yuklangan fayl xotirada, o'lcham cheklovi bilan o'qiladi va diskka bajariluvchi bo'lib yozilmaydi | 79, 434 |
-| X10 | Administrator (operator paneli) kirishi foydalanuvchi va tugun API sidan alohida manzilda, IP ro'yxati bilan; operatorlar uchun ikki bosqichli kirish | 284, 308 |
-| X11 | Birinchi sozlash yo'li (`/setup`) ishchi o'rnatishda maxfiy kalitsiz ochilmaydi | 306 |
-| X12 | Maxfiy kalit, token, parol repoda, jurnalda va javobda bo'lmaydi | 312, 532 |
+| # | Qoida | Bog'liq CWE | Holat (2026-12-11) |
+|---|---|---|---|
+| X1 | «Chiqish» serverda sessiyani bekor qiladi. Parol o'zgarsa, foydalanuvchi bloklansa yoki o'chirilsa — uning barcha sessiyalari bekor bo'ladi. Faqat brauzerdan tokenni o'chirish yetarli emas | 613 | **Bajarildi** (`224ba17`): `user_sessions` / `operator_sessions`, `packages/db/src/sessions.ts`, `POST /auth/logout`; `sessions.test.ts`. Kassa tokeni sessiya emas — panelda kassani o'chirish yoki yangi kod berish bilan bekor bo'ladi |
+| X2 | Har bir sessiyaning harakatsizlik muddati va umumiy chegarasi bor (panel ~30 daqiqa, operator ~15 daqiqa, umumiy ≤ 8 soat; kassada ekran qulfi). Qiymatlar sozlamada, chegaralar `packages/domain` da | 613 | **Bajarildi** (`9ce68dd`): panel 30, operator 15 daqiqa, umumiy 8 soat (faqat kamaytirish mumkin); kassa ekran qulfi 5–60 daqiqa (standart 15), savat saqlanadi; `sessions.test.ts`, `apps/pos/test/idle.test.ts` |
+| X3 | Har bir yangi API yo'li `requireUser(req, '<huquq>')` (tugun) yoki `op(req, ...rollar)` / `node(req)` (markaz) bilan boshlanadi; ochiq yo'llar ro'yxati qisqa va ataylab. Interfeysda tugmani yashirish huquq tekshiruvi emas. Yangi yo'l uchun rol bo'yicha 403 testi yoziladi | 862, 639 | **Bajarildi** (`4b5d5d2`): har bir yo'l × rol haqiqiy so'rov bilan sinaladi (`roles.test.ts`), jadval — `XAVFSIZLIK-ROLLAR.md`; yangi yo'l avtomatik tushadi. **Qisman:** filial chegarasi hujjat, chek, harakat va ogohlantirishlarda testlangan, hamma yo'l uchun avtomatik jadval yo'q |
+| X4 | CORS ishchi rejimda bo'sh. `*`, `true` yoki `http://` manba ishchi rejimda qabul qilinmaydi | 942 | **Bajarildi** (`7202745`): noto'g'ri `CORS_ORIGINS` bilan server ishga tushmaydi; `headers.test.ts` |
+| X5 | Kirish, faollashtirish va ulash kodi yo'llarida: hisob bo'yicha blok + IP bo'yicha cheklov (CAPTCHA ishlatilmaydi — Aziz qarori 2026-12-11). Yo'q hisob va bloklangan hisob bir xil javob oladi. Oddiy va standart parollar rad etiladi; namoyish parollari ishchi o'rnatishda bo'lmaydi | 307, 204, 521 | **Bajarildi** (`4d171da`): 5 xato → 15 daqiqa blok; IP bo'yicha 10/daqiqa va 50/soat (`packages/http`); bir xil 401 va bir xil javob vaqti; 640 ta oddiy parol va loginli parol rad etiladi; `login-limits.test.ts`. CAPTCHA yo'q — Aziz qarori (DECISIONS 57) |
+| X6 | Javoblarda ichki ma'lumot yo'q: stack, SQL xatosi, versiya, ichki yo'llar. Statik fayl beruvchida katalog ro'yxati yo'q, source map ishchi yig'ishda yo'q. Xavfsizlik sarlavhalari (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, HTTPS da HSTS) har bir javobda | 200, 1021 | **Bajarildi** (`7202745`): `packages/http/src/headers.ts` tugun, markaz va kassada; `/health` versiyasiz; `sourcemap: false`; `headers.test.ts`, `static.test.ts`. `style-src` da `'unsafe-inline'` qolgan (React `style` atributi) |
+| X7 | Kutubxonalar: `pnpm audit --prod` da yuqori va kritik zaiflik bo'lmasligi kerak; har relizdan oldin tekshiriladi | 1104 | **Bajarildi** (`19b26f4`): 2026-12-11 da `pnpm audit --prod` toza. Har relizdan oldin qayta ishga tushiriladi |
+| X8 | SQL faqat parametrli (`$1`), satrga qo'shib so'rov yozilmaydi. Tashqi jarayon (`spawn`) faqat qotirilgan buyruq va argumentlar bilan, foydalanuvchi matni buyruq qatoriga tushmaydi | 89, 78 | **Bajarildi** (2026-12-11 da kod ko'rib chiqildi, avtomatik test yo'q): SQL ga faqat kodda qotirilgan qismlar qo'shiladi; `spawn`/`execFile` faqat printer va DPAPI uchun, matn stdin orqali |
+| X9 | Foydalanuvchi matni HTML sifatida chizilmaydi (`dangerouslySetInnerHTML` ishlatilmaydi). Yuklangan fayl xotirada, o'lcham cheklovi bilan o'qiladi va diskka bajariluvchi bo'lib yozilmaydi | 79, 434 | **Bajarildi** (`7202745`): `dangerouslySetInnerHTML` qolmadi, Telegram matni React elementlari bilan; prays fayli xotirada, cheklov bilan o'qiladi (`apps/hub/src/xlsx.ts`) |
+| X10 | Administrator (operator paneli) kirishi foydalanuvchi va tugun API sidan alohida manzilda, IP ro'yxati bilan; operatorlar uchun ikki bosqichli kirish | 284, 308 | **Yo'q**: alohida manzil va IP ro'yxati joylashtirishda (proksi), ikki bosqichli kirish kodda — ikkalasi Aziz qarorini kutadi |
+| X11 | Birinchi sozlash yo'li (`/setup`) ishchi o'rnatishda maxfiy kalitsiz ochilmaydi | 306 | **Bajarildi** (`7202745`): `HUB_SETUP_TOKEN` (markaz) / `SETUP_TOKEN` (tugun) berilsa har doim talab qilinadi, berilmasa faqat shu kompyuterdan; `headers.test.ts` |
+| X12 | Maxfiy kalit, token, parol repoda, jurnalda va javobda bo'lmaydi | 312, 532 | **Qisman**: kalitlar DPAPI yoki shifrlangan holda, javob va jurnalga chiqmaydi (kod ko'rib chiqilgan); repo tarixini maxfiy kalitga avtomatik skanlash yo'q |
 
 ### 6.2. Ekspertizaga tayyorgarlik ro'yxati
 

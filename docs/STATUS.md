@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 211 ta test (21 fayl; 2026-12-11 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (10 paket), 273 ta test (27 fayl; 2026-12-11 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -59,6 +59,7 @@ tekshirildi (avval "qo'lda sinalmagan" deb belgilangan operator paneli va boshqa
 |---|---|
 | Sxema, RLS (ko'p tashkilot), migratsiya | Tayyor |
 | Kirish (parol xeshi, blokirovka), rollar, foydalanuvchilar, filial/joy/kassa, faollashtirish kodi | Tayyor |
+| Ekspertizaga tayyorgarlik (tugun, markaz, kassa): server sessiyasi va chiqish, harakatsizlik, IP cheklovi, bir xil 401, oddiy parollar, CSP va sarlavhalar, CORS, `/setup` kaliti, yo'l × rol jadvali | Tayyor (test bilan, 2026-12-11; panellar va kassa CSP bilan brauzerda ochib ko'rilgan). Holat jadvali: `docs/XAVFSIZLIK.md` 6.1. Haqiqiy HTTPS/proksi ortida va OWASP ZAP bilan hali tekshirilmagan |
 | Tovar, shtrix-kod, kontragent ma'lumotnomalari | Tayyor. Kartochkalar har tashkilotniki. Kartochkada «Birlik nomi» ro'yxatdan tanlanadi (2026-11-29, Aziz so'rovi): 25 ta standart birlik (`packages/domain/src/units.ts`, dorilar ma'lumotnomasida eng ko'p uchraydiganlari) + dorixonada avval qo'lda kiritilganlar; ro'yxatda yo'q birlik «Boshqa (qo'lda yozish)…» orqali yoziladi. Bazada birlik erkin matn bo'lib qoldi (1–30 belgi) — eski qiymatlar o'zgarmaydi. Kassa va hujjatlar birlikni faqat ko'rsatadi |
 | Dorilar ma'lumotnomasi (umumiy, `drug_catalog`): 42 796 MXIK, shundan 16 527 tasi Davlat reyestri bilan tasdiqlangan, 19 380 tasida shtrix-kod | Tayyor (2026-11-29, haqiqiy fayl bilan test). Ishga tushishda fayldan yuklanadi; qidiruv `GET /drug-catalog` (lotin/kirill farqsiz); «Tovarlar» sahifasi qidiruvida kartochkasi yo'q dorilar ham chiqadi; qidiruvga qadoqdagi markirovka kodini skanerlash ham mumkin (undagi GTIN bo'yicha, `gtinFromScan`). Manbalar 2026-10-22 / 2026-11-29 holatida; narx, qadoq kodi va tibbiy buyumlar yo'q. Batafsil: `docs/DORILAR-MALUMOTNOMASI.md` |
 | Kirim: qo'lda, narx va markirovka tekshiruvi, o'tkazish, bekor qilish | Tayyor |
@@ -174,7 +175,7 @@ yakuniy «Saqlash» bosilmagan — bu amallar server testlarida tekshirilgan.
 - Kassa va tugun bazasi fayllarining o'zi shifrlanmagan (kalitlar DPAPI da, token shifrlangan); o'rnatishda BitLocker talab qilinadi. To'liq baza shifrlash — SQLCipher qo'llaydigan drayver bilan, desktop qobig'i bosqichida (DECISIONS.md 31).
 - Kassa ma'lumotlar papkasi yangi versiyada ochilgach (u bazani imzolaydi) eski versiya bilan ishlatilsa, keyingi yangi versiya `TAMPERED` beradi.
 - Fiskal modul bekor qilgan chekda bazada bo'lmagan (noma'lum) markirovka kodi "omborda" holatiga qaytishi mumkin (`revertCodes`).
-- Veb-panel tokeni `sessionStorage` da; ikki bosqichli kirish yo'q.
+- Veb-panel tokeni `sessionStorage` da (sessiya serverda yopiladi); ikki bosqichli kirish yo'q.
 - `pnpm demo:server` faqat namoyish uchun: PGlite bitta ulanishli, ishchi yuk uchun emas.
 - Ishga tushirish `tsx` orqali (manba koddan); ishchi muhit uchun yig'ilgan to'plam tayyorlanmagan.
 

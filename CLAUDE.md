@@ -69,7 +69,9 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    bo'yicha qora va oq quti usulida tekshiriladi. Yangi API yo'li, kirish yoki sessiya, fayl yuklash, tashqi jarayon, HTML chizish yoki yangi
    kutubxona qo'shilganda shu jadval bo'yicha tekshiring: chiqish serverda sessiyani bekor qiladi, sessiya harakatsizlikda tugaydi, har bir yo'l
    huquq bilan boshlanadi (403 testi bilan), CORS ishchi rejimda bo'sh, kirishda hisob va IP bo'yicha cheklov, javobda ichki ma'lumot yo'q,
-   `pnpm audit --prod` da yuqori/kritik yo'q.
+   `pnpm audit --prod` da yuqori/kritik yo'q. Yangi yo'l yoki o'zgargan huquqdan keyin `npx tsx scripts/rollar-jadvali.mts` ni ishga tushiring
+   (`docs/XAVFSIZLIK-ROLLAR.md` yangilanadi, `roles.test.ts` solishtiradi); huquq tekshiruvi sxemadan OLDIN. Kirishsiz yo'l — `attemptGuards` himoyasi
+   bilan va `OPEN_ROUTES` ro'yxatida. Paneldagi fon so'rovi `poll` (`x-background`) orqali. Inline skript yozmang — CSP bloklaydi. CAPTCHA ishlatilmaydi (Aziz qarori).
 
 ## Tuzilma
 
@@ -79,7 +81,8 @@ packages/domain   Sof biznes-qoidalar (brauzer + Node). Kassa ham, tugun ham, ma
                   security (versiya, kassa seriya raqami, kirish bloki, server vaqti bilan farq)
                   node.ts — faqat Node: parol xeshi (scrypt), canonicalJson, HMAC, litsenziya imzosi, keystore (kalitlar Windows DPAPI da)   (import '@pos-med/domain/node')
 packages/fiscal   Fiskal modul chegarasi: interfeys + Unconfigured (rad etadi) + Test (fiskal emas deb belgilaydi) + fiscalLock (nosoz/xotira/48 soat blok, bitta modul — fiscalBindingLock, validateFiscalRequest)
-packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security')
+packages/db       Baza qatlami (pg va PGlite, migratsiya) va xavfsizlik yordamchilari ('@pos-med/db/security'), server sessiyalari ('@pos-med/db/sessions')
+packages/http     HTTP himoyasi (tugun, markaz, kassa lokal API): IP bo'yicha urinishlar cheklovi, xavfsizlik sarlavhalari (CSP), CORS va lokal so'rov tekshiruvi
 packages/ui       Umumiy CSS (base.css: rang tokenlari, komponentlar, panel qobig'i — yon menyu) va kichik React komponentlar (Modal, Field, MoneyInput, toast)
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
                   src/edo/* (Didox — faqat markaz orqali), src/orders/hub.ts + src/modules/orders.ts (distribyutorlarga buyurtma), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
@@ -103,6 +106,7 @@ site/             Tanishtiruv (marketing) sayti — POS Med + M Med, statik HTML
                   kutilmoqda). Mazmuni docs/STATUS.md ga mos bo'lishi shart — holat o'zgarsa saytning «Holat» bo'limini ham yangilang (site/README.md)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
                   sandbox-orders.mts — markaz (3119) + tugun (3029) xotirada: buyurtma zanjirini sinash;
+                  rollar-jadvali.mts — yo'l × rol jadvalini (docs/XAVFSIZLIK-ROLLAR.md) haqiqiy javoblardan qayta yaratadi;
                   mobil-tekshiruv.mjs — kassa va panelni 5 xil telefon/planshet ekranida tekshiradi (tartibi: docs/RUNBOOK.md);
                   dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
                   screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
