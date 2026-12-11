@@ -3,6 +3,7 @@
  * Ranglar web.css dagi --viz-* tokenlaridan; matn hech qachon seriya rangida emas (o'qilishi uchun).
  * Har bir grafikda sichqoncha bilan qiymat ko'rinadi (tooltip).
  */
+import { isTouch } from '@pos-med/ui';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /* ------------------------------------------------------------------ formatlar */
@@ -275,7 +276,7 @@ export function Heatmap(props: { cells: { dow: number; hour: number; count: numb
       </div>
       <div className="row spread small" style={{ marginTop: 10, minHeight: 20 }}>
         <span className="muted">
-          {hover ? <><b style={{ color: 'var(--text)' }}>{WEEKDAYS_FULL[hover.dow - 1]}, {hover.hour}:00–{hover.hour + 1}:00</b> — {h?.count ?? 0} ta chek · {props.format(h?.net ?? 0)}</> : 'Katakni tanlang: hafta kuni va soat bo\'yicha cheklar soni'}
+          {hover ? <><b style={{ color: 'var(--text)' }}>{WEEKDAYS_FULL[hover.dow - 1]}, {hover.hour}:00–{hover.hour + 1}:00</b> — {h?.count ?? 0} ta chek · {props.format(h?.net ?? 0)}</> : `${isTouch() ? 'Katakni tanlang' : 'Katakka olib boring'}: hafta kuni va soat bo'yicha cheklar soni`}
         </span>
         <span className="row" style={{ gap: 4 }}>
           <span className="muted">kam</span>

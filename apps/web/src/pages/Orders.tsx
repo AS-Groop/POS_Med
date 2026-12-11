@@ -217,7 +217,7 @@ function StockList(props: { branchId: string; distributors: Distributor[]; cart:
   return (
     <div className="stack">
       <div className="row wrap">
-        <input className="input w-search" placeholder="Ro'yxatdan qidirish" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="input w-search" style={{ ['--w' as string]: '300px' }} placeholder="Ro'yxatdan qidirish" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <label className="check"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Faqat kam qolganlar ({lowCount})</label>
         <button className="btn" disabled={busy || !needs} onClick={pickAllCheapest} title="Buyurtma miqdori belgilangan barcha tovarlar eng arzon distribyutorlarga bo'linadi">Eng arzonlarini savatga</button>
         {busy && <span className="small muted">Yuklanmoqda…</span>}
@@ -361,7 +361,7 @@ function PriceCatalog(props: { branchId: string; cart: CartLine[]; add: (o: Offe
   return (
     <div className="stack">
       <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void load(q, 1); }}>
-        <input className="input w-search" autoFocus={!isTouch()} placeholder="Dori nomi yoki skaner (shtrix-kod / markirovka kodi)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input w-search" style={{ ['--w' as string]: '380px' }} autoFocus={!isTouch()} placeholder="Dori nomi yoki skaner (shtrix-kod / markirovka kodi)" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn primary" disabled={busy}>Qidirish</button>
         {q && <button type="button" className="btn" disabled={busy} onClick={() => { setQ(''); void load('', 1); }}>Hammasi</button>}
         <span className="small muted">{total !== null ? `${total} ta dori${scanned ? ` · shtrix-kod ${scanned}` : ''}` : ''}</span>

@@ -438,7 +438,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       className="input"
       autoFocus={!isTouch()}
       enterKeyHint="search"
-      autoComplete="off"
+      autoComplete={phone ? 'off' : undefined}
       placeholder={phone ? 'Dori nomi yoki skaner' : `Skanerlang yoki nom / MNN bo'yicha qidiring${isTouch() ? '' : '  (F2)'}`}
       value={query}
       onChange={(e) => { setQuery(e.target.value); setPane('catalog'); }}
@@ -454,7 +454,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
       : <span className="muted">Qoldiq yo'q <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(p.id)} onClick={recordAsked(p.id, { productId: p.id, name: p.tradeName })}>{asked.has(p.id) ? 'Yozildi' : "So'raldi"}</button></span>);
   const emptyNote = (
-    <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. ' + (phone ? '«Menyu → Server bilan sinxronlash» ni bosing.' : '«Sinxronlash» ni bosing.') : 'Yuklanmoqda…'}
+    <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. ' + (phone ? '«Menyu → Server bilan sinxronlash» ni bosing.' : '«Kassa → Server bilan sinxronlash» ni bosing.') : 'Yuklanmoqda…'}
       {searching && query.trim().length >= 3 && reference.length === 0 && (
         <div style={{ marginTop: 8 }}>
           <button className="btn sm" disabled={asked.has(`q:${query.trim().toLowerCase()}`)} onClick={recordAsked(`q:${query.trim().toLowerCase()}`, { name: query.trim() })}>
@@ -660,7 +660,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
         <PaymentDialog total={quote.total} connections={status.payments ?? null} onClose={closeDialog} onPaid={async (payments, correction) => {
           const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments, correction });
           clearCart();
-          setQuery('');
+          if (phone) setQuery(''); // telefonda «Yangi sotuv» bo'sh ro'yxatdan boshlanadi; keng ekranda qidiruv avvalgidek qoladi
           setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print, done: { title: 'Chek urildi', total: quote.total, change: payments.reduce((a, p) => a + p.amount, 0) - quote.total, test: status.fiscal.ready && status.fiscal.mode === 'test' } } });
           void afterChange();
         }} />

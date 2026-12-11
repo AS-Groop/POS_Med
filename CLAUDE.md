@@ -136,6 +136,7 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 - Smena hisobotining bosma shakli (`renderShiftReport`) har doim "ICHKI HISOBOT - FISKAL HUJJAT EMAS" deb belgilanadi (2-qoida).
 - Har bir yangi qoida uchun test: domen qoidasi → `packages/domain/test`, server oqimi → `apps/server/test`, kassa → `apps/pos/test`.
 - Ko'rinish: rang va o'lchamni kodga qotirmang — `packages/ui/src/base.css` tokenlari (`var(--accent)`, `var(--surface-2)`...) va tayyor klasslar; qoidalar `docs/DESIGN.md` da.
+  Telefon/planshet uchun o'zgarish kompyuter ko'rinishi va jarayonlarga tegmaydi (Aziz talabi, 2026-12-11; DECISIONS 54).
   Telefon va planshet: yangi sahifa, oyna va jadval ular bilan ham ishlashi shart — `docs/DESIGN.md` 8-bo'lim (`packages/ui/src/responsive.ts`:
   jadval kartochkaga o'zi aylanadi, `thead` bo'lsin; `autoFocus={!isTouch()}`; kenglikni qotirmang). Tekshirish: `scripts/mobil-tekshiruv.mjs`.
   Panel qobig'i (`.shell`, `.nav`, `.main`, `.tabs`) boshqaruv va operator panellari uchun umumiy — base.css da; operator.css faqat yon menyu rangini almashtiradi.

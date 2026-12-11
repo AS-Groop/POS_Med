@@ -221,7 +221,7 @@ export function Dashboard(props: { session: Session }) {
                   {sales.openShifts.map((sh: any) => (
                     <div key={sh.id} className="row spread nowrap">
                       <div><b>{sh.registerName}</b><div className="small muted">{sh.cashierName} · {dateTimeUz(sh.openedAt)} dan</div></div>
-                      <div className="num" style={{ whiteSpace: 'nowrap' }}><b>{money(nb(sh.net))}</b><div className="small muted">{sh.saleCount} ta chek</div></div>
+                      <div className="num shift-net"><b>{money(nb(sh.net))}</b><div className="small muted">{sh.saleCount} ta chek</div></div>
                     </div>
                   ))}
                 </div>

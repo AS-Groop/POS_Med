@@ -150,6 +150,8 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
 53. **Telefondagi kassa — alohida tartib, lekin bitta mantiq** (Aziz talabi, 2026-12-11: «juda qulay, sodda, ideal»). Kompyuter ekranini siqish o'rniga
     `phone.tsx` da bosqichma-bosqich yo'l: dori → savat → to'lov → tayyor. Savat va sotuv holati `Workplace` da qoladi, shuning uchun qoidalar
     (to'siqlar, retsept, markirovka, tuzatuvchi chek, qaytarishda F.I.O.) ikkala ko'rinishda aynan bir xil. Tartib: docs/DESIGN.md 8.1.
+54. **Telefon/planshet ishi kompyuter ko'rinishi va mavjud jarayonlarni o'zgartirmaydi** (Aziz talabi, 2026-12-11) — faqat ko'rinish, faqat kichik ekranda.
+    Kassa yadrosi, tugun va markaz kodiga tegilmaydi. Tekshirish usuli: docs/DESIGN.md 8-bo'lim boshida.
 
 ## Azizdan kutilayotgan qarorlar
 

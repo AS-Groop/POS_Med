@@ -327,7 +327,7 @@
 }
 
 /* Sensorli ekran: o'lchamidan qat'i nazar barmoq uchun yetarli nishon */
-@media (pointer: coarse) {
+@media (pointer: coarse) and (max-width: 1280px) {
   .chip { padding: 9px 14px; }
   .seg button { min-height: 40px; }
   .menu-btn { min-height: 40px; }

@@ -8,8 +8,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { CartLine, ProductView, Quote, QuotedLine } from './api.ts';
 import type { MenuItem } from './menus.tsx';
 
-/** Telefon: tik (≤ 640px) yoki yotqizilgan (balandligi ≤ 500px). */
-export const PHONE_UI = `${PHONE}, (max-height: 500px)`;
+/** Telefon: tik (≤ 640px) yoki yotqizilgan (sensorli, balandligi ≤ 500px). */
+export const PHONE_UI = `${PHONE}, (max-height: 500px) and (pointer: coarse)`;
 
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h16',

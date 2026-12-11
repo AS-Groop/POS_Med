@@ -81,7 +81,6 @@ a.tile.link:hover { border-color: var(--accent-line); background: var(--surface-
 .price-range { white-space: nowrap; }
 .price-min { background: var(--ok-soft); color: var(--ok); font-weight: 700; padding: 1px 6px; border-radius: 5px; }
 .price-max { background: var(--warn-soft); color: var(--warn); font-weight: 700; padding: 1px 6px; border-radius: 5px; }
-.price-min, .price-max, .price-diff { white-space: nowrap; }
 .price-diff { color: var(--danger); font-weight: 600; margin-left: 6px; }
 div.price-diff { margin-left: 0; }
 .price-chip { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 5px; font-variant-numeric: tabular-nums; }
@@ -89,9 +88,11 @@ div.price-diff { margin-left: 0; }
 .audit-data { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .tabbar { display: none; }
-.doc-dock { display: contents; }
-.doc-dock .primary { order: 2; }
-.doc-dock ~ .btn.danger { order: 3; }
+
+@media (max-width: 1024px) {
+  .price-min, .price-max, .price-diff, .shift-net { white-space: nowrap; }
+  .units-input { flex-wrap: wrap; }
+}
 
 /* Telefon (umumiy qoidalar — base.css oxirida; fayl oxirida turishi shart) */
 @media (max-width: 640px) {
@@ -123,7 +124,7 @@ div.price-diff { margin-left: 0; }
   .page-head > h1 { display: none; }
   .page-head:has(> h1:only-child) { margin: 0; }
 }
-@media (pointer: coarse) {
+@media (pointer: coarse) and (max-width: 1280px) {
   .segmented button { height: 42px; }
   .segmented.sm button { height: 38px; }
   .viz-heat-cell { height: 26px; }

@@ -98,6 +98,10 @@ tartibini o'zgartirmang.
 Yangi sahifa, oyna yoki jadval telefon va planshetda ham ishlashi SHART. Qoidalarning ko'pi umumiy CSS da — alohida kod yozmasdan ishlaydi;
 o'zgarishdan keyin `scripts/mobil-tekshiruv.mjs` ni yuriting (tartibi: `docs/RUNBOOK.md`, «Telefon va planshet tekshiruvi»).
 
+**Kompyuter ko'rinishi va jarayonlar o'zgarmaydi** (Aziz talabi, 2026-12-11). Telefon/planshet ishi faqat `@media` ichida, `useMedia(...)` yoki
+`isTouch()` shartida yoziladi; umumiy klass, matn, tugmalar tartibi va xatti-harakatga tegilmaydi. Katta o'zgarishda eski va yangi yig'ma
+1440 / 1280 / 1120px va sensorli 1366px da piksel bo'yicha solishtiriladi — farq faqat ma'lumotda (vaqt, jurnal) bo'lishi mumkin.
+
 **Chegaralar** (CSS `@media` va `packages/ui/src/responsive.ts` dagi `PHONE` / `COMPACT` / `TOUCH` bir xil bo'lishi kerak):
 
 | Chegara | Nima o'zgaradi |
@@ -106,8 +110,8 @@ o'zgarishdan keyin `scripts/mobil-tekshiruv.mjs` ni yuriting (tartibi: `docs/RUN
 | ≤ 1100px (kassa) | yuqori qator ixcham: holat, kassir, sinxron, chiqish bitta menyuda (`.compact-only`); savat qatori to'r ko'rinishida, −/+ tugmalari bilan |
 | ≤ 900px (kassa) | jami bloki pastki yo'lakka tushadi: summa + «To'lov», tafsilot va amallar `.side-toggle` bilan ochiladi |
 | ≤ 640px (telefon) | panelda pastki qator (`.tabbar`), hujjatda uning o'rnida «Saqlash / O'tkazish» (`.doc-dock`), bo'lim nomi faqat yuqori qatorda; formalar bitta ustun, barcha jadvallar kartochka, oyna butun ekran, xabar (toast) tepada |
-| telefon, kassa (≤ 640px yoki balandlik ≤ 500px — `PHONE_UI`) | alohida tartib: `apps/pos/src/ui/phone.tsx` (8.1); yotiq telefonda oynalar ham butun ekran |
-| `pointer: coarse` (sensorli, har qanday o'lcham) | tugma/maydon 44px, kichigi 38–40px; maydon yozuvi 16px (kichigida iPhone sahifani kattalashtirib yuboradi); Esc/F-tugma izohlari yashirin |
+| telefon, kassa (≤ 640px yoki sensorli va balandlik ≤ 500px — `PHONE_UI`) | alohida tartib: `apps/pos/src/ui/phone.tsx` (8.1); yotiq telefonda oynalar ham butun ekran |
+| `pointer: coarse` va eni ≤ 1280px (sensorli telefon/planshet; kattaroq sensorli monoblok — kompyuter ko'rinishida) | tugma/maydon 44px, kichigi 38–40px; maydon yozuvi 16px (kichigida iPhone sahifani kattalashtirib yuboradi); Esc/F-tugma izohlari yashirin |
 
 ### 8.1. Telefondagi kassa (`apps/pos/src/ui/phone.tsx`)
 

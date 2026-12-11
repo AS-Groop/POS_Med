@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 export const PHONE = '(max-width: 640px)';
 export const COMPACT = '(max-width: 1024px)';
 /** Asosiy ko'rsatkich — barmoq (sensorli ekran). Sichqonchali noutbuk bunga kirmaydi. */
-export const TOUCH = '(pointer: coarse)';
+export const TOUCH = '(pointer: coarse) and (max-width: 1280px)';
 
 /** Sensorli qurilmada maydonga o'zicha fokus berilmaydi: ekran klaviaturasi chiqib, oynaning yarmini yopib qo'yadi. */
 export const isTouch = (): boolean => window.matchMedia(TOUCH).matches;

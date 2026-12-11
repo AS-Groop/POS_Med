@@ -1,5 +1,5 @@
 import { computePriceLimits, effectiveMarkupBp, formatUnits, isAggregateCode, suggestRetailPrice, tryParseMarkingCode, validateRetailPrice } from '@pos-med/domain';
-import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
+import { Field, Modal, MoneyInput, PHONE, dateUz, money, useAction, useMedia, useToast } from '@pos-med/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { go } from '../App.tsx';
 import { LOCATION_KIND, type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
@@ -196,7 +196,7 @@ function UnitsInput(props: { units: number; packSize: number; unitName: string; 
   const packs = Math.floor(props.units / props.packSize);
   const loose = props.units % props.packSize;
   return (
-    <div className="row wrap" style={{ gap: 5 }}>
+    <div className="row units-input" style={{ gap: 5 }}>
       <input className="input sm num" style={{ width: 64 }} type="number" min={0} value={packs} disabled={props.disabled} aria-label="Qadoq" onChange={(e) => props.onChange(Math.max(0, Number(e.target.value) || 0) * props.packSize + loose)} />
       <span className="small muted">qad.</span>
       {!props.wholePacks && props.packSize > 1 && (
@@ -210,6 +210,7 @@ function UnitsInput(props: { units: number; packSize: number; unitName: string; 
 }
 
 export function DocumentEditor(props: { session: Session; kind: DocKind; id: string }) {
+  const phone = useMedia(PHONE);
   const { session, kind } = props;
   const meta = KIND[kind];
   const isNew = props.id === 'yangi';
@@ -306,6 +307,8 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
   const isReceipt = kind === 'receipt';
   const isInventory = kind === 'inventory';
   const totalPurchase = isReceipt ? doc.lines.reduce((a: number, l: any) => a + (l.purchasePrice ?? 0) * (l.units / l.packSize), 0) : 0;
+  const saveButton = <button className="btn" disabled={busy} onClick={onSave}>Saqlash</button>;
+  const postButton = <button className="btn primary" disabled={busy || doc.lines.length === 0} onClick={onPost}>O'tkazish</button>;
 
   return (
     <div className="stack">
@@ -317,17 +320,14 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
           {doc.source === 'edo' && <span className="badge info">EHF asosida</span>}
         </div>
         <div className="row">
-          {/* Telefonda ekran pastiga yopishadi (web.css): uzun hujjatda saqlash uchun tepaga qaytish shart emas. */}
-          {!readOnly && (
-            <div className="doc-dock">
-              <button className="btn" disabled={busy} onClick={onSave}>Saqlash</button>
-              <button className="btn primary" disabled={busy || doc.lines.length === 0} onClick={onPost}>O'tkazish</button>
-            </div>
-          )}
+          {!readOnly && !phone && saveButton}
           {!readOnly && isReceipt && doc.lines.some((l: any) => (l.codes?.length ?? 0) > 0) && <button className="btn" disabled={busy} onClick={onAslCheck} title="Kodlar sizning STIRingizga o'tganini, holati va muddatini Asl Belgisida tekshirish">Asl Belgisida tekshirish</button>}
+          {!readOnly && !phone && postButton}
           {!isNew && allowed(session, meta.permission) && (doc.status === 'draft' || (doc.status === 'posted' && isReceipt)) && <button className="btn danger" disabled={busy} onClick={onCancel}>Bekor qilish</button>}
         </div>
       </div>
+      {/* Telefonda ekran pastiga yopishadi (web.css): uzun hujjatda saqlash uchun tepaga qaytish shart emas. */}
+      {!readOnly && phone && <div className="doc-dock">{saveButton}{postButton}</div>}
 
       <div className="card">
         <div className="grid4">

@@ -28,7 +28,7 @@ export function StockPage(props: { session: Session }) {
     <div>
       <div className="page-head"><h1>Qoldiq va narxlar</h1><span className="muted">Partiyalar: {items.length} · sotuv narxida {money(value)} so'm</span></div>
       <div className="filters">
-        <Field label="Qidiruv"><input className="input w-search" placeholder="Tovar, MNN yoki seriya" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Qidiruv"><input className="input w-search" style={{ ['--w' as string]: '280px' }} placeholder="Tovar, MNN yoki seriya" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
         <Field label="Joy">
           <select className="input" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
             <option value="">Barcha joylar</option>

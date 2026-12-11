@@ -185,7 +185,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
   }
 
   return (
-    <Modal title="Cheklar jurnali" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
+    <Modal title="Cheklar jurnali" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>}>
       <div className="stack">
         <div className="row wrap journal-filters">
           <div className="seg">
@@ -302,7 +302,7 @@ export function CashHistoryDialog(props: { onClose: () => void; onAdd: (directio
       <button className="btn" onClick={() => props.onAdd('in')}>Naqd pul kiritish</button>
       <button className="btn" onClick={() => props.onAdd('out')}>Naqd pul chiqarish</button>
       <span className="grow" />
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>
     </>}>
       <div className="stack">
         {report && (
@@ -357,7 +357,7 @@ export function ShiftReportDialog(props: { shiftId?: string; onClose: () => void
       {current && props.onCloseShift && <button className="btn danger" onClick={props.onCloseShift}>Smenani yopish…</button>}
       <span className="grow" />
       <button className="btn" disabled={busy || !report} onClick={doPrint}>Chop etish</button>
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>
     </>}>
       {!report ? <div className="empty">Yuklanmoqda…</div> : (
         <div className="stack">
@@ -436,7 +436,7 @@ export function ShiftsDialog(props: { onClose: () => void; onOpen: (shiftId: str
   const [, run] = useAction();
   useEffect(() => void run(async () => setItems((await api<{ items: ShiftReport[] }>('GET', '/shifts')).items)), []);
   return (
-    <Modal title="Smenalar tarixi" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
+    <Modal title="Smenalar tarixi" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>}>
       {!items ? <div className="empty">Yuklanmoqda…</div> : items.length === 0 ? <div className="empty">Bu kassada hali smena ochilmagan.</div> : (
         <div className="table-scroll">
           <table className="table">
@@ -546,7 +546,7 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
   const parsed = result?.code ? tryParseMarkingCode(result.code) : null;
   const isMarking = Boolean(result?.code && looksLikeMarkingCode(result.code));
   return (
-    <Modal title="Skaner sinovi" wide onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
+    <Modal title="Skaner sinovi" wide onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>}>
       <div className="stack">
         <div className="alert info small">Shu oyna ochiq turganda istalgan shtrix-kod yoki DataMatrix kodni skanerlang. Hech narsa sotilmaydi va savatga tushmaydi.</div>
         {!result ? <div className="empty">{count > 0 ? `Qabul qilinmoqda… (${count} ta hodisa)` : 'Skaner kutilmoqda…'}</div> : (

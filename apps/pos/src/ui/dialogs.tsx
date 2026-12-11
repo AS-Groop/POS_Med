@@ -171,7 +171,7 @@ export function ReceiptDialog(props: { receipt: ReceiptView; onClose: () => void
     <Modal title="Chek" onClose={props.onClose} footer={<>
       <button className="btn" disabled={busy} onClick={reprint}>Chop etish</button>
       {noPrinter && <button className="btn" onClick={() => window.print()}>Brauzer orqali</button>}
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}><span>Yopish <span className="esc-hint">(Esc)</span></span></button>
     </>}>
       <div className="stack">
         {print?.ok && <div className="alert ok">Chek printerdan chiqdi.</div>}
