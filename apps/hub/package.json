@@ -14,6 +14,7 @@
     "@fastify/static": "^11.0.0",
     "@pos-med/db": "workspace:*",
     "@pos-med/domain": "workspace:*",
+    "@pos-med/http": "workspace:*",
     "fastify": "^5.4.0",
     "zod": "^4.0.0"
   }

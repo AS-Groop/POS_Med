@@ -112,3 +112,6 @@ export function clockOffsetNotice(offsetMs: number): string | null {
   const text = minutes >= 120 ? `${Math.round(minutes / 60)} soat` : `${minutes} daqiqa`;
   return `Kompyuter soati server vaqtidan ${text} ${offsetMs > 0 ? 'orqada' : 'oldinda'}. Kassa server vaqti bilan ishlayapti; kompyuter soatini to'g'rilang.`;
 }
+
+/** Kirish xatosi: login yo'q, parol xato yoki hisob bloklangan — hammasida bir xil matn (login bor-yo'qligi oshkor bo'lmaydi). */
+export const LOGIN_FAILED_MESSAGE = "Login yoki parol noto'g'ri yoki hisob vaqtincha bloklangan";

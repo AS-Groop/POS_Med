@@ -67,8 +67,10 @@ describe('namoyish ma\'lumotlari', () => {
   });
 
   it("bosh sahifa (dashboard): hisobotlar bilan mos va rolga qarab bo'limlar yopiladi", async () => {
+    let visits = 0;
     const as = async (creds: { login: string; password: string }, url: string) => {
-      const token = (await app.http.inject({ method: 'POST', url: '/auth/login', payload: creds })).json().token;
+      // Har safar yangi manzil: kirish urinishlari IP bo'yicha cheklangan (X5).
+      const token = (await app.http.inject({ method: 'POST', url: '/auth/login', payload: creds, remoteAddress: `10.0.0.${++visits}` })).json().token;
       const res = await app.http.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
       expect(res.statusCode, `${creds.login} ${url}`).toBe(200);
       return res.json();

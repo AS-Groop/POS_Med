@@ -150,8 +150,8 @@ beforeAll(async () => {
   ownerToken = (await call(node, 'POST', '/auth/login', { login: 'egasi', password: 'Parol-12345' })).body.token;
   const { code } = await H('POST', `/nodes/${tenant.nodeId}/enroll-code`);
   await N('POST', '/node/enroll', { hubUrl: 'http://hub.test', code });
-  await N('POST', '/users', { login: 'kassir', fullName: 'Kassir', role: 'pharmacist', password: 'Kassir-12345' });
-  pharmToken = (await call(node, 'POST', '/auth/login', { login: 'kassir', password: 'Kassir-12345' })).body.token;
+  await N('POST', '/users', { login: 'kassir', fullName: 'Kassir', role: 'pharmacist', password: 'Savdo-12345' });
+  pharmToken = (await call(node, 'POST', '/auth/login', { login: 'kassir', password: 'Savdo-12345' })).body.token;
   const { locations } = await N('GET', '/branches');
   for (const l of locations) ids[l.kind] = l.id;
   ids.branch = locations[0].branchId;

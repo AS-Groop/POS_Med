@@ -36,6 +36,13 @@ export function verifyToken(token: string, secret: string): TokenClaims | null {
   }
 }
 
+/** Maxfiy satrlarni vaqt bo'yicha iz qoldirmasdan solishtirish (uzunligi ham oshkor bo'lmaydi). */
+export function secretEquals(actual: unknown, expected: string): boolean {
+  if (typeof actual !== 'string') return false;
+  const digest = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(digest(actual), digest(expected));
+}
+
 /** Tasodifiy maxfiy satr (kassa tokeni). */
 export const randomToken = (bytes = 32): string => randomBytes(bytes).toString('base64url');
 

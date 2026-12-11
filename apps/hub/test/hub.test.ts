@@ -71,8 +71,8 @@ describe('markaziy server va tugun', () => {
     await call(hub, 'POST', '/setup', { login: 'admin', fullName: 'Aziz', password: 'Operator-parol-1' });
     expect((await call(hub, 'POST', '/setup', { login: 'x1x', fullName: 'X', password: 'Operator-parol-2' })).status).toBe(403);
     opToken = (await call(hub, 'POST', '/auth/login', { login: 'admin', password: 'Operator-parol-1' })).body.token;
-    await H('POST', '/operators', { login: 'yordam', fullName: 'Qo\'llab-quvvatlash', password: 'Yordamchi-parol-1', role: 'support' });
-    supportToken = (await call(hub, 'POST', '/auth/login', { login: 'yordam', password: 'Yordamchi-parol-1' })).body.token;
+    await H('POST', '/operators', { login: 'yordam', fullName: 'Qo\'llab-quvvatlash', password: 'Koemakchi-parol-1', role: 'support' });
+    supportToken = (await call(hub, 'POST', '/auth/login', { login: 'yordam', password: 'Koemakchi-parol-1' })).body.token;
 
     ids.plan = (await H('POST', '/plans', { code: 'standart', name: 'Standart', priceMonth: 600_000_00, modules: ['edo'], maxRegisters: 1, maxBranches: 1 })).id;
     const tenant = await H('POST', '/tenants', { name: 'Shifo Farm MChJ', tin: '301234567', planId: ids.plan, trialDays: 14 });

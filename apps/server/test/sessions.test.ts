@@ -24,8 +24,10 @@ describe.each(['tugun', 'markaz'] as const)('sessiyalar: %s', (name) => {
   let userId = '';
   const USER = { login: 'xodim1', password: 'Maxsus-7788' };
 
+  // Har bir so'rov alohida manzildan: kirish urinishlari IP bo'yicha cheklangan (login-limits.test.ts).
+  let requests = 0;
   const call = async (method: string, url: string, token?: string, body?: unknown, headers: Record<string, string> = {}) => {
-    const res = await http.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
+    const res = await http.inject({ method: method as 'GET', url, payload: body as object, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, remoteAddress: `10.0.0.${++requests}` });
     return { status: res.statusCode, body: res.json() as any };
   };
   const login = async (who: { login: string; password: string }) => {

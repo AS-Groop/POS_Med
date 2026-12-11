@@ -16,8 +16,9 @@ import cors from '@fastify/cors';
 import { type Db, type Queryable, json, migrate } from '@pos-med/db';
 import { decryptSecret, encryptSecret, randomActivationCode, randomToken, sha256, signToken, verifyToken } from '@pos-med/db/security';
 import { SessionStore, sessionConfigFromEnv } from '@pos-med/db/sessions';
-import { OPERATOR_IDLE_MINUTES, SESSION_MAX_HOURS, LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage } from '@pos-med/domain';
-import { canonicalJson, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
+import { TRUST_PROXY, TooManyAttempts, attemptGuards, loginFailurePause } from '@pos-med/http';
+import { LOGIN_FAILED_MESSAGE, OPERATOR_IDLE_MINUTES, SESSION_MAX_HOURS, LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage, validatePassword } from '@pos-med/domain';
+import { canonicalJson, DUMMY_PASSWORD_HASH, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { registerDidoxRoutes } from './didox.ts';
@@ -147,11 +148,13 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   const http = Fastify({
     ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
+    trustProxy: TRUST_PROXY,
     bodyLimit: 30 * 1024 * 1024,
     // Operator paneli API ga /api prefiksi bilan murojaat qiladi.
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
   await http.register(cors, { origin: config.corsOrigins });
+  const guard = await attemptGuards(http);
 
   http.addHook('onRequest', async (req) => {
     const [scheme, token] = (req.headers.authorization ?? '').split(' ');
@@ -171,6 +174,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   });
 
   http.setErrorHandler((err: Error & { statusCode?: number; code?: string }, _req: FastifyRequest, reply: FastifyReply) => {
+    if (err instanceof TooManyAttempts) return reply.status(err.statusCode).header('retry-after', err.retryAfterSeconds).send({ error: { code: err.code, message: err.message } });
     if (err instanceof HubError) return reply.status(err.status).send({ error: { code: err.code, message: err.message, details: err.details } });
     if (err.code === '23505') return reply.status(409).send({ error: { code: 'DUPLICATE', message: 'Bunday yozuv allaqachon mavjud' } });
     if (err.code === '23503') return reply.status(409).send({ error: { code: 'REFERENCE', message: 'Bog\'langan yozuv topilmadi yoki ishlatilmoqda' } });
@@ -220,24 +224,37 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
 
   /* ============================================================ operatorlar */
 
-  http.post('/setup', async (req) => {
-    const body = parse(z.object({ login: zLogin, fullName: zText, password: z.string().min(10).max(200) }), req.body);
+  const checkPassword = (password: string, login: string) => {
+    const error = validatePassword(password, 'operator', login);
+    if (error) throw new HubError(400, 'WEAK_PASSWORD', error);
+  };
+
+  http.post('/setup', { onRequest: guard() }, async (req) => {
+    const body = parse(z.object({ login: zLogin, fullName: zText, password: z.string().max(200) }), req.body);
+    checkPassword(body.password, body.login);
     const count = (await db.query<{ n: number }>('select count(*)::int as n from operators')).rows[0]!.n;
     if (count > 0) throw new HubError(403, 'SETUP_CLOSED', 'Tizim allaqachon sozlangan');
     const row = (await db.query<{ id: string }>("insert into operators (login, full_name, password_hash, role) values ($1,$2,$3,'admin') returning id", [body.login, body.fullName, hashPassword(body.password)])).rows[0]!;
     return { id: row.id };
   });
 
-  http.post('/auth/login', async (req) => {
+  // Login yo'q, hisob o'chirilgan, vaqtincha bloklangan yoki parol xato — javob va vaqti bir xil (X5).
+  http.post('/auth/login', { onRequest: guard() }, async (req) => {
+    const started = performance.now();
     const body = parse(z.object({ login: zLogin, password: z.string().min(1).max(200) }), req.body);
-    const user = (await db.query<{ id: string; role: OperatorRole; full_name: string; password_hash: string; active: boolean; failed_logins: number; locked_until: Date | null }>('select * from operators where login = $1', [body.login])).rows[0];
-    const invalid = new HubError(401, 'INVALID_CREDENTIALS', 'Login yoki parol noto\'g\'ri');
-    if (!user || !user.active) throw invalid;
-    if (user.locked_until && user.locked_until.getTime() > Date.now()) throw new HubError(423, 'LOCKED', 'Juda ko\'p xato urinish. 15 daqiqadan keyin qayta urinib ko\'ring');
-    if (!verifyPassword(body.password, user.password_hash)) {
-      const failed = user.failed_logins + 1;
-      await db.query(`update operators set failed_logins = $2, locked_until = case when $3::boolean then now() + interval '15 minutes' else null end where id = $1`, [user.id, failed >= 5 ? 0 : failed, failed >= 5]);
-      throw invalid;
+    const user = (await db.query<{ id: string; role: OperatorRole; full_name: string; password_hash: string; locked: boolean }>('select id, role, full_name, password_hash, coalesce(locked_until > now(), false) as locked from operators where login = $1 and active', [body.login])).rows[0];
+    const passwordOk = verifyPassword(body.password, user?.password_hash ?? DUMMY_PASSWORD_HASH);
+    if (!user || user.locked || !passwordOk) {
+      if (user && !user.locked) {
+        // Hisoblash bitta so'rovda: bir vaqtda yuborilgan urinishlar ham to'liq sanaladi.
+        const row = (await db.query<{ locked: boolean }>(
+          `update operators set failed_logins = (failed_logins + 1) % 5, locked_until = case when failed_logins + 1 >= 5 then now() + interval '15 minutes' end
+           where id = $1 returning locked_until is not null as locked`, [user.id])).rows[0];
+        // Kirayotgan odamga blok aytilmaydi, shuning uchun administrator uni jurnaldan ko'radi.
+        if (row?.locked) await audit(db, null, 'login_locked', 'operator', user.id, { minutes: 15 });
+      }
+      await loginFailurePause(started);
+      throw new HubError(401, 'INVALID_CREDENTIALS', LOGIN_FAILED_MESSAGE);
     }
     await db.query('update operators set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     await audit(db, user.id, 'login', 'operator', user.id);
@@ -265,7 +282,8 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   http.post('/operators', async (req) => {
     const me = op(req, 'admin');
     if (me.role !== 'admin') throw new HubError(403, 'FORBIDDEN', 'Faqat administrator');
-    const body = parse(z.object({ login: zLogin, fullName: zText, password: z.string().min(10).max(200), role: z.enum(['admin', 'billing', 'support']) }), req.body);
+    const body = parse(z.object({ login: zLogin, fullName: zText, password: z.string().max(200), role: z.enum(['admin', 'billing', 'support']) }), req.body);
+    checkPassword(body.password, body.login);
     const row = (await db.query<{ id: string }>('insert into operators (login, full_name, password_hash, role) values ($1,$2,$3,$4) returning id', [body.login, body.fullName, hashPassword(body.password), body.role])).rows[0]!;
     await audit(db, me.id, 'create', 'operator', row.id, { login: body.login, role: body.role });
     return { id: row.id };
@@ -274,10 +292,11 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     const me = op(req, 'admin');
     if (me.role !== 'admin') throw new HubError(403, 'FORBIDDEN', 'Faqat administrator');
     const { id } = parse(z.object({ id: zUuid }), req.params);
-    const body = parse(z.object({ fullName: zText, role: z.enum(['admin', 'billing', 'support']), active: z.boolean(), password: z.string().min(10).max(200) }).partial(), req.body);
+    const body = parse(z.object({ fullName: zText, role: z.enum(['admin', 'billing', 'support']), active: z.boolean(), password: z.string().max(200) }).partial(), req.body);
     if (id === me.id && (body.active === false || (body.role && body.role !== 'admin'))) throw new HubError(400, 'SELF_LOCKOUT', 'O\'zingizni o\'chira yoki rolingizni pasaytira olmaysiz');
-    const before = (await db.query<{ role: OperatorRole }>('select role from operators where id = $1', [id])).rows[0];
+    const before = (await db.query<{ login: string; role: OperatorRole }>('select login, role from operators where id = $1', [id])).rows[0];
     if (!before) throw notFound('Operator');
+    if (body.password !== undefined) checkPassword(body.password, before.login);
     // O'zgarish va sessiyalarni yopish bitta tranzaksiyada: parol almashib, eski sessiya ochiq qolmaydi.
     await db.tx(async (q) => {
       await q.query('update operators set full_name = coalesce($2, full_name), role = coalesce($3, role), active = coalesce($4, active), password_hash = coalesce($5, password_hash) where id = $1', [id, body.fullName ?? null, body.role ?? null, body.active ?? null, body.password ? hashPassword(body.password) : null]);
@@ -531,7 +550,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
   /* ============================================================ tugunlar uchun API */
 
   // Ulash kodini doimiy tokenga almashtiradi va birinchi litsenziyani beradi (ochiq endpoint).
-  http.post('/node/enroll', async (req) => {
+  http.post('/node/enroll', { onRequest: guard() }, async (req) => {
     const b = parse(z.object({ code: z.string().trim().toUpperCase().length(8), appVersion: z.string().max(40).optional(), tin: z.string().max(14).optional() }), req.body);
     const token = randomToken();
     return db.tx(async (q) => {

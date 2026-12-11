@@ -11,7 +11,9 @@
  */
 import { randomUUID } from 'node:crypto';
 import { type Payment, type PosEvent, type PosSale, computeReceipt, refundAmount, vatIncluded } from '@pos-med/domain';
+import { hashPassword } from '@pos-med/domain/node';
 import type { App } from './http.ts';
+import { randomToken } from './security.ts';
 
 export const DEMO = {
   owner: { login: 'egasi', password: 'Namoyish-2026' },
@@ -166,8 +168,14 @@ export async function seedDemo(app: App): Promise<{ seeded: boolean }> {
   const { locations } = await call<{ locations: { id: string; kind: string }[] }>('GET', '/branches');
   const loc = Object.fromEntries(locations.map((l) => [l.kind, l.id])) as Record<'sale' | 'storage' | 'quarantine' | 'fridge', string>;
 
-  const user = async (creds: { login: string; password: string }, fullName: string, role: string, branch = true) =>
-    (await call('POST', '/users', { ...creds, fullName, role, branchId: branch ? branchId : null })).id as string;
+  // Namoyish parollari eslab qolish oson bo'lishi uchun loginga o'xshash — API bunday parolni rad etadi (X5). Shuning uchun xodim
+  // tasodifiy parol bilan yaratiladi, namoyish parolining xeshi esa faqat shu yerda, to'g'ridan-to'g'ri bazaga yoziladi.
+  const { db } = app;
+  const user = async (creds: { login: string; password: string }, fullName: string, role: string, branch = true) => {
+    const id = (await call('POST', '/users', { login: creds.login, password: randomToken(), fullName, role, branchId: branch ? branchId : null })).id as string;
+    await db.query('update users set password_hash = $2 where id = $1', [id, hashPassword(creds.password)]);
+    return id;
+  };
   await user(DEMO.manager, 'Yusupova Malika (mudir)', 'manager', false);
   const cashier1 = await user(DEMO.cashier, 'Toshmatova Dilnoza', 'pharmacist');
   const cashier2 = await user(DEMO.cashier2, 'Rahimov Jasur', 'pharmacist');

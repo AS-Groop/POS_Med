@@ -1,6 +1,7 @@
 /** HTTP qatlami: ilova yig'ilishi, autentifikatsiya, xatolar, umumiy yordamchilar. */
 import cors from '@fastify/cors';
 import { SessionStore } from '@pos-med/db/sessions';
+import { type AttemptGuard, TRUST_PROXY, TooManyAttempts, attemptGuards } from '@pos-med/http';
 import { PANEL_IDLE_MINUTES, type Permission, type Role, SESSION_MAX_HOURS, can } from '@pos-med/domain';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -66,6 +67,8 @@ export interface App {
   license: LicenseService;
   uplink: Uplink;
   sessions: SessionStore;
+  /** Kirish va ulash yo'llari uchun IP bo'yicha urinishlar cheklovi (har chaqiriqda alohida hisoblagich). */
+  guard: () => AttemptGuard;
 }
 
 export const panelSessions = (config: AppConfig): SessionStore =>
@@ -164,15 +167,17 @@ export async function raiseAlert(
 /** Litsenziya nazoratidan tashqaridagi yo'llar: kirish, sozlash, tugun boshqaruvi, kassa almashinuvi, eksport. */
 const LICENSE_FREE = ['/auth/', '/setup', '/node/', '/pos/', '/export/', '/health'];
 
-export async function buildHttp(db: Db, config: AppConfig, license: LicenseService, sessions: SessionStore): Promise<FastifyInstance> {
+export async function buildHttp(db: Db, config: AppConfig, license: LicenseService, sessions: SessionStore): Promise<Pick<App, 'http' | 'guard'>> {
   const http = Fastify({
     ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
+    trustProxy: TRUST_PROXY,
     bodyLimit: 20 * 1024 * 1024,
     // Veb-panel va kassa API ga /api prefiksi bilan ham murojaat qila oladi (panel shu serverdan berilganda).
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
   await http.register(cors, { origin: config.corsOrigins });
+  const guard = await attemptGuards(http);
 
   http.addHook('onRequest', async (req) => {
     const header = req.headers.authorization;
@@ -237,6 +242,9 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
     if (err instanceof LicenseDenied) {
       return reply.status(402).send({ error: { code: 'SUBSCRIPTION', message: err.message, details: { stage: err.status.stage, paidUntil: err.status.paidUntil } } });
     }
+    if (err instanceof TooManyAttempts) {
+      return reply.status(err.statusCode).header('retry-after', err.retryAfterSeconds).send({ error: { code: err.code, message: err.message } });
+    }
     if (err instanceof ApiError) {
       return reply.status(err.status).send({ error: { code: err.code, message: err.message, details: err.details } });
     }
@@ -255,5 +263,5 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
   });
 
   http.get('/health', async () => ({ ok: true, time: new Date().toISOString() }));
-  return http;
+  return { http, guard };
 }

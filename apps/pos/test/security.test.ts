@@ -27,9 +27,11 @@ let clock = Date.parse('2026-11-27T04:00:00Z');
 let serverSkew = 0;
 const ids: Record<string, string> = {};
 
+// Har bir kassa o'z kompyuteridan faollashadi: bitta IP dan 10 tadan ortiq faollashtirish cheklanadi (X5).
+let machine = 0;
 const serverFetch: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
-  const res = await server.http.inject({ method: (init?.method ?? 'GET') as 'GET', url: url.pathname + url.search, payload: init?.body as string | undefined, headers: init?.headers as Record<string, string> });
+  const res = await server.http.inject({ method: (init?.method ?? 'GET') as 'GET', url: url.pathname + url.search, payload: init?.body as string | undefined, headers: init?.headers as Record<string, string>, remoteAddress: `10.0.0.${machine}` });
   return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } });
 };
 
@@ -40,6 +42,7 @@ async function admin<T = any>(method: string, url: string, body?: unknown): Prom
 }
 
 async function activatedEngine(fiscal: FiscalModule = new TestFiscalModule()) {
+  machine += 1;
   const store = new Store({ path: ':memory:', integrityKey: randomBytes(32) });
   const engine = new PosEngine({ store, fiscal, now: () => new Date(clock), fetchImpl: serverFetch });
   const registerId = (await admin('POST', '/registers', { branchId: ids.branch, name: `Kassa ${Math.random().toString(36).slice(2, 6)}`, saleLocationId: ids.sale, quarantineLocationId: ids.quarantine })).id as string;

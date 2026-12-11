@@ -1,6 +1,7 @@
 /** Kirish, tashkilot, filiallar, joylar, foydalanuvchilar, kassalar. */
-import { ROLES, type Role, registerSerial, validatePassword } from '@pos-med/domain';
-import { hashPassword, verifyPassword } from '@pos-med/domain/node';
+import { LOGIN_FAILED_MESSAGE, ROLES, type Role, registerSerial, validatePassword } from '@pos-med/domain';
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from '@pos-med/domain/node';
+import { loginFailurePause } from '@pos-med/http';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import {
@@ -15,7 +16,7 @@ import {
   zText,
   zUuid,
 } from '../http.ts';
-import { randomActivationCode, randomToken, sha256, signToken } from '../security.ts';
+import { randomActivationCode, randomToken, secretEquals, sha256, signToken } from '../security.ts';
 import { loadSettings, resolveSettings, settingsPatchSchema } from '../settings.ts';
 
 const MAX_FAILED_LOGINS = 5;
@@ -25,7 +26,7 @@ const ACTIVATION_TTL_MINUTES = 30;
 const zLogin = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, 'Login 3-40 ta lotin harfi, raqam yoki . _ -');
 const zTin = z.string().regex(/^(\d{9}|\d{14})$/, 'STIR 9 yoki JShShIR 14 raqam');
 
-export function registerAdminRoutes({ http, db, config, license, sessions }: App): void {
+export function registerAdminRoutes({ http, db, config, license, sessions, guard }: App): void {
   /** Foydalanuvchining barcha sessiyalari yopiladi; amalni bajarayotgan odamning joriy sessiyasi qoladi (o'ziniki bo'lsa). */
   async function revokeUserSessions(q: Queryable, ctx: UserCtx, userId: string, reason: string): Promise<void> {
     const count = await sessions.revokeAll(q, userId, ctx.sessionId);
@@ -36,7 +37,7 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
 
   // Tizimda hali birorta tashkilot bo'lmaganda birinchi tashkilot va egasini yaratadi.
   // Keyingi tashkilotlar uchun SETUP_TOKEN talab qilinadi (SaaS operatori ulaydi).
-  http.post('/setup', async (req) => {
+  http.post('/setup', { onRequest: guard() }, async (req) => {
     const body = parse(
       z.object({
         orgName: zText,
@@ -50,11 +51,11 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
       }),
       req.body,
     );
-    const pwError = validatePassword(body.ownerPassword, 'owner');
+    const pwError = validatePassword(body.ownerPassword, 'owner', body.ownerLogin);
     if (pwError) throw badRequest('WEAK_PASSWORD', pwError);
     const existing = (await db.query<{ n: number }>('select count(*)::int as n from organizations')).rows[0]!.n;
     const setupToken = process.env.SETUP_TOKEN;
-    if (existing > 0 && (!setupToken || req.headers['x-setup-token'] !== setupToken)) {
+    if (existing > 0 && (!setupToken || !secretEquals(req.headers['x-setup-token'], setupToken))) {
       throw new ApiError(403, 'SETUP_CLOSED', 'Tizim allaqachon sozlangan');
     }
     return db.tx(async (q) => {
@@ -75,33 +76,33 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
 
   /* ------------------------------------------------------------ kirish */
 
-  http.post('/auth/login', async (req) => {
+  // Login yo'q, hisob o'chirilgan, vaqtincha bloklangan yoki parol xato — javob va vaqti bir xil (X5): login bor-yo'qligi bilinmaydi.
+  http.post('/auth/login', { onRequest: guard() }, async (req) => {
+    const started = performance.now();
     const body = parse(z.object({ login: zLogin, password: z.string().min(1).max(200) }), req.body);
     const user = (
       await db.query<{
         id: string; org_id: string; role: Role; branch_id: string | null; full_name: string;
-        password_hash: string; active: boolean; failed_logins: number; locked_until: Date | null;
-      }>('select id, org_id, role, branch_id, full_name, password_hash, active, failed_logins, locked_until from users where login = $1', [body.login])
+        password_hash: string; locked: boolean;
+      }>('select id, org_id, role, branch_id, full_name, password_hash, coalesce(locked_until > now(), false) as locked from users where login = $1 and active', [body.login])
     ).rows[0];
-    const invalid = new ApiError(401, 'INVALID_CREDENTIALS', 'Login yoki parol noto\'g\'ri');
-    if (!user || !user.active) {
-      // Vaqt bo'yicha farq login mavjudligini oshkor qilmasligi uchun baribir xesh hisoblanadi.
-      verifyPassword(body.password, 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
-      throw invalid;
-    }
-    if (user.locked_until && user.locked_until.getTime() > Date.now()) {
-      throw new ApiError(423, 'LOCKED', `Juda ko'p xato urinish. ${LOCK_MINUTES} daqiqadan keyin qayta urinib ko'ring`);
-    }
-    if (!verifyPassword(body.password, user.password_hash)) {
-      const failed = user.failed_logins + 1;
-      const lock = failed >= MAX_FAILED_LOGINS;
-      await db.query(
-        `update users set failed_logins = $2,
-           locked_until = case when $3::boolean then now() + make_interval(mins => $4::int) else null end
-         where id = $1`,
-        [user.id, lock ? 0 : failed, lock, LOCK_MINUTES],
-      );
-      throw invalid;
+    const passwordOk = verifyPassword(body.password, user?.password_hash ?? DUMMY_PASSWORD_HASH);
+    if (!user || user.locked || !passwordOk) {
+      if (user && !user.locked) {
+        // Hisoblash bitta so'rovda: bir vaqtda yuborilgan urinishlar ham to'liq sanaladi.
+        const row = (
+          await db.query<{ locked: boolean }>(
+            `update users set failed_logins = (failed_logins + 1) % $2::int,
+               locked_until = case when failed_logins + 1 >= $2::int then now() + make_interval(mins => $3::int) end
+             where id = $1 returning locked_until is not null as locked`,
+            [user.id, MAX_FAILED_LOGINS, LOCK_MINUTES],
+          )
+        ).rows[0];
+        // Kirayotgan odamga blok aytilmaydi, shuning uchun egasi uni audit jurnalidan ko'radi.
+        if (row?.locked) await db.tenant(user.org_id, (q) => audit(q, { orgId: user.org_id }, 'login_locked', 'user', user.id, { minutes: LOCK_MINUTES }));
+      }
+      await loginFailurePause(started);
+      throw new ApiError(401, 'INVALID_CREDENTIALS', LOGIN_FAILED_MESSAGE);
     }
     await db.query('update users set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     await db.tenant(user.org_id, (q) => audit(q, { orgId: user.org_id, userId: user.id }, 'login', 'user', user.id));
@@ -131,13 +132,13 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
     });
   });
 
-  http.post('/auth/change-password', async (req) => {
+  http.post('/auth/change-password', { onRequest: guard() }, async (req) => {
     const ctx = requireUser(req);
     const body = parse(z.object({ current: z.string(), next: z.string().max(200) }), req.body);
-    const error = validatePassword(body.next, ctx.role);
-    if (error) throw badRequest('WEAK_PASSWORD', error);
     return db.tenant(ctx.orgId, async (q) => {
-      const row = (await q.query<{ password_hash: string }>('select password_hash from users where id = $1', [ctx.userId])).rows[0]!;
+      const row = (await q.query<{ login: string; password_hash: string }>('select login, password_hash from users where id = $1', [ctx.userId])).rows[0]!;
+      const error = validatePassword(body.next, ctx.role, row.login);
+      if (error) throw badRequest('WEAK_PASSWORD', error);
       if (!verifyPassword(body.current, row.password_hash)) throw badRequest('INVALID_CREDENTIALS', 'Joriy parol noto\'g\'ri');
       await q.query('update users set password_hash = $2 where id = $1', [ctx.userId, hashPassword(body.next)]);
       await audit(q, ctx, 'change_password', 'user', ctx.userId);
@@ -217,7 +218,7 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
       z.object({ login: zLogin, fullName: zText, password: z.string().max(200), role: z.enum(ROLES), branchId: zUuid.nullable().default(null) }),
       req.body,
     );
-    const error = validatePassword(body.password, body.role);
+    const error = validatePassword(body.password, body.role, body.login);
     if (error) throw badRequest('WEAK_PASSWORD', error);
     return db.tenant(ctx.orgId, async (q) => {
       const row = (
@@ -239,13 +240,13 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
       req.body,
     );
     return db.tenant(ctx.orgId, async (q) => {
-      const user = (await q.query<{ role: Role; branch_id: string | null }>('select role, branch_id from users where id = $1', [id])).rows[0];
+      const user = (await q.query<{ login: string; role: Role; branch_id: string | null }>('select login, role, branch_id from users where id = $1', [id])).rows[0];
       if (!user) throw notFound('Foydalanuvchi');
       if (id === ctx.userId && (body.active === false || (body.role && body.role !== 'owner'))) {
         throw badRequest('SELF_LOCKOUT', 'O\'zingizni o\'chira yoki rolingizni pasaytira olmaysiz');
       }
       if (body.password !== undefined) {
-        const error = validatePassword(body.password, body.role ?? user.role);
+        const error = validatePassword(body.password, body.role ?? user.role, user.login);
         if (error) throw badRequest('WEAK_PASSWORD', error);
       }
       await q.query(
@@ -337,7 +338,7 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
   });
 
   // Kassa dasturi faollashtirish kodini doimiy tokenga almashtiradi (ochiq endpoint).
-  http.post('/pos/activate', async (req) => {
+  http.post('/pos/activate', { onRequest: guard() }, async (req) => {
     const body = parse(z.object({ code: z.string().trim().toUpperCase().length(8), appVersion: z.string().max(40).optional() }), req.body);
     const token = randomToken();
     const row = (

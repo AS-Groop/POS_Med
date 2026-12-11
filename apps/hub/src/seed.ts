@@ -6,7 +6,9 @@
  * tugunlari sun'iy: ular API orqali ulanadi va bir marta holat yuboradi, so'ng "oxirgi aloqa" vaqti orqaga suriladi.
  */
 import type { Db } from '@pos-med/db';
+import { randomToken } from '@pos-med/db/security';
 import { addDays } from '@pos-med/domain';
+import { hashPassword } from '@pos-med/domain/node';
 import { demoPriceCatalog } from '../../server/src/seed.ts';
 import type { Hub } from './app.ts';
 import { writeXlsx } from './xlsx.ts';
@@ -56,13 +58,22 @@ const TENANTS: DemoTenant[] = [
 ];
 
 export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; token: string }> {
+  let calls = 0;
   const call = async <T = any>(method: string, url: string, body?: unknown, auth?: string): Promise<T> => {
-    const res = await hub.http.inject({ method: method as 'GET', url, payload: body as object, headers: auth ? { authorization: auth } : {} });
+    // Har bir so'rov o'z manzilidan: o'nlab tugun bir daqiqada ulanadi, IP bo'yicha urinishlar cheklovi esa namoyishda ham yoqiq.
+    const remoteAddress = `10.0.${calls >> 8}.${calls++ & 255}`;
+    const res = await hub.http.inject({ method: method as 'GET', url, payload: body as object, headers: auth ? { authorization: auth } : {}, remoteAddress });
     if (res.statusCode >= 300) throw new Error(`Namoyish ma'lumotini yuklashda xato: ${method} ${url} → ${res.body}`);
     return JSON.parse(res.body) as T;
   };
   const fresh = (await db.query<{ n: number }>('select count(*)::int as n from operators')).rows[0]!.n === 0;
-  if (fresh) await call('POST', '/setup', { login: HUB_DEMO.operator.login, fullName: 'Aziz (administrator)', password: HUB_DEMO.operator.password });
+  // Namoyish parollari loginga o'xshash — API bunday parolni rad etadi (X5). Shuning uchun hisob tasodifiy parol bilan
+  // yaratiladi, namoyish parolining xeshi esa faqat shu yerda, to'g'ridan-to'g'ri bazaga yoziladi.
+  const operator = async (url: string, creds: { login: string; password: string }, extra: object, auth?: string) => {
+    const { id } = await call('POST', url, { login: creds.login, password: randomToken(), ...extra }, auth);
+    await db.query('update operators set password_hash = $2 where id = $1', [id, hashPassword(creds.password)]);
+  };
+  if (fresh) await operator('/setup', HUB_DEMO.operator, { fullName: 'Aziz (administrator)' });
   const token = (await call('POST', '/auth/login', HUB_DEMO.operator)).token as string;
   if (!fresh) {
     await upgradeOrdersDemo(call, `Bearer ${token}`);
@@ -71,8 +82,8 @@ export async function seedHubDemo(hub: Hub, db: Db): Promise<{ seeded: boolean; 
   const auth = `Bearer ${token}`;
   const today = new Date(Date.now() + 5 * 3_600_000).toISOString().slice(0, 10);
 
-  await call('POST', '/operators', { ...HUB_DEMO.billing, fullName: 'Hisob-kitob bo\'limi', role: 'billing' }, auth);
-  await call('POST', '/operators', { ...HUB_DEMO.support, fullName: 'Qo\'llab-quvvatlash xizmati', role: 'support' }, auth);
+  await operator('/operators', HUB_DEMO.billing, { fullName: 'Hisob-kitob bo\'limi', role: 'billing' }, auth);
+  await operator('/operators', HUB_DEMO.support, { fullName: 'Qo\'llab-quvvatlash xizmati', role: 'support' }, auth);
 
   const plan: Record<string, string> = {};
   plan.boshlangich = (await call('POST', '/plans', { code: 'boshlangich', name: 'Boshlang\'ich', priceMonth: 300_000_00, modules: [], maxRegisters: 1, maxBranches: 1 }, auth)).id;

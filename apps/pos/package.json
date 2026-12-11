@@ -15,6 +15,7 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@pos-med/domain": "workspace:*",
+    "@pos-med/http": "workspace:*",
     "@pos-med/fiscal": "workspace:*",
     "@pos-med/ui": "workspace:*",
     "fastify": "^5.4.0",

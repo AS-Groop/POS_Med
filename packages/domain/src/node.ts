@@ -27,6 +27,9 @@ export function verifyPassword(password: string, stored: string): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+/** Hech qanday parolga mos kelmaydigan xesh: login topilmaganda ham bir xil hisob bajariladi (vaqt farqi loginni oshkor qilmasin). */
+export const DUMMY_PASSWORD_HASH = 'scrypt$16384$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 /** Kalitlari tartiblangan, bo'sh joysiz JSON: imzo hisoblash uchun barqaror ko'rinish. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value ?? null);

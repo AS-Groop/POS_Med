@@ -19,8 +19,8 @@ export async function buildApp(db: Db, config: AppConfig): Promise<App> {
   const license = new LicenseService(db, config.licenseMode ?? 'off', config.now);
   const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now, requireHttps: config.requireHubHttps });
   const sessions = panelSessions(config);
-  const http = await buildHttp(db, config, license, sessions);
-  const app: App = { db, config, http, license, uplink, sessions };
+  const { http, guard } = await buildHttp(db, config, license, sessions);
+  const app: App = { db, config, http, license, uplink, sessions, guard };
   registerNodeRoutes(app);
   registerAdminRoutes(app);
   registerCatalogRoutes(app);
