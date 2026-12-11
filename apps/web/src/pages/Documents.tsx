@@ -196,7 +196,7 @@ function UnitsInput(props: { units: number; packSize: number; unitName: string; 
   const packs = Math.floor(props.units / props.packSize);
   const loose = props.units % props.packSize;
   return (
-    <div className="row" style={{ gap: 5 }}>
+    <div className="row wrap" style={{ gap: 5 }}>
       <input className="input sm num" style={{ width: 64 }} type="number" min={0} value={packs} disabled={props.disabled} aria-label="Qadoq" onChange={(e) => props.onChange(Math.max(0, Number(e.target.value) || 0) * props.packSize + loose)} />
       <span className="small muted">qad.</span>
       {!props.wholePacks && props.packSize > 1 && (

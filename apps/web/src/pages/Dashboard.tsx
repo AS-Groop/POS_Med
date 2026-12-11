@@ -219,9 +219,9 @@ export function Dashboard(props: { session: Session }) {
               {sales.openShifts.length === 0 ? <div className="empty">Ochiq smena yo'q.</div> : (
                 <div className="viz-list">
                   {sales.openShifts.map((sh: any) => (
-                    <div key={sh.id} className="row spread">
+                    <div key={sh.id} className="row spread nowrap">
                       <div><b>{sh.registerName}</b><div className="small muted">{sh.cashierName} · {dateTimeUz(sh.openedAt)} dan</div></div>
-                      <div className="num"><b>{money(nb(sh.net))}</b><div className="small muted">{sh.saleCount} ta chek</div></div>
+                      <div className="num" style={{ whiteSpace: 'nowrap' }}><b>{money(nb(sh.net))}</b><div className="small muted">{sh.saleCount} ta chek</div></div>
                     </div>
                   ))}
                 </div>
@@ -335,7 +335,7 @@ export function AuditPage() {
                 <td>{a.userName ?? a.registerName ?? '—'}</td>
                 <td><span className="badge">{a.action}</span></td>
                 <td className="small">{a.entity}</td>
-                <td className="small muted" style={{ maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={JSON.stringify(a.data)}>{JSON.stringify(a.data)}</td>
+                <td className="small muted audit-data" title={JSON.stringify(a.data)}>{JSON.stringify(a.data)}</td>
               </tr>
             ))}
           </tbody>

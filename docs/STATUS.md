@@ -1,6 +1,6 @@
 # Holat: nima tayyor, nima qoralama, nima yo'q
 
-Oxirgi yangilanish: 2026-12-04 (tanishtiruv sayti qoralamasi — `site/`; undan oldin 2026-12-03: uchala interfeysning ko'rinishi yagona dizayn tizimiga keltirildi — `docs/DESIGN.md`, faqat CSS; undan oldin 2026-12-02: kassa VM 943-son qaror talablariga moslandi, `docs/VM-943.md`; «Kodni sinash» oynasida kod haqida to'liq ma'lumot; `feat/vm943-kassa` shoxi). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
+Oxirgi yangilanish: 2026-12-11 (kassa va boshqaruv paneli telefon va planshetga moslandi — `docs/DESIGN.md` 8-bo'lim, `feat/mobil` shoxi; undan oldin 2026-12-04: tanishtiruv sayti qoralamasi — `site/`; undan oldin 2026-12-03: uchala interfeysning ko'rinishi yagona dizayn tizimiga keltirildi — `docs/DESIGN.md`, faqat CSS; undan oldin 2026-12-02: kassa VM 943-son qaror talablariga moslandi, `docs/VM-943.md`; «Kodni sinash» oynasida kod haqida to'liq ma'lumot; `feat/vm943-kassa` shoxi). Bu fayl har bir mazmunli o'zgarishda yangilanadi.
 
 Belgilar: **Tayyor** — yozilgan va avtomatik test bilan tekshirilgan. **Sinalgan (qo'lda)** — brauzerda asosiy oqim
 ochib ko'rilgan, avtomatik UI testi yo'q. **Qoralama** — yozilgan, lekin haqiqiy tashqi tizim yoki jihoz bilan sinalmagan.
@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (9 paket), 211 ta test (21 fayl; 2026-12-02 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (9 paket), 211 ta test (21 fayl; 2026-12-11 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -23,7 +23,8 @@ bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy Postg
 | Dorixona namoyish ma'lumotlari: 52 dori, 4 joy, barcha hujjat turlari va holatlari, 14 kunlik savdo, EHF, barcha rollar | Tayyor (test bilan) |
 | Markaz namoyish ma'lumotlari: har xil obuna bosqichidagi 10 dorixona, to'lovlar, onlayn/oflayn tugunlar | Tayyor |
 | Dizayn tizimi (`docs/DESIGN.md`, `packages/ui/src/base.css`): yagona rang tokenlari, komponentlar, panel qobig'i, tor ekranda menyu | Sinalgan (qo'lda) — 2026-12-03, uchala interfeys brauzerda ko'rib chiqildi; biznes mantiq va chek formati o'zgarmagan |
-| Qo'llanma suratlari | **Ortda** — 2026-12-03 dagi ko'rinish yangilanishidan oldingi holatda (ranglar, yon menyu, tugmalar boshqacha); Aziz so'raganda qayta olinadi |
+| Telefon va planshet: kassa va boshqaruv panelining barcha sahifa va oynalari (tortma menyu, jadval → kartochka, butun ekranli oyna, kassada pastki jami yo'lagi va savat/dorilar almashtirgichi) | Sinalgan (2026-12-11): `scripts/mobil-tekshiruv.mjs` 5 xil ekranda toza o'tdi (Edge, telefon emulyatsiyasi). Haqiqiy telefon/planshetda, iPhone Safari'da va haqiqiy ekran klaviaturasi bilan **hali ko'rilmagan**. Kassa ekrani faqat yadro ishlayotgan qurilmada ochiladi (Android/iOS kassa yo'q — DECISIONS 52); operator paneli moslanmagan (so'ralmagan) |
+| Qo'llanma suratlari | **Ortda** — telefon/planshet ko'rinishi qo'llanmada yo'q; suratlar 2026-12-03 dagi ko'rinish yangilanishidan oldingi holatda (ranglar, yon menyu, tugmalar boshqacha); Aziz so'raganda qayta olinadi |
 | Tanishtiruv (marketing) sayti — `site/`, POS Med + M Med, o'zbekcha, bir sahifali, statik | **Qoralama** (2026-12-04): brauzerda 1440 va 390 px kenglikda ko'rilgan; kompaniya nomi, aloqa, narxlar va «biz haqimizda» matni Azizdan kutilmoqda (sariq belgili joylar); joylashtirilmagan. Saytdagi «Holat» bo'limi shu faylga mos yuritiladi (`site/README.md`) |
 | Dorixona serveri va markaziy serverni o'rnatish bo'yicha foydalanuvchi qo'llanmasi | **Yo'q** — faqat RUNBOOK.md (dasturchi uchun); o'rnatuvchi paydo bo'lgach yoziladi |
 

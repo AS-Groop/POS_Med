@@ -1,5 +1,5 @@
 import { COMPARE_ISSUE_UZ, type CompareIssue, ORDER_STATUS_UZ, type OrderStatus, splitByMinOrder } from '@pos-med/domain';
-import { Field, Modal, dateTimeUz, dateUz, money, useAction } from '@pos-med/ui';
+import { Field, Modal, dateTimeUz, dateUz, isTouch, money, useAction } from '@pos-med/ui';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { go } from '../App.tsx';
 import { type Session, allowed, api, todayIso, useLoad } from '../api.ts';
@@ -217,7 +217,7 @@ function StockList(props: { branchId: string; distributors: Distributor[]; cart:
   return (
     <div className="stack">
       <div className="row wrap">
-        <input className="input" style={{ width: 300 }} placeholder="Ro'yxatdan qidirish" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input className="input w-search" placeholder="Ro'yxatdan qidirish" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <label className="check"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} /> Faqat kam qolganlar ({lowCount})</label>
         <button className="btn" disabled={busy || !needs} onClick={pickAllCheapest} title="Buyurtma miqdori belgilangan barcha tovarlar eng arzon distribyutorlarga bo'linadi">Eng arzonlarini savatga</button>
         {busy && <span className="small muted">Yuklanmoqda…</span>}
@@ -361,7 +361,7 @@ function PriceCatalog(props: { branchId: string; cart: CartLine[]; add: (o: Offe
   return (
     <div className="stack">
       <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void load(q, 1); }}>
-        <input className="input" style={{ width: 380 }} autoFocus placeholder="Dori nomi yoki skaner (shtrix-kod / markirovka kodi)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input w-search" autoFocus={!isTouch()} placeholder="Dori nomi yoki skaner (shtrix-kod / markirovka kodi)" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn primary" disabled={busy}>Qidirish</button>
         {q && <button type="button" className="btn" disabled={busy} onClick={() => { setQ(''); void load('', 1); }}>Hammasi</button>}
         <span className="small muted">{total !== null ? `${total} ta dori${scanned ? ` · shtrix-kod ${scanned}` : ''}` : ''}</span>
@@ -440,7 +440,7 @@ function Cart(props: { session: Session; branchId: string; distributors: Distrib
               <b>{lines[0]!.offer.distributorName}</b>
               <span className="small muted">{d?.phone ?? ''}{d && !d.reachable ? ' · Telegram ulanmagan' : ''}</span>
             </div>
-            <table className="table">
+            <table className="table rows-wrap">
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.offer.priceItemId}>

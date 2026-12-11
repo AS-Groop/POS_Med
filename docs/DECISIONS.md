@@ -141,7 +141,16 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     `validateFiscalRequest`, `refund`).
     Shu kuni yana: paneldagi «Retsept siyosati» tanlovi qaytarildi (40-qarordagi o'zgartirish).
 
+## 2026-12-11 — kassa va boshqaruv paneli telefon va planshetda (Aziz topshirig'i)
+
+51. **Alohida mobil ilova emas, mavjud interfeysning o'zi moslashadi.** Bitta kod — bitta qoida: yangi imkoniyat telefonda ham darhol bor.
+    Jadvallar telefonda kartochkaga umumiy kod bilan aylanadi (`useTableCards`), sahifalar alohida yozilmaydi. Qoidalar: `docs/DESIGN.md` 8-bo'lim.
+52. **Kassa yadrosi avvalgidek faqat `127.0.0.1` da.** Telefon uchun uni tarmoqqa ochish lokal bazani himoya qilish talabini (docs/XAVFSIZLIK.md)
+    bo'shashtiradi, shuning uchun ekran yadro turgan qurilmada ochiladi. Android/iOS kassa kerak bo'lsa — alohida qaror (pastdagi ro'yxat).
+
 ## Azizdan kutilayotgan qarorlar
+
+- Kassa Android/iOS telefon yoki planshetda ham ishlashi kerakmi (hozir: sensorli monoblok va Windows planshet) — DECISIONS 52.
 
 - Distribyutordan buyurtma uchun haq olinadimi va qanday (DECISIONS 38 — keyinroq).
 

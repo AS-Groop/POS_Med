@@ -1,5 +1,5 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
-import { Field, Modal, MoneyInput, dateUz, money, useAction, useToast } from '@pos-med/ui';
+import { Field, MoneyInput, dateUz, isTouch, money, useAction, useTableCards, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api } from './api.ts';
 import { useScannerWedge } from './scanner.ts';
@@ -9,6 +9,7 @@ import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJo
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
+  useTableCards();
 
   const refresh = useCallback(async (first = false) => {
     try {
@@ -80,13 +81,13 @@ function Login(props: { status: Status; onDone: () => void }) {
   );
 }
 
-function offlineLabel(status: Status): { cls: string; text: string } {
+function offlineLabel(status: Status): { cls: string; text: string; short: string } {
   const o = status.offline;
-  if (o.status === 'online') return { cls: 'on', text: 'Onlayn' };
-  if (o.status === 'locked') return { cls: 'lock', text: 'Bloklangan' };
+  if (o.status === 'online') return { cls: 'on', text: 'Onlayn', short: 'Onlayn' };
+  if (o.status === 'locked') return { cls: 'lock', text: 'Bloklangan', short: 'Blok' };
   const hours = Math.floor(o.remainingMs / 3_600_000);
   const minutes = Math.floor((o.remainingMs % 3_600_000) / 60_000);
-  return { cls: 'off', text: `Oflayn · bloklashgacha ${hours} soat ${minutes} daqiqa` };
+  return { cls: 'off', text: `Oflayn · bloklashgacha ${hours} soat ${minutes} daqiqa`, short: `Oflayn ${hours} soat` };
 }
 
 type Dialog =
@@ -130,7 +131,13 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   // 943-son qaror, 1-ilova 29-band: ish boshlanishidan oldin kassa sanasi va vaqti tekshiriladi.
   const [timeConfirmed, setTimeConfirmed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const focusScan = () => setTimeout(() => inputRef.current?.focus(), 0);
+  // Sensorli ekranda fokus berilmaydi: har bir bosishdan keyin ekran klaviaturasi chiqib turardi. Bluetooth/USB skanerga
+  // fokus kerak emas — `useScannerWedge` tugmalarni butun oynada ushlaydi.
+  const focusScan = () => { if (!isTouch()) setTimeout(() => inputRef.current?.focus(), 0); };
+  // Telefonda savat va dorilar ro'yxati navbatma-navbat ko'rinadi (keng ekranda ikkalasi birga — bu holatning ta'siri yo'q).
+  const [pane, setPane] = useState<'catalog' | 'cart'>('catalog');
+  // Planshet (tik) va telefonda jami bloki pastki yo'lakka aylanadi; tafsilot va amallar shu tugma bilan ochiladi.
+  const [sideOpen, setSideOpen] = useState(false);
   const hasShift = Boolean(status.shift);
 
   // Savat o'zgarganda yadrodan qayta hisob so'raladi. Skaner ketma-ket tez kiritishi mumkin,
@@ -146,6 +153,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     if (next.length === 0) {
       setCart([]);
       setQuote(null);
+      setPane('catalog');
+      setSideOpen(false);
       return;
     }
     try {
@@ -235,6 +244,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
           toast(`Asl Belgisi tekshiruvi ishlamayapti: ${result.asl.error}. Sotuv ichki tekshiruv bilan davom etadi`, true);
         }
         addProduct(result.product, result.code ?? undefined);
+        setPane('cart'); // skanerlangan dori darhol ko'rinsin (telefonda)
       }
       setQuery('');
       setResults([]);
@@ -354,6 +364,18 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   ];
 
   const off = offlineLabel(status);
+  const syncNow = () => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi');
+  const logout = () => run(async () => { await api('POST', '/logout'); await refresh(); });
+  // Tor ekranda yuqori qatorga sig'maydigan narsalar (holat, joy, kassir, sinxron, chiqish) bitta menyuda.
+  const statusMenu: MenuItem[] = [
+    { info: off.text, hint: status.lastSyncError ?? undefined },
+    ...(status.pendingEvents > 0 ? [{ info: `Navbatda: ${status.pendingEvents}`, hint: 'Serverga hali yuborilmagan hodisalar' }] : []),
+    ...(status.rejectedEvents > 0 ? [{ info: `Rad etilgan: ${status.rejectedEvents}`, hint: 'Server rad etgan hodisalar' }] : []),
+    { info: status.cashier?.fullName ?? '', hint: `${status.config?.branchName ?? ''} · ${status.config?.registerName ?? ''}` },
+    'sep',
+    { label: 'Server bilan sinxronlash', disabled: busy, onClick: () => void syncNow() },
+    { label: 'Chiqish', onClick: () => void logout() },
+  ];
   const topbar = (
     <div className="topbar">
       <span className="brand">POS Med</span>
@@ -364,15 +386,16 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
         <TopMenu label="Smena" items={shiftMenu} />
       </nav>
       <span className="grow" />
-      <span className="small place">{status.config?.branchName} · {status.config?.registerName}</span>
-      <span className="sep" />
-      <span title={status.lastSyncError ?? ''}><span className={`dot ${off.cls}`} />{off.text}</span>
-      {status.pendingEvents > 0 && <span className="badge warn">Navbatda: {status.pendingEvents}</span>}
-      {status.rejectedEvents > 0 && <span className="badge danger">Rad etilgan: {status.rejectedEvents}</span>}
-      <button className="btn sm" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi')}>Sinxronlash</button>
-      <span className="sep" />
-      <span>{status.cashier?.fullName}</span>
-      <button className="btn sm" onClick={() => run(async () => { await api('POST', '/logout'); await refresh(); })}>Chiqish</button>
+      <span className="small place wide-only">{status.config?.branchName} · {status.config?.registerName}</span>
+      <span className="sep wide-only" />
+      <span className="wide-only" title={status.lastSyncError ?? ''}><span className={`dot ${off.cls}`} />{off.text}</span>
+      {status.pendingEvents > 0 && <span className="badge warn" title="Serverga yuborilmagan hodisalar"><span className="wide-only">Navbatda:&nbsp;</span>{status.pendingEvents}</span>}
+      {status.rejectedEvents > 0 && <span className="badge danger" title="Server rad etgan hodisalar"><span className="wide-only">Rad etilgan:&nbsp;</span>{status.rejectedEvents}</span>}
+      <button className="btn sm wide-only" disabled={busy} onClick={syncNow}>Sinxronlash</button>
+      <span className="sep wide-only" />
+      <span className="wide-only">{status.cashier?.fullName}</span>
+      <button className="btn sm wide-only" onClick={logout}>Chiqish</button>
+      <div className="compact-only"><TopMenu label={<><span className={`dot ${off.cls}`} />{off.short}</>} items={statusMenu} /></div>
     </div>
   );
 
@@ -403,16 +426,18 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   );
 
   const saleScreen = (
-    <div className="sale">
-      <div className="sale-main">
+    <div className={`sale pane-${quote ? pane : 'catalog'}`}>
+      <div className="sale-main" onClickCapture={() => sideOpen && setSideOpen(false)}>
         <div className="scanbox">
           <input
             ref={inputRef}
             className="input"
-            autoFocus
-            placeholder="Skanerlang yoki nom / MNN bo'yicha qidiring  (F2)"
+            autoFocus={!isTouch()}
+            enterKeyHint="search"
+            autoComplete="off"
+            placeholder={`Skanerlang yoki nom / MNN bo'yicha qidiring${isTouch() ? '' : '  (F2)'}`}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setPane('catalog'); }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void submitQuery();
               else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
@@ -423,9 +448,16 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
         </div>
 
         {quote && (
+          <div className="pane-tabs" role="group" aria-label="Ko'rinish">
+            <button className={pane === 'catalog' ? 'on' : ''} aria-pressed={pane === 'catalog'} onClick={() => setPane('catalog')}>Dorilar</button>
+            <button className={pane === 'cart' ? 'on' : ''} aria-pressed={pane === 'cart'} onClick={() => setPane('cart')}>Savat · {cart.length}{quote.blocking && <span className="badge danger">⛔</span>}</button>
+          </div>
+        )}
+
+        {quote && (
           <div className="card flush cart">
             <div className="list-head"><b>Savat</b><span className="small">{cart.length} ta tovar</span></div>
-            <table className="table">
+            <table className="table cart-lines no-cards">
               <thead><tr><th>Tovar</th><th>Seriya · muddat</th><th>Miqdor</th><th className="num">Narx</th><th className="num">Summa</th><th /></tr></thead>
               <tbody>
                 {quote.lines.map((l, i) => {
@@ -450,7 +482,9 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                       <td>
                         {first ? (
                           <div className="qty">
+                            <button className="btn sm step" aria-label="Bitta qadoq kamaytirish" disabled={source.units - product.packSize <= 0} onClick={() => updateLine(l.cartIndex, { units: source.units - product.packSize })}>−</button>
                             <input className="input sm num" type="number" min={0} value={packs} aria-label="Qadoq" onChange={(e) => { const v = Math.max(0, Number(e.target.value) || 0) * product.packSize + loose; if (v > 0) updateLine(l.cartIndex, { units: v }); }} />
+                            <button className="btn sm step" aria-label="Bitta qadoq qo'shish" onClick={() => updateLine(l.cartIndex, { units: source.units + product.packSize })}>+</button>
                             <span className="small muted">qadoq</span>
                             {l.divisible && l.packSize > 1 && (
                               <>
@@ -504,7 +538,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                   <div><span className="name">{p.tradeName}</span> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
                   <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
                 </div>
-                <div className="col-exp small muted">{expiry ? dateUz(expiry) : '—'}</div>
+                <div className="col-exp small muted"><span className="phone-label">muddat </span>{expiry ? dateUz(expiry) : '—'}</div>
                 <div className="col-qty small">
                   {p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName)
                     : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
@@ -532,22 +566,25 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
         </div>
       </div>
 
-      <div className="side">
+      <div className={`side${sideOpen ? ' open' : ''}`}>
         <div className="card stack">
-          <div className="muted small">To'lanadigan summa</div>
+          <button className="side-toggle" aria-expanded={sideOpen} aria-label="Jami tafsiloti va amallar" onClick={() => setSideOpen(!sideOpen)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 11.5l5-5 5 5" /></svg>
+          </button>
+          <div className="muted small total-label">To'lanadigan summa</div>
           <div className="total">{money(quote?.total ?? 0)} <span className="small muted">so'm</span></div>
           <div className="totals-row small muted"><span>Chegirmasiz</span><span>{money(quote?.subtotal ?? 0)}</span></div>
           <div className="totals-row small muted"><span>Chegirma</span><span>{money(quote?.discountTotal ?? 0)}</span></div>
           <div className="totals-row small muted"><span>Shu jumladan QQS</span><span>{money(quote?.vatTotal ?? 0)}</span></div>
-          <button className="btn primary lg block" disabled={!canPay} onClick={() => setDialog('pay')}>To'lov <span className="kbd">F9</span></button>
-          {quote?.blocking && <div className="alert danger small">Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
+          <button className="btn primary lg block" disabled={!canPay} onClick={() => { setSideOpen(false); setDialog('pay'); }}>To'lov <span className="kbd">F9</span></button>
+          {quote?.blocking && <div className="alert danger small blocking-note" onClick={() => setPane('cart')}>Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
         </div>
         <div className="actions">
           <button className="btn" disabled={!quote || busy} onClick={() => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi')}>Kechiktirish</button>
           <button className="btn" onClick={() => setDialog('held')}>Kechiktirilganlar</button>
           <button className="btn" onClick={() => setDialog({ refund: undefined })}>Qaytarish</button>
           <button className="btn" onClick={() => setDialog('journal')}>Cheklar <span className="kbd">F6</span></button>
-          <button className="btn danger" style={{ gridColumn: 'span 2' }} disabled={!quote} onClick={() => { clearCart(); focusScan(); }}>Savatni tozalash</button>
+          <button className="btn danger" style={{ gridColumn: '1 / -1' }} disabled={!quote} onClick={() => { clearCart(); focusScan(); }}>Savatni tozalash</button>
         </div>
       </div>
     </div>

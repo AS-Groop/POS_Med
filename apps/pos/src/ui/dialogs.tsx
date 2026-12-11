@@ -65,7 +65,7 @@ export function PaymentDialog(props: {
   return (
     <Modal title={`To'lov: ${money(props.total)} so'm`} onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!valid || busy} onClick={submit}>{correcting ? 'Tuzatuvchi chekni urish' : 'Chekni urish'}</button></>}>
       <div className="stack">
-        <div className="pay-methods" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+        <div className="pay-methods">
           {(['cash', 'card', 'qr', 'mixed'] as const).map((m) => (
             <button key={m} className={`btn${method === m ? ' on' : ''}`} onClick={() => pick(m)}>{m === 'mixed' ? 'Aralash' : METHOD_LABEL[m]}</button>
           ))}
@@ -131,7 +131,7 @@ export function ReceiptDialog(props: { receipt: ReceiptView; onClose: () => void
     <Modal title="Chek" onClose={props.onClose} footer={<>
       <button className="btn" disabled={busy} onClick={reprint}>Chop etish</button>
       {noPrinter && <button className="btn" onClick={() => window.print()}>Brauzer orqali</button>}
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
     </>}>
       <div className="stack">
         {print?.ok && <div className="alert ok">Chek printerdan chiqdi.</div>}

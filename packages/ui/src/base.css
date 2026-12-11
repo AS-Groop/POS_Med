@@ -64,6 +64,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); -webkit-font-smoothing: antialiased; }
 ::selection { background: #bfe6de; color: var(--text); }
 h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
@@ -87,8 +88,9 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+/* Qidiruv maydoni: keng ekranda shu kenglikda, telefonda butun qator. */
+.input.w-search { width: 340px; max-width: 100%; }
 @media (max-width: 900px) { .grid3, .grid4 { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 520px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
 .card.flush { padding: 0; overflow: hidden; }
@@ -145,7 +147,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .table tr.clickable:hover td { background: var(--accent-soft); }
 .table th.num, .table td.num { text-align: right; }
 .table td.num, .table td .num { font-variant-numeric: tabular-nums; }
-.table-wrap { overflow-x: auto; }
+.table-wrap, .card.flush.table-wrap { overflow-x: auto; }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
 
 .badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-3); color: #3a4c4a; white-space: nowrap; }
@@ -169,6 +171,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .modal-close:hover:not(:disabled) { color: var(--text); }
 .modal-body { padding: 20px; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.modal:focus { outline: none; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
 
@@ -220,17 +223,20 @@ table.table { width: 100%; border-collapse: collapse; }
 .lines td { vertical-align: top; }
 .err-list { white-space: pre-line; }
 
-/* Tor ekran (telefon, planshet): yon menyu yuqoridagi gorizontal aylanadigan qatorga aylanadi — bo'limlar yo'qolmaydi. */
+/*
+ * Tortma menyusiz qobiq (operator paneli): tor ekranda yon menyu yuqoridagi gorizontal aylanadigan qatorga aylanadi.
+ * Boshqaruv paneli `.has-drawer` bilan — pastdagi "Telefon va planshet" bo'limida.
+ */
 @media (max-width: 800px) {
-  .shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  .nav { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 2px; scrollbar-width: none; }
-  .nav > div:not(.brand):not(.org):not(.group):not(.me) { display: contents; }
-  .nav .brand { padding: 0 10px 0 6px; font-size: 16px; white-space: nowrap; }
-  .nav .org, .nav .group, .nav .me > b, .nav .me > div { display: none; }
-  .nav a { margin: 0; white-space: nowrap; flex: none; }
-  .nav a.on::after { display: none; }
-  .nav .me { margin: 0 0 0 auto; padding: 0 0 0 8px; border: 0; flex: none; }
-  .nav .me .btn { margin: 0; }
+  .shell:not(.has-drawer) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .shell:not(.has-drawer) .nav { flex-direction: row; align-items: center; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 2px; scrollbar-width: none; }
+  .shell:not(.has-drawer) .nav > div:not(.brand):not(.org):not(.group):not(.me) { display: contents; }
+  .shell:not(.has-drawer) .nav .brand { padding: 0 10px 0 6px; font-size: 16px; white-space: nowrap; }
+  .shell:not(.has-drawer) .nav .org, .shell:not(.has-drawer) .nav .group, .shell:not(.has-drawer) .nav .me > b, .shell:not(.has-drawer) .nav .me > div { display: none; }
+  .shell:not(.has-drawer) .nav a { margin: 0; white-space: nowrap; flex: none; }
+  .shell:not(.has-drawer) .nav a.on::after { display: none; }
+  .shell:not(.has-drawer) .nav .me { margin: 0 0 0 auto; padding: 0 0 0 8px; border: 0; flex: none; }
+  .shell:not(.has-drawer) .nav .me .btn { margin: 0; }
   .main { padding: 16px 14px 32px; }
 }
 
@@ -244,4 +250,134 @@ pre.receipt { font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; 
   body * { visibility: hidden; }
   .printable, .printable * { visibility: visible; }
   .printable { position: absolute; left: 0; top: 0; border: 0 !important; }
+}
+
+/* =====================================================================================================
+ * Telefon va planshet (docs/DESIGN.md 8-bo'lim). Chegaralar: telefon ≤ 640px, planshet ≤ 1024px
+ * (packages/ui/src/responsive.ts dagi PHONE / COMPACT bilan bir xil). Fayl oxirida turishi shart — yuqoridagilarni almashtiradi.
+ * ===================================================================================================== */
+
+/* Sensorli ekran: barmoq uchun kattaroq nishon; maydon yozuvi 16px — kichigida iPhone sahifani o'zi kattalashtirib yuboradi. */
+@media (pointer: coarse) {
+  .btn { height: 44px; touch-action: manipulation; }
+  .btn.sm { height: 38px; padding: 0 12px; }
+  .btn.lg { height: 54px; }
+  .modal-close { width: 44px; height: 44px; }
+  .input, select.input { height: 44px; font-size: 16px; }
+  .input.sm { height: 40px; font-size: 16px; }
+  textarea.input { height: auto; }
+  .check, label.row { min-height: 40px; }
+  .check input, label.row input[type=checkbox], label.row input[type=radio] { width: 20px; height: 20px; flex: none; }
+  .tabs button { padding: 12px 14px; }
+  .nav a { padding: 10px 12px; }
+  .esc-hint, .kbd { display: none; }
+}
+
+/* ---------- Tortma menyuli qobiq (boshqaruv paneli) */
+.appbar, .nav-backdrop { display: none; }
+@media (max-width: 1024px) {
+  .shell.has-drawer { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
+  .appbar { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: env(safe-area-inset-top) 12px 0 4px; background: var(--ink); color: #fff; }
+  .appbar .title { font-weight: 650; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .appbar .burger { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; cursor: pointer; flex: none; }
+  .appbar .burger:focus-visible { outline: 2px solid var(--accent-on-ink); outline-offset: -3px; }
+  .has-drawer .nav {
+    position: fixed; z-index: 45; inset: 0 auto 0 0; width: min(300px, 86vw); padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left);
+    transform: translateX(-100%); visibility: hidden; transition: transform .2s var(--ease), visibility .2s; overscroll-behavior: contain;
+  }
+  .has-drawer .nav.open { transform: none; visibility: visible; box-shadow: var(--shadow-lg); }
+  .has-drawer .nav .me { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .nav-backdrop.open { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(12, 32, 31, 0.5); animation: fade-in .14s ease-out; }
+  .main { padding: 18px 18px calc(40px + env(safe-area-inset-bottom)); }
+  .page-head .row, .modal-foot { flex-wrap: wrap; }
+  .modal-body { overflow-x: auto; }
+}
+
+/* ---------- Hujjat qatorlari (kirim, ko'chirish, inventarizatsiya): planshet va telefonda har bir qator — forma-kartochka.
+   Planshetda sig'magan boshqa jadval ham (`data-wide`, responsive.ts o'lchab qo'yadi) shu ko'rinishga o'tadi — ustun ekrandan chiqib qolmaydi. */
+@media (max-width: 1024px) {
+  .table:is(.lines, [data-wide])[data-cards], .table:is(.lines, [data-wide])[data-cards] > tbody { display: block; }
+  .table:is(.lines, [data-wide])[data-cards] > thead { display: none; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr:last-child { border-bottom: 0; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td[data-cell=title] { grid-column: 1 / -1; padding-right: 48px; font-size: 16px; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td[data-cell=title]::before, .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td[data-cell=action]::before { content: none; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td[data-cell=skip] { display: none; }
+  .table:is(.lines, [data-wide])[data-cards] > tbody > tr > td[data-cell=action] { position: absolute; right: 10px; top: 8px; }
+  .table[data-cards][data-wide] > tbody > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+  .table[data-cards][data-wide] > tbody > tr.clickable:active { background: var(--accent-soft); }
+  .table[data-cards][data-wide] > tbody > tr > td { overflow-wrap: anywhere; }
+  .table[data-cards][data-wide] > tbody > tr > td[data-cell=full] { grid-column: 1 / -1; }
+  .table[data-cards][data-wide] > tbody > tr > td[data-cell=full]::before { content: none; }
+  .table[data-cards][data-wide] > tbody > tr:has(> td[data-cell=action]:not(:empty)) > td[data-cell=title] { padding-right: 270px; }
+  .table[data-cards][data-wide] > tbody > tr.clickable:hover > td, .table[data-cards][data-wide] > tbody > tr.open > td { background: none; }
+  .table[data-cards][data-wide] > tbody > tr.open { background: var(--accent-soft); }
+  .table[data-cards][data-wide] > tbody > tr > td[data-cell=action]:empty { display: none; }
+}
+
+@media (max-width: 640px) {
+  .main { padding: 14px 12px calc(32px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; }
+  .card { padding: 14px; }
+  .empty { padding: 28px 14px; }
+
+  /* Formalar: bitta ustun; ko'rsatkichlar (.stat) ikki ustunda qoladi */
+  .grid2, .grid3, .grid4 { grid-template-columns: minmax(0, 1fr); }
+  .grid2:has(> .stat), .grid3:has(> .stat), .grid4:has(> .stat) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat b { overflow-wrap: anywhere; }
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .filters .field { min-width: 0; }
+  .filters > :first-child:nth-last-child(odd), .filters > .segmented { grid-column: 1 / -1; }
+  .row.spread:not(.nowrap) { flex-wrap: wrap; }
+  .row.wrap > .grow:not(:empty) { flex-basis: 100%; }
+  .page-head { margin-bottom: 14px; gap: 10px; }
+  .page-head > .btn, .page-head > .row > .btn:not(.ghost) { flex: 1 1 auto; }
+  .page-head > .btn { width: 100%; }
+  .input.w-search { width: 100%; }
+
+  /* Oyna — butun ekran: sarlavha va tugmalar doim ko'rinib turadi */
+  .modal-backdrop { padding: 0; overflow: hidden; }
+  .modal, .modal.wide { display: flex; flex-direction: column; max-width: none; height: 100dvh; border-radius: 0; }
+  .modal-head { flex: none; padding: calc(6px + env(safe-area-inset-top)) 6px 6px 14px; }
+  .modal-head h2 { font-size: 16px; overflow-wrap: anywhere; }
+  .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; overscroll-behavior: contain; }
+  .modal-foot { flex: none; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-radius: 0; }
+  .modal-foot > .btn, .modal-foot > select.input { flex: 1 1 auto; width: auto; }
+  .modal-foot > .grow { flex: 1 0 100%; }
+  .modal-foot > .grow:empty { display: none; }
+
+  /* Jadval qatori — kartochka: birinchi ustun sarlavha, qolganlari "ustun nomi … qiymat" */
+  .table[data-cards]:not(.lines), .table[data-cards]:not(.lines) > tbody { display: block; }
+  .table[data-cards]:not(.lines) > thead { display: none; }
+  .table[data-cards]:not(.lines) > tbody > tr { display: block; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .table[data-cards]:not(.lines) > tbody > tr:last-child { border-bottom: 0; }
+  .table[data-cards]:not(.lines) > tbody > tr.clickable:active { background: var(--accent-soft); }
+  .table[data-cards]:not(.lines) > tbody > tr > td { display: flow-root; width: auto !important; padding: 3px 0; border: 0; background: none; text-align: right; overflow-wrap: anywhere; }
+  .table[data-cards]:not(.lines) > tbody > tr > td::before { content: attr(data-label); float: left; font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Noto Sans', sans-serif; max-width: 55%; margin-right: 12px; font-size: 13px; line-height: 1.6; font-weight: 400; color: var(--muted); text-align: left; overflow-wrap: normal; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=title] { text-align: left; padding-bottom: 5px; font-size: 15px; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=title]::before { content: none; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=title][data-label='№']::before { content: '№'; max-width: none; margin-right: 4px; font-size: inherit; line-height: inherit; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=skip], .table[data-cards]:not(.lines) > tbody > tr > td:empty { display: none; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=action] { padding-top: 8px; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=action]::before, .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=full]::before { content: none; }
+  .table[data-cards]:not(.lines) > tbody > tr > td[data-cell=full] { text-align: left; }
+  .table[data-cards] td > .row { justify-content: flex-end; }
+  .table.lines[data-cards] td > .row { justify-content: flex-start; }
+  .table.lines[data-cards] > tbody > tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 14px; }
+  .table.lines[data-cards] td > input.input { width: 100% !important; }
+
+  /* Sarlavhasiz ko'p ustunli ro'yxat (savat, chekdagi tovarlar): nomi ustda, qolgani ostida bir qatorda */
+  .table.rows-wrap, .table.rows-wrap > tbody { display: block; }
+  .table.rows-wrap > tbody > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .table.rows-wrap > tbody > tr:last-child { border-bottom: 0; }
+  .table.rows-wrap > tbody > tr > td { padding: 0; border: 0; }
+  .table.rows-wrap > tbody > tr > td:first-child { flex: 1 0 100%; }
+
+  /* Xabar tepada: pastda asosiy tugmalar (To'lov, Saqlash) turadi, ularni yopib qo'ymasin. */
+  .toast-area { left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); bottom: auto; max-width: none; pointer-events: none; }
+  .login, .center-screen { padding: 16px 12px; min-height: 100dvh; }
+  .login .card, .center-screen .card { padding: 22px 18px; }
+  pre.receipt { padding: 10px; font-size: clamp(10px, 3.4vw, 13px); white-space: pre; }
 }

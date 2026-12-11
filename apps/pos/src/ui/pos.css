@@ -1,5 +1,5 @@
 /* Kassir ekrani. Tokenlar va umumiy komponentlar — packages/ui/src/base.css; qoidalar — docs/DESIGN.md. */
-.pos { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
+.pos { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); height: 100%; overflow: hidden; }
 .topbar { display: flex; align-items: center; gap: 14px; padding: 8px 16px; background: var(--ink); color: var(--on-ink); }
 .topbar .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; color: #fff; }
 .topbar .sep { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.2); }
@@ -47,7 +47,7 @@
 .kbd { font-size: 11px; font-weight: 600; line-height: 16px; opacity: 0.8; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; margin-left: 4px; }
 
 .center-screen .card { max-width: 420px; }
-.pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pay-methods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .pay-methods .btn { height: 44px; }
 .pay-methods .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-hover); box-shadow: inset 0 0 0 1px var(--accent); }
 
@@ -66,6 +66,8 @@
 .menu-item.danger { color: var(--danger); }
 .menu-item .kbd { margin-left: auto; }
 .menu-hint { display: block; font-size: 12px; opacity: 0.7; }
+.menu-info { padding: 9px 12px; overflow-wrap: anywhere; }
+.menu-info b { font-weight: 650; }
 .menu-sep { height: 1px; margin: 5px 6px; background: var(--border); }
 
 /* Savat (tepada) va dorilar ro'yxati (pastda) */
@@ -86,6 +88,7 @@
 .seg button + button { border-left: 1px solid var(--border-strong); }
 .seg button.on { background: var(--accent-soft); color: var(--accent-hover); font-weight: 650; }
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+.receipt-no { width: 150px; }
 .journal-summary { display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 14px; background: var(--surface-3); border-radius: var(--radius-sm); }
 .table-scroll { max-height: 52vh; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .table-scroll thead th { position: sticky; top: 0; background: var(--surface-2); z-index: 1; }
@@ -145,3 +148,132 @@
 
 /* Tovar bor, lekin savdo zalida emas (zaxira omborda): sotib bo'lmaydi, ko'chirish kerak. */
 .elsewhere { color: var(--warn); font-weight: 500; }
+
+/* =====================================================================================================
+ * Telefon va planshet (docs/DESIGN.md 8-bo'lim). Fayl oxirida turishi shart.
+ *   ≤ 1100px  — yuqori qator ixcham: holat, kassir, sinxron va chiqish bitta menyuda;
+ *   ≤ 900px   — jami bloki pastdagi yo'lakka aylanadi (tik planshet): summa + «To'lov», qolgani tugma bilan ochiladi;
+ *   telefon (≤ 640px yoki yotqizilgan telefon: balandligi ≤ 500px) — savat va dorilar ro'yxati navbatma-navbat (.pane-tabs).
+ * Qonuniy ogohlantirish qatorlari (.strip) hech qaysi o'lchamda yashirilmaydi.
+ * ===================================================================================================== */
+.compact-only, .pane-tabs, .side-toggle, .step, .phone-label, .menu-backdrop { display: none; }
+
+@media (max-width: 1100px) {
+  .wide-only { display: none; }
+  .compact-only { display: block; }
+  .topbar { position: relative; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; }
+  .compact-only .menu-list { left: auto; right: 0; }
+  .pos { height: 100dvh; }
+  .sale { grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; padding: 12px; }
+  .total { font-size: 32px; }
+  .side > .card { padding: 14px; }
+
+  /* Savat qatori: nomi — summasi — o'chirish; ostida miqdor va narx. Jadval o'rniga to'r, ustunlar siqilib kesilmaydi. */
+  .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 39; }
+  .menu-btn { position: relative; z-index: 41; }
+  .cart-lines, .cart-lines > tbody { display: block; }
+  .cart-lines > thead { display: none; }
+  .cart-lines > tbody > tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name name del' 'series price sum' 'qty qty qty';
+    gap: 4px 14px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border);
+  }
+  .cart .cart-lines > tbody > tr > td { display: block; padding: 0; border: 0; text-align: left; }
+  .cart-lines > tbody > tr > td:nth-child(1) { grid-area: name; }
+  .cart-lines > tbody > tr > td:nth-child(2) { grid-area: series; font-size: 13px; }
+  .cart-lines > tbody > tr > td:nth-child(2) br { display: none; }
+  .cart-lines > tbody > tr > td:nth-child(2) .muted::before { content: ' · '; }
+  .cart-lines > tbody > tr > td:nth-child(3) { grid-area: qty; }
+  .cart-lines > tbody > tr > td:nth-child(4) { grid-area: price; font-size: 14px; color: var(--muted); }
+  .cart-lines > tbody > tr > td:nth-child(5) { grid-area: sum; text-align: right; }
+  .cart-lines > tbody > tr > td:nth-child(6) { grid-area: del; align-self: start; }
+  .qty { flex-wrap: wrap; }
+  .step { display: inline-flex; width: 38px; padding: 0; font-size: 18px; }
+  .qty .input { width: 64px; text-align: center; }
+}
+
+@media (max-width: 900px) {
+  .sale { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0; padding: 0; }
+  .sale-main { padding: 12px; }
+  .side { display: block; overflow: visible; background: var(--surface); border-top: 1px solid var(--border-strong); padding-bottom: env(safe-area-inset-bottom); }
+  .side.open { max-height: 80dvh; overflow-y: auto; }
+  .side > .card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 8px 12px; border: 0; border-radius: 0; background: none; }
+  .side-toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); cursor: pointer; }
+  .side.open .side-toggle svg { transform: rotate(180deg); }
+  .side-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .total-label { display: none; }
+  .total { font-size: 25px; }
+  .side .btn.lg { width: auto; min-width: 128px; height: 50px; margin: 0; grid-column: 3; }
+  .side-toggle, .side .total, .side .btn.lg { grid-row: 2; }
+  .side .totals-row, .blocking-note { grid-column: 1 / -1; }
+  .side .totals-row { display: none; }
+  .side.open .totals-row { display: flex; margin-top: 6px; }
+  .totals-row:nth-of-type(3) { grid-row: 3; }
+  .totals-row:nth-of-type(4) { grid-row: 4; }
+  .totals-row:nth-of-type(5) { grid-row: 5; }
+  .blocking-note { grid-row: 1; margin-bottom: 8px; padding: 6px 10px; cursor: pointer; }
+  .actions { display: none; padding: 4px 12px 12px; }
+  .side.open .actions { display: grid; }
+  .journal-detail { grid-template-columns: minmax(0, 1fr); }
+  .journal-detail .receipt { max-height: none; }
+}
+
+@media (max-width: 640px), (max-height: 500px) {
+  .topbar { gap: 2px; padding-left: 6px; padding-right: 6px; }
+  .topbar .brand, .topbar .sep { display: none; }
+  .topbar .badge { padding: 0 7px; }
+  .menu-btn { padding: 10px 8px; white-space: nowrap; }
+  /* Menyu ro'yxati tugmaga emas, butun qatorga nisbatan ochiladi — ekrandan chiqib ketmaydi. */
+  .menu { position: static; }
+  .menu-list, .compact-only .menu-list { left: 8px; right: 8px; top: calc(100% + 4px); min-width: 0; max-height: 70dvh; overflow-y: auto; }
+  .menu-item { padding: 12px; }
+  .strip { padding: 5px 10px; font-size: 12px; line-height: 1.35; }
+  .sale-main { gap: 8px; padding: 8px; }
+  .scanbox .input { height: 48px; font-size: 16px; padding: 0 12px; }
+  .results { top: 52px; }
+
+  .pane-tabs { display: flex; flex: none; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); overflow: hidden; }
+  .pane-tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 42px; border: 0; background: var(--surface); font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .pane-tabs button + button { border-left: 1px solid var(--border-strong); }
+  .pane-tabs button.on { background: var(--accent-soft); color: var(--accent-hover); }
+  .pane-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .pane-catalog .cart, .pane-cart .catalog { display: none; }
+  .cart { flex: 1 1 0; max-height: none; min-height: 0; }
+  .cart .list-head { display: none; }
+  .catalog { min-height: 0; }
+
+  /* Dorilar ro'yxati qatori: nomi ustda, ostida muddat · qoldiq · narx */
+  .catalog .result { flex-wrap: wrap; gap: 2px 12px; padding: 9px 12px; }
+  .catalog .result.head:not(.reference-head) { display: none; }
+  .catalog .result > .grow { flex: 1 0 100%; }
+  .catalog .result .name { font-size: 15px; }
+  .col-exp, .col-qty, .col-price { width: auto; text-align: left; }
+  .col-price { margin-left: auto; text-align: right; font-size: 15px; }
+  .phone-label { display: inline; }
+
+}
+
+/* Yotqizilgan telefon: balandlik kam — yuqori qator va ogohlantirish sahifa bilan birga suriladi, savdo oynasi butun ekranni oladi. */
+@media (max-height: 500px) {
+  .pos { overflow-y: auto; grid-template-rows: auto auto auto; }
+  .sale, .pos > .center-screen { height: 100dvh; }
+}
+
+@media (max-width: 640px) {
+  .seg { display: flex; width: 100%; }
+  .seg button { flex: 1; padding: 10px 6px; }
+  .receipt-no { flex: 1; width: auto; }
+  .journal-filters > .grow { display: none; }
+  .cash-cards > .accent { grid-column: 1 / -1; }
+  .table.report td:first-child { width: 48%; }
+  .journal-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .table-scroll { max-height: none; overflow: visible; }
+  .pay-methods { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Sensorli ekran: o'lchamidan qat'i nazar barmoq uchun yetarli nishon */
+@media (pointer: coarse) {
+  .chip { padding: 9px 14px; }
+  .seg button { min-height: 40px; }
+  .menu-btn { min-height: 40px; }
+  .menu-item { padding: 12px; }
+}

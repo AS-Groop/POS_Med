@@ -1,6 +1,9 @@
 /** Kassa va veb-panel uchun umumiy kichik komponentlar. */
 import { formatSom, somToTiyin } from '@pos-med/domain';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { isTouch } from './responsive.ts';
+
+export { COMPACT, PHONE, TOUCH, isTouch, useMedia, useTableCards } from './responsive.ts';
 
 export const money = (tiyin: number | null | undefined): string => (tiyin === null || tiyin === undefined ? '—' : formatSom(tiyin, { trimZeroTiyin: true }));
 
@@ -10,12 +13,14 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.onClose();
     window.addEventListener('keydown', onKey);
     // Dialog ochilganda fokus birinchi maydonga o'tadi (klaviatura bilan ishlash uchun).
-    ref.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button.primary')?.focus();
+    // Sensorli ekranda oynaning o'ziga: aks holda ekran klaviaturasi chiqib, oynani yopib qo'yadi.
+    if (isTouch()) ref.current?.focus();
+    else ref.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button.primary')?.focus();
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} ref={ref}>
+      <div className={`modal${props.wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1} ref={ref}>
         <div className="modal-head">
           <h2>{props.title}</h2>
           <button className="btn ghost sm modal-close" onClick={props.onClose} aria-label="Yopish">

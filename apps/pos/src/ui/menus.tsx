@@ -4,16 +4,16 @@
  */
 import { type PaymentMethod, formatUnits, looksLikeMarkingCode, tryParseMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CashOp, type SaleDetails, type SaleSummary, type SalesPage, type ShiftReport, api } from './api.ts';
 import type { PrintResult } from './dialogs.tsx';
 import { WedgeDecoder, toKeyInput } from './scanner.ts';
 
 /* ================================================================ ochiladigan menyu */
 
-export type MenuItem = { label: string; hint?: string; kbd?: string; onClick: () => void; disabled?: boolean; danger?: boolean } | 'sep';
+export type MenuItem = { label: string; hint?: string; kbd?: string; onClick: () => void; disabled?: boolean; danger?: boolean } | { info: string; hint?: string } | 'sep';
 
-export function TopMenu(props: { label: string; items: MenuItem[] }) {
+export function TopMenu(props: { label: ReactNode; items: MenuItem[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,10 +30,14 @@ export function TopMenu(props: { label: string; items: MenuItem[] }) {
   return (
     <div className="menu" ref={ref}>
       <button className={`menu-btn${open ? ' open' : ''}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{props.label} <span className="caret">▾</span></button>
+      {/* Sensorli ekranda menyuni yopish uchun bosish ostidagi dorini savatga qo'shib yubormasin. */}
+      {open && <div className="menu-backdrop" onClick={() => setOpen(false)} />}
       {open && (
         <div className="menu-list" role="menu">
           {props.items.map((item, i) =>
-            item === 'sep' ? <div key={i} className="menu-sep" /> : (
+            item === 'sep' ? <div key={i} className="menu-sep" /> : 'info' in item ? (
+              <div key={i} className="menu-info"><b>{item.info}</b>{item.hint && <span className="menu-hint">{item.hint}</span>}</div>
+            ) : (
               <button key={i} role="menuitem" className={`menu-item${item.danger ? ' danger' : ''}`} disabled={item.disabled} title={item.hint} onClick={() => { setOpen(false); item.onClick(); }}>
                 <span className="grow">{item.label}{item.hint && <span className="menu-hint">{item.hint}</span>}</span>
                 {item.kbd && <span className="kbd">{item.kbd}</span>}
@@ -151,7 +155,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
             {detail.refunds.length > 0 && (
               <div>
                 <div className="small muted" style={{ marginBottom: 4 }}>Shu chek bo'yicha qaytarishlar</div>
-                <table className="table"><tbody>
+                <table className="table rows-wrap"><tbody>
                   {detail.refunds.map((r) => <tr key={r.id}><td>№ {r.number}</td><td className="small muted">{dateTimeUz(r.createdAt)}</td><td className="num">−{money(r.total)}</td></tr>)}
                 </tbody></table>
               </div>
@@ -159,7 +163,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
             {detail.refundable.length > 0 && (
               <div>
                 <div className="small muted" style={{ marginBottom: 4 }}>Tovarlar</div>
-                <table className="table"><tbody>
+                <table className="table rows-wrap"><tbody>
                   {detail.refundable.map((l) => (
                     <tr key={l.lineId}>
                       <td>{l.productName}{l.refundedUnits > 0 && <div className="small muted">qaytarilgan: {formatUnits(l.refundedUnits, l.packSize, l.unitName)}</div>}</td>
@@ -179,7 +183,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
   }
 
   return (
-    <Modal title="Cheklar jurnali" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>}>
+    <Modal title="Cheklar jurnali" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
       <div className="stack">
         <div className="row wrap journal-filters">
           <div className="seg">
@@ -192,7 +196,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
             <button className={type === 'refund' ? 'on' : ''} onClick={() => setType('refund')}>Qaytarish</button>
           </div>
           <span className="grow" />
-          <input className="input sm" style={{ width: 150 }} placeholder="Chek raqami" inputMode="numeric" value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && load()} />
+          <input className="input sm receipt-no" placeholder="Chek raqami" inputMode="numeric" value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && load()} />
           <button className="btn sm" disabled={busy} onClick={() => load()}>Topish</button>
         </div>
         {page && (
@@ -285,7 +289,7 @@ export function CashHistoryDialog(props: { onClose: () => void; onAdd: (directio
       <button className="btn" onClick={() => props.onAdd('in')}>Naqd pul kiritish</button>
       <button className="btn" onClick={() => props.onAdd('out')}>Naqd pul chiqarish</button>
       <span className="grow" />
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
     </>}>
       <div className="stack">
         {report && (
@@ -340,7 +344,7 @@ export function ShiftReportDialog(props: { shiftId?: string; onClose: () => void
       {current && props.onCloseShift && <button className="btn danger" onClick={props.onCloseShift}>Smenani yopish…</button>}
       <span className="grow" />
       <button className="btn" disabled={busy || !report} onClick={doPrint}>Chop etish</button>
-      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>
+      <button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>
     </>}>
       {!report ? <div className="empty">Yuklanmoqda…</div> : (
         <div className="stack">
@@ -419,7 +423,7 @@ export function ShiftsDialog(props: { onClose: () => void; onOpen: (shiftId: str
   const [, run] = useAction();
   useEffect(() => void run(async () => setItems((await api<{ items: ShiftReport[] }>('GET', '/shifts')).items)), []);
   return (
-    <Modal title="Smenalar tarixi" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish (Esc)</button>}>
+    <Modal title="Smenalar tarixi" wide onClose={props.onClose} footer={<button className="btn primary" data-autofocus onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
       {!items ? <div className="empty">Yuklanmoqda…</div> : items.length === 0 ? <div className="empty">Bu kassada hali smena ochilmagan.</div> : (
         <div className="table-scroll">
           <table className="table">
@@ -529,7 +533,7 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
   const parsed = result?.code ? tryParseMarkingCode(result.code) : null;
   const isMarking = Boolean(result?.code && looksLikeMarkingCode(result.code));
   return (
-    <Modal title="Skaner sinovi" wide onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}>Yopish (Esc)</button>}>
+    <Modal title="Skaner sinovi" wide onClose={props.onClose} footer={<button className="btn primary" onClick={props.onClose}>Yopish <span className="esc-hint">(Esc)</span></button>}>
       <div className="stack">
         <div className="alert info small">Shu oyna ochiq turganda istalgan shtrix-kod yoki DataMatrix kodni skanerlang. Hech narsa sotilmaydi va savatga tushmaydi.</div>
         {!result ? <div className="empty">{count > 0 ? `Qabul qilinmoqda… (${count} ta hodisa)` : 'Skaner kutilmoqda…'}</div> : (

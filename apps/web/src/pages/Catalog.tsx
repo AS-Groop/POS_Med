@@ -1,5 +1,5 @@
 import { type DrugCatalogItem, catalogItemWarnings, formatUnits, gtinFromScan, productDraftFromCatalog, unitNameKey, unitNameOptions } from '@pos-med/domain';
-import { Field, Modal, MoneyInput, money, useAction } from '@pos-med/ui';
+import { Field, Modal, MoneyInput, isTouch, money, useAction } from '@pos-med/ui';
 import { useEffect, useRef, useState } from 'react';
 import { type Session, allowed, api, qs, todayIso, useLoad } from '../api.ts';
 
@@ -35,7 +35,7 @@ export function ProductsPage(props: { session: Session }) {
         )}
       </div>
       <div className="filters">
-        <Field label="Qidiruv"><input className="input" style={{ width: 340 }} placeholder="Nom, MNN, MXIK yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+        <Field label="Qidiruv"><input className="input w-search" placeholder="Nom, MNN, MXIK yoki shtrix-kod" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
       </div>
       {scannedGtin && <div className="muted small" style={{ margin: '-4px 0 8px' }}>Markirovka kodi skanerlandi: shtrix-kod {scannedGtin} bo'yicha qidirildi.</div>}
       <div className="card flush table-wrap">
@@ -104,7 +104,7 @@ export function DrugCatalogDialog(props: { onClose: () => void; onPick: (item: D
   const [error, setError] = useState<string | null>(null);
   const { data: status } = useLoad<{ version: string | null; rows: number }>('/drug-catalog/status');
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { input.current?.focus(); }, []);
+  useEffect(() => { if (!isTouch()) input.current?.focus(); }, []);
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) { setItems(null); setError(null); return; }

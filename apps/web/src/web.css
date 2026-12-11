@@ -81,7 +81,30 @@ a.tile.link:hover { border-color: var(--accent-line); background: var(--surface-
 .price-range { white-space: nowrap; }
 .price-min { background: var(--ok-soft); color: var(--ok); font-weight: 700; padding: 1px 6px; border-radius: 5px; }
 .price-max { background: var(--warn-soft); color: var(--warn); font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+.price-min, .price-max, .price-diff { white-space: nowrap; }
 .price-diff { color: var(--danger); font-weight: 600; margin-left: 6px; }
 div.price-diff { margin-left: 0; }
 .price-chip { display: inline-block; font-weight: 700; padding: 2px 8px; border-radius: 5px; font-variant-numeric: tabular-nums; }
 .list-title { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.audit-data { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Telefon (umumiy qoidalar — base.css oxirida; fayl oxirida turishi shart) */
+@media (max-width: 640px) {
+  .audit-data { max-width: none; white-space: normal; }
+  .dash .grid4 { gap: 10px; }
+  .tile .value { font-size: 19px; overflow-wrap: anywhere; }
+  .tile .viz-spark { display: none; }
+  .segmented { display: flex; width: 100%; }
+  .segmented button { flex: 1; padding: 0 6px; }
+  .segmented.sm { width: auto; }
+  .viz-rank-label { white-space: normal; }
+  .dash .page-head .row, .dash .page-head .row > select { width: 100% !important; }
+  .table tr.accordion > td { padding: 4px 0 10px; }
+  .price-range { white-space: normal; }
+  .table.offers { border-radius: var(--radius-sm); }
+}
+@media (pointer: coarse) {
+  .segmented button { height: 42px; }
+  .segmented.sm button { height: 38px; }
+  .viz-heat-cell { height: 26px; }
+}

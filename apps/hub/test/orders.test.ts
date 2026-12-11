@@ -497,7 +497,7 @@ describe('Buyurtma / EHF / kirim solishtiruvi', () => {
     expect(cmp.rows).toEqual([expect.objectContaining({ name: 'Paratsetamol 500', ordered: { qty: 10, price: 1_200_000 }, received: { qty: 10, price: 1_200_000 }, issues: [] })]);
     expect(cmp.candidates).toEqual([]);
     const raw = {
-      FacturaId: 'ord-1', FacturaDoc: { FacturaNo: 'HF-77', FacturaDate: '2026-12-01' }, SellerTin: '305555555', Seller: { Name: 'GRAND PHARM' }, BuyerTin: ORG_TIN,
+      FacturaId: 'ord-1', FacturaDoc: { FacturaNo: 'HF-77', FacturaDate: new Date().toISOString().slice(0, 10) }, SellerTin: '305555555', Seller: { Name: 'GRAND PHARM' }, BuyerTin: ORG_TIN,
       ProductList: { Products: [
         { OrdNo: 1, Name: 'Paratsetamol 500mg №20', CatalogCode: MX_PARA, Count: '8', DeliverySumWithVat: '100000.00', VatRate: '12' },
         { OrdNo: 2, Name: 'Bonus dori', CatalogCode: '03004002009000000', Count: '1', DeliverySumWithVat: '1000.00', VatRate: '12' },

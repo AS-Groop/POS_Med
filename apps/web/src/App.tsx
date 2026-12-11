@@ -1,5 +1,5 @@
 import { type Permission, ROLE_LABELS_UZ } from '@pos-med/domain';
-import { Field, useAction } from '@pos-med/ui';
+import { Field, useAction, useTableCards } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { type Session, allowed, api, getToken, setToken, setUnauthorizedHandler } from './api.ts';
 import { AdminPage } from './pages/Admin.tsx';
@@ -60,6 +60,16 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
   const [path, param] = useHash();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useTableCards();
+  // Telefon va planshetda yon menyu tortma: bo'lim tanlangach yoki Esc bosilganda yopiladi.
+  useEffect(() => setMenuOpen(false), [path, param]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const load = useCallback(async () => {
     try {
@@ -92,15 +102,22 @@ export function App() {
   const groups = [...new Set(routes.map((r) => r.group))];
 
   return (
-    <div className="shell">
-      <nav className="nav">
+    <div className="shell has-drawer">
+      <header className="appbar">
+        <button className="burger" aria-label="Menyu" aria-expanded={menuOpen} aria-controls="nav" onClick={() => setMenuOpen(true)}>
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 6h16M3 11h16M3 16h16" /></svg>
+        </button>
+        <span className="title">{route.label}</span>
+      </header>
+      <div className={`nav-backdrop${menuOpen ? ' open' : ''}`} onClick={() => setMenuOpen(false)} />
+      <nav id="nav" className={`nav${menuOpen ? ' open' : ''}`}>
         <div className="brand">POS Med</div>
         <div className="org">{session.org.name}<br />STIR {session.org.tin}</div>
         {groups.map((g) => (
           <div key={g}>
             {g && <div className="group">{g}</div>}
             {routes.filter((r) => r.group === g).map((r) => (
-              <a key={r.path} href={`#/${r.path}`} className={r.path === route.path ? 'on' : ''}>{r.label}</a>
+              <a key={r.path} href={`#/${r.path}`} className={r.path === route.path ? 'on' : ''} onClick={() => setMenuOpen(false)}>{r.label}</a>
             ))}
           </div>
         ))}

@@ -97,6 +97,7 @@ site/             Tanishtiruv (marketing) sayti — POS Med + M Med, statik HTML
                   kutilmoqda). Mazmuni docs/STATUS.md ga mos bo'lishi shart — holat o'zgarsa saytning «Holat» bo'limini ham yangilang (site/README.md)
 scripts/          sandbox.mts — ajratilgan sinov tuguni (3019-port, xotirada): ishlab turgan namoyishga tegmasdan kassani sinash;
                   sandbox-orders.mts — markaz (3119) + tugun (3029) xotirada: buyurtma zanjirini sinash;
+                  mobil-tekshiruv.mjs — kassa va panelni 5 xil telefon/planshet ekranida tekshiradi (tartibi: docs/RUNBOOK.md);
                   dorilar-malumotnomasi/ — ma'lumotnoma faylini qayta yaratish skriptlari (Python);
                   screenshots.mjs — qo'llanma suratlarini qayta oladi; qollanma-pdf.mjs — qo'llanmalarni PDF qiladi (docs/qollanma/pdf/, git'da yo'q)
 ```
@@ -134,6 +135,8 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 - Smena hisobotining bosma shakli (`renderShiftReport`) har doim "ICHKI HISOBOT - FISKAL HUJJAT EMAS" deb belgilanadi (2-qoida).
 - Har bir yangi qoida uchun test: domen qoidasi → `packages/domain/test`, server oqimi → `apps/server/test`, kassa → `apps/pos/test`.
 - Ko'rinish: rang va o'lchamni kodga qotirmang — `packages/ui/src/base.css` tokenlari (`var(--accent)`, `var(--surface-2)`...) va tayyor klasslar; qoidalar `docs/DESIGN.md` da.
+  Telefon va planshet: yangi sahifa, oyna va jadval ular bilan ham ishlashi shart — `docs/DESIGN.md` 8-bo'lim (`packages/ui/src/responsive.ts`:
+  jadval kartochkaga o'zi aylanadi, `thead` bo'lsin; `autoFocus={!isTouch()}`; kenglikni qotirmang). Tekshirish: `scripts/mobil-tekshiruv.mjs`.
   Panel qobig'i (`.shell`, `.nav`, `.main`, `.tabs`) boshqaruv va operator panellari uchun umumiy — base.css da; operator.css faqat yon menyu rangini almashtiradi.
 - Izohlar va foydalanuvchiga ko'rinadigan matnlar o'zbek tilida; identifikatorlar ingliz tilida.
 - Git: ish `feat/...` shoxida, `main` ga to'g'ridan-to'g'ri yozilmaydi. Commit xabarlari o'zbek tilida, qisqa.
@@ -142,7 +145,7 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 
 To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi va markaziy server testlar bilan ishlaydi;
 tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
-uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan. Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
+uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan; kassa va boshqaruv paneli telefon va planshetga moslangan (emulyatsiyada sinalgan, haqiqiy qurilmada emas). Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), joylashtirish (domen, sertifikat), Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, baza faylining to'liq shifrlanishi (SQLCipher). Xavfsizlik talablari (seriya raqami, bloklar, bazani tashqi
 o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Distribyutorlarga buyurtma (prays-list markazda, Telegram bot) yozilgan, haqiqiy bot bilan sinalmagan (docs/BUYURTMA.md). Kassa VM 943-son qaror talablariga moslangan (docs/VM-943.md); fiskal modul, karta terminali, UzQR va elektron retsept tekshiruvi — tashqi, faqat interfeys. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

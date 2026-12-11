@@ -1,5 +1,5 @@
 import { ROLES, ROLE_LABELS_UZ, tashkentDate } from '@pos-med/domain';
-import { Field, Modal, dateTimeUz, dateUz, useAction } from '@pos-med/ui';
+import { Field, Modal, dateTimeUz, dateUz, isTouch, useAction } from '@pos-med/ui';
 import { useEffect, useRef, useState } from 'react';
 import { LOCATION_KIND, type Session, api, download, getToken, todayIso, useLoad } from '../api.ts';
 
@@ -293,7 +293,7 @@ function AslInspect(props: { configured: boolean }) {
     if (!text.trim()) return;
     setResult(await api('POST', '/asl/inspect', { code: text }));
     setCode('');
-    ref.current?.focus();
+    if (!isTouch()) ref.current?.focus();
   });
   const row = (label: string, value: React.ReactNode) => (
     <tr><td className="muted" style={{ width: 210 }}>{label}</td><td style={{ wordBreak: 'break-word' }}>{value ?? '—'}</td></tr>
@@ -324,7 +324,7 @@ function AslInspect(props: { configured: boolean }) {
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <div className="grow">
           <Field label="Markirovka kodi">
-            <input ref={ref} className="input" autoFocus value={code} placeholder="Skanerlang yoki kodni joylang va Enter bosing" style={{ fontFamily: 'Consolas, monospace' }}
+            <input ref={ref} className="input" autoFocus={!isTouch()} value={code} placeholder="Skanerlang yoki kodni joylang va Enter bosing" style={{ fontFamily: 'Consolas, monospace' }}
               onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void inspect(code); } }} />
           </Field>
         </div>
@@ -342,7 +342,7 @@ function AslInspect(props: { configured: boolean }) {
             </div>
           )}
           {ref2?.annulled && <div className="alert danger small">Bu dorining davlat ro'yxatidan o'tganligi to'g'risidagi guvohnomasi bekor qilingan.</div>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, alignItems: 'start' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(360px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
             <div>
               <h3>Dori</h3>
               <table className="table"><tbody>

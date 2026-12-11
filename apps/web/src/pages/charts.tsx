@@ -230,7 +230,7 @@ export function RankBars(props: { items: { key: string; label: string; value: nu
         <div key={i.key} className="viz-rank-row" title={`${i.label}: ${props.format(i.value)}`}>
           <span className="viz-rank-n">{idx + 1}</span>
           <div className="grow">
-            <div className="row spread" style={{ gap: 8 }}>
+            <div className="row spread nowrap" style={{ gap: 8 }}>
               <span className="viz-rank-label">{i.label}{i.sub && <span className="small muted"> · {i.sub}</span>}</span>
               <b className="num">{props.format(i.value)}</b>
             </div>
@@ -275,7 +275,7 @@ export function Heatmap(props: { cells: { dow: number; hour: number; count: numb
       </div>
       <div className="row spread small" style={{ marginTop: 10, minHeight: 20 }}>
         <span className="muted">
-          {hover ? <><b style={{ color: 'var(--text)' }}>{WEEKDAYS_FULL[hover.dow - 1]}, {hover.hour}:00–{hover.hour + 1}:00</b> — {h?.count ?? 0} ta chek · {props.format(h?.net ?? 0)}</> : 'Katakka olib boring: hafta kuni va soat bo\'yicha cheklar soni'}
+          {hover ? <><b style={{ color: 'var(--text)' }}>{WEEKDAYS_FULL[hover.dow - 1]}, {hover.hour}:00–{hover.hour + 1}:00</b> — {h?.count ?? 0} ta chek · {props.format(h?.net ?? 0)}</> : 'Katakni tanlang: hafta kuni va soat bo\'yicha cheklar soni'}
         </span>
         <span className="row" style={{ gap: 4 }}>
           <span className="muted">kam</span>

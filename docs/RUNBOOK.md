@@ -150,6 +150,34 @@ Kassa bloklansa:
   ```
 - Tiklangan nusxadan keyin kassalarda urilgan, lekin serverga yetib bormagan cheklar kassa navbatida qoladi va qayta yuboriladi (idempotent).
 
+## Telefon va planshetda ochish
+
+- **Boshqaruv paneli**: ishchi tugun (`node-main.ts`) lokal tarmoqda tinglaydi — shu tarmoqdagi telefon/planshet brauzerida `http(s)://<tugun IP>:<port>`.
+  Namoyish (`pnpm demo:server`) ataylab faqat `127.0.0.1` da — telefondan ochilmaydi. Haqiqiy foydalanishda HTTPS shart (docs/XAVFSIZLIK.md).
+- **Kassa**: yadro xavfsizlik sababli faqat `127.0.0.1` da tinglaydi va `Host` ni tekshiradi, ya'ni ekran yadro ishlab turgan qurilmaning o'zida ochiladi
+  (sensorli monoblok, Windows planshet). Android/iOS qurilmada kassa hozircha ishlamaydi: yadroni u yerda ishga tushirish yoki tarmoqqa ochish alohida
+  qaror va himoya talab qiladi (DECISIONS 52).
+- E-IMZO telefonda ishlamaydi: Didox'ga telefondan parol bilan kiriladi, imzolash kompyuterda. Kamera bilan skanerlash yo'q; Bluetooth skaner ishlaydi.
+
+## Telefon va planshet tekshiruvi
+
+`scripts/mobil-tekshiruv.mjs` besh ekranda (360×740, 390×844, 844×390, 768×1024, 1024×768) panelning 82 ta, kassaning 30 ga yaqin ko'rinishini Edge'da ochadi:
+toshish, kesilish, yon tomonga suriladigan jadval va kichik nishonni topadi, hammasini suratga oladi. Faqat ajratilgan sinov muhitida (xotirada, 3029 / 4319):
+
+```
+pnpm --filter @pos-med/web exec vite build --outDir "$env:TEMP\posmed-sbx-web" --emptyOutDir
+pnpm --filter @pos-med/operator exec vite build --outDir "$env:TEMP\posmed-sbx-op" --emptyOutDir
+pnpm exec tsx scripts/sandbox-orders.mts                       # 1-terminal: markaz + tugun
+# 2-terminal (apps/pos papkasida; oldin `pnpm --filter @pos-med/pos build`):
+$env:POS_DATA_DIR="$env:TEMP\posmed-sandbox-mobil"; $env:POS_PORT="4319"; $env:POS_PRINTER="none"; pnpm exec tsx src/core/main.ts --fiscal=test
+# 3-terminal:
+node scripts/mobil-tekshiruv.mjs <suratlar papkasi> [web|pos] [telefon-360|telefon-390|telefon-yotiq|planshet-tik|planshet-yotiq]
+```
+
+- Tugun fayllar ro'yxatini ishga tushishda oladi: panel qayta yig'ilsa tugunni ham qayta ishga tushiring, aks holda sahifa oq bo'lib qoladi.
+- Tugun qayta ishga tushsa (xotiradagi baza yangilanadi) `posmed-sandbox-mobil` papkasini o'chiring — kassa qaytadan faollashtiriladi.
+- Skript kassada haqiqiy sinov cheki uradi va qoldiqni kamaytiradi — namoyish bazasiga qarshi ishlatmang.
+
 ## Tekshiruv
 
 `pnpm check` — typecheck, barcha testlar va yig'ish. Har bir o'zgarishdan keyin va push oldidan.

@@ -2,7 +2,8 @@
 
 Kassa, boshqaruv paneli va operator paneli uchun yagona ko'rinish qoidalari. Manba — `packages/ui/src/base.css` (tokenlar va umumiy
 komponentlar); ilovaga xos qismlar `apps/pos/src/ui/pos.css`, `apps/web/src/web.css`, `apps/operator/src/operator.css` da.
-Oxirgi qayta ko'rib chiqish: 2026-12-03 (faqat ko'rinish — biznes mantiq, API, chek formati o'zgarmagan).
+Oxirgi qayta ko'rib chiqish: 2026-12-11 (kassa va boshqaruv paneli telefon va planshetga moslandi — 8-bo'lim); undan oldin 2026-12-03
+(yagona tokenlar). Ikkalasida ham faqat ko'rinish — biznes mantiq, API, chek formati o'zgarmagan.
 
 ## 1. Tamoyillar
 
@@ -72,7 +73,8 @@ tartibini o'zgartirmang.
 - **Oyna** `Modal`: Esc va tashqarini bosish yopadi; asosiy amal o'ngda, pastda. Yopish tugmasi — chizilgan ikonka.
 - **Tanlov guruhi**: `.tabs` (sahifa bo'limlari), `.segmented` / `.seg` (2–4 variant), `.chip` (tez filtr).
 - **Yon menyu** `.nav`: tanlangan band — to'ldirilgan fon + nuqta (chapdagi rangli chiziq emas).
-- **Tor ekran (≤ 800px)**: yon menyu yuqoridagi gorizontal aylanadigan qatorga aylanadi (oldin butunlay yashirilardi).
+- **Tor ekran**: boshqaruv paneli va kassa — 8-bo'lim. Operator paneli (moslash so'ralmagan) ≤ 800px da avvalgidek: yon menyu yuqoridagi
+  gorizontal aylanadigan qatorga aylanadi (`.shell:not(.has-drawer)`).
 - **Harakat**: faqat qisqa o'tishlar (120 ms), oyna/menyu/xabar paydo bo'lishi (≤ 220 ms). `prefers-reduced-motion` hisobga olingan.
 
 ## 6. Kassa ekrani
@@ -88,4 +90,34 @@ tartibini o'zgartirmang.
 - Ikonkalar hali Unicode belgilar (✕ ⛔ ⚠ ↻ ▲) — yagona chizilgan ikonkalar to'plamiga o'tkazish kerak (hozircha faqat oyna yopish tugmasi SVG).
 - 132 ta joyda `style={{…}}` ichki uslub bor (asosan oraliq/kenglik) — sekin-asta klasslarga ko'chirish.
 - Qorong'i rejim yo'q (dorixona yorug' xonada ishlaydi — hozircha kerak emas).
+- Operator paneli telefon va planshetga moslanmagan (so'ralmagan): `useTableCards()` va `.has-drawer` ni ulash kifoya, keyin tekshirish kerak.
 - Foydalanuvchi qo'llanmasi suratlari eski ko'rinishda (CLAUDE.md 0-qoida: Aziz so'raganda yangilanadi).
+
+## 8. Telefon va planshet (kassa va boshqaruv paneli)
+
+Yangi sahifa, oyna yoki jadval telefon va planshetda ham ishlashi SHART. Qoidalarning ko'pi umumiy CSS da — alohida kod yozmasdan ishlaydi;
+o'zgarishdan keyin `scripts/mobil-tekshiruv.mjs` ni yuriting (tartibi: `docs/RUNBOOK.md`, «Telefon va planshet tekshiruvi»).
+
+**Chegaralar** (CSS `@media` va `packages/ui/src/responsive.ts` dagi `PHONE` / `COMPACT` / `TOUCH` bir xil bo'lishi kerak):
+
+| Chegara | Nima o'zgaradi |
+|---|---|
+| ≤ 1024px (planshet) | panelda yuqori qator + tortma menyu (`.shell.has-drawer`, `.appbar`); hujjat qatorlari (`.table.lines`) forma-kartochka; sig'magan jadval kartochkaga aylanadi |
+| ≤ 1100px (kassa) | yuqori qator ixcham: holat, kassir, sinxron, chiqish bitta menyuda (`.compact-only`); savat qatori to'r ko'rinishida, −/+ tugmalari bilan |
+| ≤ 900px (kassa) | jami bloki pastki yo'lakka tushadi: summa + «To'lov», tafsilot va amallar `.side-toggle` bilan ochiladi |
+| ≤ 640px (telefon) | formalar bitta ustun, barcha jadvallar kartochka, oyna butun ekran, xabar (toast) tepada |
+| balandlik ≤ 500px (yotiq telefon, kassa) | savat va dorilar navbatma-navbat (`.pane-tabs`), yuqori qator sahifa bilan suriladi |
+| `pointer: coarse` (sensorli, har qanday o'lcham) | tugma/maydon 44px, kichigi 38–40px; maydon yozuvi 16px (kichigida iPhone sahifani kattalashtirib yuboradi); Esc/F-tugma izohlari yashirin |
+
+**Jadval → kartochka.** Ilova ildizida bir marta `useTableCards()` chaqirilgan: u jadval sarlavhasidan har bir katakka ustun nomini (`data-label`)
+va vazifasini (`data-cell`: `title` — birinchi ustun, `value`, `action` — nomsiz ustun, `full` — `colSpan`, `skip` — `#`) yozadi, CSS kartochka qiladi.
+- Telefonda hamma jadval; planshetda faqat qutisiga sig'magani (`data-wide`, o'lchab qo'yiladi) — sig'gani jadval holicha qoladi.
+- Shuning uchun jadvalda `thead` bo'lsin va ustun nomi ma'noli yozilsin; amallar ustuni nomsiz qolsin.
+- `.no-cards` — o'z tor ko'rinishi bor jadval (kassadagi savat). Sarlavhasiz ko'p ustunli ro'yxatga `.rows-wrap`.
+
+**Boshqa qoidalar**
+- Kenglikni `style={{ width: 340 }}` bilan qotirmang: klass (`.w-search`) yoki `minmax(min(360px, 100%), 1fr)`.
+- Sensorli ekranda avtomatik fokus berilmaydi (`autoFocus={!isTouch()}`): ekran klaviaturasi oynaning yarmini yopadi. Bluetooth skaner
+  fokussiz ham ishlaydi (`useScannerWedge` butun oynada ushlaydi).
+- Ma'lumot faqat `hover` da ko'rinmasin: bosilganda ham ochilsin.
+- Hech narsa yashirilmaydi: joy yetmasa ko'chadi yoki ochiladigan bo'ladi. «SINOV REJIMI», «NAMOYISH» va blok qatorlari hamma o'lchamda ochiq turadi.
