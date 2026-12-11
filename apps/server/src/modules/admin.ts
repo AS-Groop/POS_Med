@@ -2,10 +2,11 @@
 import { ROLES, type Role, registerSerial, validatePassword } from '@pos-med/domain';
 import { hashPassword, verifyPassword } from '@pos-med/domain/node';
 import { z } from 'zod';
-import { json } from '../db.ts';
+import { type Queryable, json } from '../db.ts';
 import {
   ApiError,
   type App,
+  type UserCtx,
   audit,
   badRequest,
   notFound,
@@ -24,7 +25,13 @@ const ACTIVATION_TTL_MINUTES = 30;
 const zLogin = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,40}$/, 'Login 3-40 ta lotin harfi, raqam yoki . _ -');
 const zTin = z.string().regex(/^(\d{9}|\d{14})$/, 'STIR 9 yoki JShShIR 14 raqam');
 
-export function registerAdminRoutes({ http, db, config, license }: App): void {
+export function registerAdminRoutes({ http, db, config, license, sessions }: App): void {
+  /** Foydalanuvchining barcha sessiyalari yopiladi; amalni bajarayotgan odamning joriy sessiyasi qoladi (o'ziniki bo'lsa). */
+  async function revokeUserSessions(q: Queryable, ctx: UserCtx, userId: string, reason: string): Promise<void> {
+    const count = await sessions.revokeAll(q, userId, ctx.sessionId);
+    if (count > 0) await audit(q, ctx, 'revoke_sessions', 'user', userId, { reason, count });
+  }
+
   /* ------------------------------------------------------------ birinchi sozlash */
 
   // Tizimda hali birorta tashkilot bo'lmaganda birinchi tashkilot va egasini yaratadi.
@@ -98,8 +105,19 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
     }
     await db.query('update users set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     await db.tenant(user.org_id, (q) => audit(q, { orgId: user.org_id, userId: user.id }, 'login', 'user', user.id));
-    const token = signToken({ sub: user.id, org: user.org_id, role: user.role, branch: user.branch_id }, config.jwtSecret, config.tokenTtlSeconds);
+    const sid = await sessions.create(db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, user.org_id);
+    const token = signToken({ sub: user.id, org: user.org_id, role: user.role, branch: user.branch_id, sid }, config.jwtSecret, sessions.limits.maxSeconds);
     return { token, user: { id: user.id, fullName: user.full_name, role: user.role, branchId: user.branch_id, orgId: user.org_id } };
+  });
+
+  // «Chiqish»: sessiya serverda bekor bo'ladi, token nusxasi qolgan bo'lsa ham ishlamaydi.
+  http.post('/auth/logout', async (req) => {
+    const ctx = requireUser(req);
+    return db.tenant(ctx.orgId, async (q) => {
+      await sessions.revoke(q, ctx.sessionId);
+      await audit(q, ctx, 'logout', 'user', ctx.userId);
+      return { ok: true };
+    });
   });
 
   http.get('/auth/me', async (req) => {
@@ -123,6 +141,8 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
       if (!verifyPassword(body.current, row.password_hash)) throw badRequest('INVALID_CREDENTIALS', 'Joriy parol noto\'g\'ri');
       await q.query('update users set password_hash = $2 where id = $1', [ctx.userId, hashPassword(body.next)]);
       await audit(q, ctx, 'change_password', 'user', ctx.userId);
+      // Parolni o'zgartirgan odam ishini davom ettiradi, boshqa joylardagi sessiyalar yopiladi.
+      await revokeUserSessions(q, ctx, ctx.userId, 'password');
       return { ok: true };
     });
   });
@@ -218,7 +238,7 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
       req.body,
     );
     return db.tenant(ctx.orgId, async (q) => {
-      const user = (await q.query<{ role: Role }>('select role from users where id = $1', [id])).rows[0];
+      const user = (await q.query<{ role: Role; branch_id: string | null }>('select role, branch_id from users where id = $1', [id])).rows[0];
       if (!user) throw notFound('Foydalanuvchi');
       if (id === ctx.userId && (body.active === false || (body.role && body.role !== 'owner'))) {
         throw badRequest('SELF_LOCKOUT', 'O\'zingizni o\'chira yoki rolingizni pasaytira olmaysiz');
@@ -236,6 +256,13 @@ export function registerAdminRoutes({ http, db, config, license }: App): void {
       );
       const { password: _omit, ...logged } = body;
       await audit(q, ctx, 'update', 'user', id, { ...logged, passwordChanged: body.password !== undefined });
+      const reason =
+        body.password !== undefined ? 'password'
+        : body.active === false ? 'disabled'
+        : body.role && body.role !== user.role ? 'role'
+        : body.branchId !== undefined && body.branchId !== user.branch_id ? 'branch'
+        : null;
+      if (reason) await revokeUserSessions(q, ctx, id, reason);
       return { ok: true };
     });
   });

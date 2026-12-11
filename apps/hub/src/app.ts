@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import cors from '@fastify/cors';
 import { type Db, type Queryable, json, migrate } from '@pos-med/db';
 import { decryptSecret, encryptSecret, randomActivationCode, randomToken, sha256, signToken, verifyToken } from '@pos-med/db/security';
-import { LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage } from '@pos-med/domain';
+import { SessionStore } from '@pos-med/db/sessions';
+import { OPERATOR_IDLE_MINUTES, SESSION_MAX_HOURS, LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage } from '@pos-med/domain';
 import { canonicalJson, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -30,7 +31,10 @@ export const migrateHub = (db: Db): Promise<string[]> => migrate(db, MIGRATIONS_
 export interface HubConfig {
   jwtSecret: string;
   secretsKey: string;
+  /** Sessiyaning umumiy muddati; `SESSION_MAX_HOURS` dan oshmaydi. */
   tokenTtlSeconds: number;
+  /** Harakatsizlik chegarasi; standart va eng katta qiymat — `OPERATOR_IDLE_MINUTES`. */
+  sessionIdleSeconds?: number;
   corsOrigins: (string | RegExp)[] | true;
   logger?: boolean;
   now?: () => Date;
@@ -55,7 +59,7 @@ export interface Hub {
 }
 
 export type OperatorRole = 'admin' | 'billing' | 'support';
-interface OperatorCtx { id: string; role: OperatorRole; fullName: string }
+interface OperatorCtx { id: string; role: OperatorRole; fullName: string; sessionId: string }
 interface NodeCtx { id: string; tenantId: string; name: string }
 
 class HubError extends Error {
@@ -135,6 +139,11 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     privateKey = decryptSecret((await db.query<{ value: string }>("select value from hub_meta where key = 'license_private_key_enc'")).rows[0]!.value, config.secretsKey);
   }
 
+  const sessions = new SessionStore('operator', {
+    maxSeconds: Math.min(config.tokenTtlSeconds, SESSION_MAX_HOURS * 3600),
+    idleSeconds: Math.min(config.sessionIdleSeconds ?? Infinity, OPERATOR_IDLE_MINUTES * 60),
+  });
+
   const http = Fastify({
     ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
@@ -149,9 +158,10 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     if (!token) return;
     if (scheme === 'Bearer') {
       const claims = verifyToken(token, config.jwtSecret);
-      if (!claims || claims.org !== 'hub') return;
+      if (!claims?.sid || claims.org !== 'hub') return;
+      if (!(await sessions.check(db, claims.sid, claims.sub, req.headers['x-background'] === '1'))) return;
       const row = (await db.query<{ id: string; role: OperatorRole; full_name: string }>('select id, role, full_name from operators where id = $1 and active', [claims.sub])).rows[0];
-      if (row) req.operator = { id: row.id, role: row.role, fullName: row.full_name };
+      if (row) req.operator = { id: row.id, role: row.role, fullName: row.full_name, sessionId: claims.sid };
     } else if (scheme === 'Node') {
       const row = (
         await db.query<{ id: string; tenant_id: string; name: string }>('select id, tenant_id, name from nodes where token_hash = $1 and active', [sha256(token)])
@@ -231,10 +241,22 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     }
     await db.query('update operators set failed_logins = 0, locked_until = null where id = $1', [user.id]);
     await audit(db, user.id, 'login', 'operator', user.id);
-    return { token: signToken({ sub: user.id, org: 'hub', role: user.role, branch: null }, config.jwtSecret, config.tokenTtlSeconds), operator: { id: user.id, fullName: user.full_name, role: user.role } };
+    const sid = await sessions.create(db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] });
+    return { token: signToken({ sub: user.id, org: 'hub', role: user.role, branch: null, sid }, config.jwtSecret, sessions.limits.maxSeconds), operator: { id: user.id, fullName: user.full_name, role: user.role } };
   });
 
-  http.get('/auth/me', async (req) => ({ operator: op(req), publicKey }));
+  // «Chiqish»: sessiya serverda bekor bo'ladi, token nusxasi qolgan bo'lsa ham ishlamaydi.
+  http.post('/auth/logout', async (req) => {
+    const me = op(req);
+    await sessions.revoke(db, me.sessionId);
+    await audit(db, me.id, 'logout', 'operator', me.id);
+    return { ok: true };
+  });
+
+  http.get('/auth/me', async (req) => {
+    const { sessionId: _sid, ...operator } = op(req);
+    return { operator, publicKey };
+  });
 
   http.get('/operators', async (req) => {
     op(req, 'admin');
@@ -254,9 +276,17 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     const { id } = parse(z.object({ id: zUuid }), req.params);
     const body = parse(z.object({ fullName: zText, role: z.enum(['admin', 'billing', 'support']), active: z.boolean(), password: z.string().min(10).max(200) }).partial(), req.body);
     if (id === me.id && (body.active === false || (body.role && body.role !== 'admin'))) throw new HubError(400, 'SELF_LOCKOUT', 'O\'zingizni o\'chira yoki rolingizni pasaytira olmaysiz');
-    const r = await db.query('update operators set full_name = coalesce($2, full_name), role = coalesce($3, role), active = coalesce($4, active), password_hash = coalesce($5, password_hash) where id = $1', [id, body.fullName ?? null, body.role ?? null, body.active ?? null, body.password ? hashPassword(body.password) : null]);
-    if (r.rowCount === 0) throw notFound('Operator');
-    await audit(db, me.id, 'update', 'operator', id, { ...body, password: undefined, passwordChanged: body.password !== undefined });
+    const before = (await db.query<{ role: OperatorRole }>('select role from operators where id = $1', [id])).rows[0];
+    if (!before) throw notFound('Operator');
+    // O'zgarish va sessiyalarni yopish bitta tranzaksiyada: parol almashib, eski sessiya ochiq qolmaydi.
+    await db.tx(async (q) => {
+      await q.query('update operators set full_name = coalesce($2, full_name), role = coalesce($3, role), active = coalesce($4, active), password_hash = coalesce($5, password_hash) where id = $1', [id, body.fullName ?? null, body.role ?? null, body.active ?? null, body.password ? hashPassword(body.password) : null]);
+      await audit(q, me.id, 'update', 'operator', id, { ...body, password: undefined, passwordChanged: body.password !== undefined });
+      const reason = body.password !== undefined ? 'password' : body.active === false ? 'disabled' : body.role && body.role !== before.role ? 'role' : null;
+      if (!reason) return;
+      const count = await sessions.revokeAll(q, id, me.sessionId);
+      if (count > 0) await audit(q, me.id, 'revoke_sessions', 'operator', id, { reason, count });
+    });
     return { ok: true };
   });
 

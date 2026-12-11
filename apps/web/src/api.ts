@@ -43,6 +43,17 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'D
   return data as T;
 }
 
+/** «Chiqish»: avval serverdagi sessiya bekor qilinadi; aloqa bo'lmasa ham token shu brauzerdan o'chiriladi. */
+export async function logout(): Promise<void> {
+  try {
+    await api('POST', '/auth/logout');
+  } catch {
+    // Sessiya allaqachon tugagan yoki aloqa yo'q: serverda u harakatsizlik bo'yicha o'zi yopiladi.
+  } finally {
+    setToken(null);
+  }
+}
+
 /** Faylni yuklab oladi (eksport). Token sarlavhada ketishi uchun oddiy havola o'rniga fetch ishlatiladi. */
 export async function download(path: string, filename: string): Promise<void> {
   const token = getToken();

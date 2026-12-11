@@ -6,6 +6,8 @@ export interface TokenClaims {
   org: string;
   role: string;
   branch: string | null;
+  /** Server sessiyasi (`sessions.ts`): tokenning o'zi yetarli emas, sessiya bazada ochiq bo'lishi shart. */
+  sid: string;
   exp: number; // unix soniya
 }
 

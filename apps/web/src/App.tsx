@@ -1,7 +1,7 @@
 import { type Permission, ROLE_LABELS_UZ } from '@pos-med/domain';
 import { Field, useAction, useTableCards } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { type Session, allowed, api, getToken, setToken, setUnauthorizedHandler } from './api.ts';
+import { type Session, allowed, api, getToken, logout, setToken, setUnauthorizedHandler } from './api.ts';
 import { AdminPage } from './pages/Admin.tsx';
 import { AlertsPage, AuditPage, Dashboard } from './pages/Dashboard.tsx';
 import { DocumentEditor, DocumentsPage } from './pages/Documents.tsx';
@@ -133,7 +133,7 @@ export function App() {
         <div className="me">
           <b>{session.user.fullName}</b>
           <div>{ROLE_LABELS_UZ[session.user.role]}</div>
-          <button className="btn sm" onClick={() => { setToken(null); setSession(null); }}>Chiqish</button>
+          <button className="btn sm" onClick={() => void logout().finally(() => setSession(null))}>Chiqish</button>
         </div>
       </nav>
       <main className="main" key={`${route.path}/${param ?? ''}`}>

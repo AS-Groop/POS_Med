@@ -1,6 +1,7 @@
 /** HTTP qatlami: ilova yig'ilishi, autentifikatsiya, xatolar, umumiy yordamchilar. */
 import cors from '@fastify/cors';
-import { type Permission, type Role, can } from '@pos-med/domain';
+import { SessionStore } from '@pos-med/db/sessions';
+import { PANEL_IDLE_MINUTES, type Permission, type Role, SESSION_MAX_HOURS, can } from '@pos-med/domain';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Db, type Queryable, json } from './db.ts';
@@ -12,7 +13,10 @@ export interface AppConfig {
   jwtSecret: string;
   /** 64 hex belgi: tashqi tokenlarni shifrlash kaliti. */
   secretsKey: string;
+  /** Sessiyaning umumiy muddati; `SESSION_MAX_HOURS` dan oshmaydi. */
   tokenTtlSeconds: number;
+  /** Harakatsizlik chegarasi; standart va eng katta qiymat — `PANEL_IDLE_MINUTES`. */
+  sessionIdleSeconds?: number;
   corsOrigins: (string | RegExp)[] | true;
   logger?: boolean;
   /** Obuna nazorati rejimi (license.ts ga qarang). Standart: off. */
@@ -41,6 +45,8 @@ export interface UserCtx {
   role: Role;
   /** null — barcha filiallar. */
   branchId: string | null;
+  /** Joriy sessiya (`user_sessions`). */
+  sessionId: string;
 }
 
 export interface RegisterCtx {
@@ -59,7 +65,14 @@ export interface App {
   http: FastifyInstance;
   license: LicenseService;
   uplink: Uplink;
+  sessions: SessionStore;
 }
+
+export const panelSessions = (config: AppConfig): SessionStore =>
+  new SessionStore('user', {
+    maxSeconds: Math.min(config.tokenTtlSeconds, SESSION_MAX_HOURS * 3600),
+    idleSeconds: Math.min(config.sessionIdleSeconds ?? Infinity, PANEL_IDLE_MINUTES * 60),
+  });
 
 /** Mijozga ko'rsatiladigan, kutilgan xato. */
 export class ApiError extends Error {
@@ -151,7 +164,7 @@ export async function raiseAlert(
 /** Litsenziya nazoratidan tashqaridagi yo'llar: kirish, sozlash, tugun boshqaruvi, kassa almashinuvi, eksport. */
 const LICENSE_FREE = ['/auth/', '/setup', '/node/', '/pos/', '/export/', '/health'];
 
-export async function buildHttp(db: Db, config: AppConfig, license: LicenseService): Promise<FastifyInstance> {
+export async function buildHttp(db: Db, config: AppConfig, license: LicenseService, sessions: SessionStore): Promise<FastifyInstance> {
   const http = Fastify({
     ...(config.https ? { https: config.https } : {}),
     logger: config.logger ?? false,
@@ -168,15 +181,17 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
     if (!token) return;
     if (scheme === 'Bearer') {
       const claims = verifyToken(token, config.jwtSecret);
-      if (!claims) return;
-      // Token amal qilsa ham, foydalanuvchi o'chirilgan yoki roli o'zgargan bo'lishi mumkin.
+      if (!claims?.sid) return;
+      // Token imzosi yetarli emas: sessiya serverda ochiq bo'lishi kerak («Chiqish», parol o'zgarishi va harakatsizlik uni yopadi).
+      if (!(await sessions.check(db, claims.sid, claims.sub, req.headers['x-background'] === '1'))) return;
+      // Rol va filial tokendan emas, bazadan olinadi.
       const row = (
         await db.query<{ org_id: string; role: Role; branch_id: string | null }>(
           'select org_id, role, branch_id from users where id = $1 and active',
           [claims.sub],
         )
       ).rows[0];
-      if (row) req.user = { kind: 'user', userId: claims.sub, orgId: row.org_id, role: row.role, branchId: row.branch_id };
+      if (row) req.user = { kind: 'user', userId: claims.sub, orgId: row.org_id, role: row.role, branchId: row.branch_id, sessionId: claims.sid };
     } else if (scheme === 'Register') {
       const row = (
         await db.query<{ id: string; org_id: string; branch_id: string; sale_location_id: string; quarantine_location_id: string; name: string }>(

@@ -1,6 +1,6 @@
 import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { MODULE, type Operator, ROLE, STAGE, ago, api, canBill, getToken, setToken, setUnauthorizedHandler, useLoad } from './api.ts';
+import { MODULE, type Operator, ROLE, STAGE, ago, api, canBill, getToken, logout, setToken, setUnauthorizedHandler, useLoad } from './api.ts';
 import { DidoxPage } from './Didox.tsx';
 import { DistributorDetail, DistributorsPage, OrdersPage, TelegramPage } from './Orders.tsx';
 import { TenantDetail, TenantsPage } from './Tenants.tsx';
@@ -71,7 +71,7 @@ export function App() {
         <div className="me">
           <b>{operator.fullName}</b>
           <div>{ROLE[operator.role]}</div>
-          <button className="btn sm" onClick={() => { setToken(null); setOperator(null); }}>Chiqish</button>
+          <button className="btn sm" onClick={() => void logout().finally(() => setOperator(null))}>Chiqish</button>
         </div>
       </nav>
       <main className="main" key={`${route.path}/${param ?? ''}`}>{route.render()}</main>

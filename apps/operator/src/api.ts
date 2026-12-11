@@ -27,6 +27,17 @@ export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', pat
   return data as T;
 }
 
+/** «Chiqish»: avval serverdagi sessiya bekor qilinadi; aloqa bo'lmasa ham token shu brauzerdan o'chiriladi. */
+export async function logout(): Promise<void> {
+  try {
+    await api('POST', '/auth/logout');
+  } catch {
+    // Sessiya allaqachon tugagan yoki aloqa yo'q: serverda u harakatsizlik bo'yicha o'zi yopiladi.
+  } finally {
+    setToken(null);
+  }
+}
+
 export function useLoad<T>(path: string | null, deps: unknown[] = []): { data: T | null; error: string | null; reload: () => void } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);

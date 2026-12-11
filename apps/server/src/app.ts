@@ -1,5 +1,5 @@
 import type { Db } from './db.ts';
-import { type App, type AppConfig, buildHttp } from './http.ts';
+import { type App, type AppConfig, buildHttp, panelSessions } from './http.ts';
 import { LicenseService } from './license.ts';
 import { registerNodeRoutes } from './modules/node.ts';
 import { Uplink } from './uplink.ts';
@@ -16,8 +16,9 @@ import { registerWarehouseRoutes } from './modules/warehouse.ts';
 export async function buildApp(db: Db, config: AppConfig): Promise<App> {
   const license = new LicenseService(db, config.licenseMode ?? 'off', config.now);
   const uplink = new Uplink({ db, license, secretsKey: config.secretsKey, fetchImpl: config.hubFetch, now: config.now, requireHttps: config.requireHubHttps });
-  const http = await buildHttp(db, config, license);
-  const app: App = { db, config, http, license, uplink };
+  const sessions = panelSessions(config);
+  const http = await buildHttp(db, config, license, sessions);
+  const app: App = { db, config, http, license, uplink, sessions };
   registerNodeRoutes(app);
   registerAdminRoutes(app);
   registerCatalogRoutes(app);

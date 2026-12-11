@@ -50,6 +50,25 @@ export function loginFailed(state: LoginGuardState, now: number): { state: Login
   return { state: { failures, lockedUntil: null }, lockedNow: false };
 }
 
+/* ------------------------------------------------------------------ sessiya muddatlari (docs/XAVFSIZLIK.md X2) */
+
+/** Panel (dorixona tuguni) va operator paneli: shuncha daqiqa harakatsizlikdan keyin sessiya serverda tugaydi. */
+export const PANEL_IDLE_MINUTES = 30;
+export const OPERATOR_IDLE_MINUTES = 15;
+/** Har qanday sessiyaning umumiy chegarasi (harakat bo'lsa ham). */
+export const SESSION_MAX_HOURS = 8;
+
+/**
+ * Muddatni sozlash: qiymat faqat KAMAYTIRILISHI mumkin, chegaradan katta qiymat chegaraga tushiriladi.
+ * Noto'g'ri qiymat jimgina e'tiborsiz qoldirilmaydi — xato.
+ */
+export function cappedSetting(name: string, value: string | number | undefined, max: number): number {
+  if (value === undefined || value === '') return max;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`${name} musbat butun son bo'lishi kerak: ${value}`);
+  return Math.min(n, max);
+}
+
 /* ------------------------------------------------------------------ vaqt */
 
 /**
