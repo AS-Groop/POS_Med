@@ -10,6 +10,7 @@ import {
   tryParseMarkingCode,
   validateRetailPrice,
 } from '@pos-med/domain';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { type Queryable, json } from '../db.ts';
 import {
@@ -474,6 +475,13 @@ async function cancelDocument(q: Queryable, ctx: UserCtx, id: string): Promise<v
 
 /* ------------------------------------------------------------------ yo'llar */
 
+/** Hujjat turi so'rov ichida bo'lgani uchun avval «umuman hujjat yurita oladimi» tekshiriladi: huquqsiz odam 400 emas, 403 oladi. */
+function requireDocumentEditor(req: FastifyRequest): UserCtx {
+  const ctx = requireUser(req);
+  if (!Object.values(KIND_PERMISSION).some((p) => can(ctx.role, p))) throw new ApiError(403, 'FORBIDDEN', 'Bu amal uchun huquqingiz yo\'q');
+  return ctx;
+}
+
 export function registerDocumentRoutes({ http, db, license }: App): void {
   http.get('/documents', async (req) => {
     const ctx = requireUser(req, 'stock.read');
@@ -543,6 +551,7 @@ export function registerDocumentRoutes({ http, db, license }: App): void {
   });
 
   http.post('/documents', async (req) => {
+    requireDocumentEditor(req);
     const body = parse(docSchema, req.body);
     const ctx = requireUser(req, KIND_PERMISSION[body.kind]);
     assertBranch(ctx, body.branchId);
@@ -552,12 +561,14 @@ export function registerDocumentRoutes({ http, db, license }: App): void {
   });
 
   http.put('/documents/:id', async (req) => {
+    requireDocumentEditor(req);
     const { id } = parse(z.object({ id: zUuid }), req.params);
     const body = parse(docSchema, req.body);
     const ctx = requireUser(req, KIND_PERMISSION[body.kind]);
     assertBranch(ctx, body.branchId);
     return db.tenant(ctx.orgId, async (q) => {
       const { doc } = await loadDoc(q, id, true);
+      assertBranch(ctx, doc.branch_id); // begona filial hujjatini o'z filialiga «ko'chirib» olish mumkin emas
       if (doc.status !== 'draft') throw conflict('NOT_DRAFT', 'Faqat qoralama hujjat tahrirlanadi');
       if (doc.kind !== body.kind) throw badRequest('KIND_CHANGE', 'Hujjat turini o\'zgartirib bo\'lmaydi');
       await assertLocations(q, body);
@@ -573,7 +584,7 @@ export function registerDocumentRoutes({ http, db, license }: App): void {
   });
 
   http.post('/documents/:id/post', async (req) => {
-    const ctx = requireUser(req, 'stock.read');
+    const ctx = requireDocumentEditor(req);
     const { id } = parse(z.object({ id: zUuid }), req.params);
     const kind = await db.tenant(ctx.orgId, async (q) => (await q.query<{ kind: string }>('select kind from documents where id = $1', [id])).rows[0]?.kind);
     if (kind === 'receipt') await license.assert('receive');
@@ -581,7 +592,7 @@ export function registerDocumentRoutes({ http, db, license }: App): void {
   });
 
   http.post('/documents/:id/cancel', async (req) => {
-    const ctx = requireUser(req, 'stock.read');
+    const ctx = requireDocumentEditor(req);
     const { id } = parse(z.object({ id: zUuid }), req.params);
     return db.tenant(ctx.orgId, async (q) => {
       await cancelDocument(q, ctx, id);

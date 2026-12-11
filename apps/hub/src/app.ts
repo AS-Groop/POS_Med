@@ -51,6 +51,8 @@ export interface HubConfig {
   telegramFetch?: typeof fetch;
   /** Markazning tashqi HTTPS manzili (Telegram webhook uchun), masalan https://hub.example.uz */
   publicUrl?: string;
+  /** Har bir ro'yxatga olingan yo'l haqida xabar: rollar jadvali va testi (docs/XAVFSIZLIK-ROLLAR.md) yangi yo'lni o'zi topishi uchun. */
+  onRoute?: (method: string, url: string) => void;
 }
 
 export interface Hub {
@@ -155,6 +157,7 @@ export async function buildHub(db: Db, config: HubConfig): Promise<Hub> {
     // Operator paneli API ga /api prefiksi bilan murojaat qiladi.
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
+  if (config.onRoute) http.addHook('onRoute', (r) => [r.method].flat().forEach((m) => config.onRoute!(m, r.url)));
   securityHeaders(http);
   await http.register(cors, { origin: config.corsOrigins });
   const guard = await attemptGuards(http);

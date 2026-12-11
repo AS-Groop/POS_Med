@@ -377,7 +377,7 @@ export function registerAdminRoutes({ http, db, config, license, sessions, guard
     const ctx = requireUser(req, 'stock.move');
     const { id } = parse(z.object({ id: z.coerce.number().int() }), req.params);
     return db.tenant(ctx.orgId, async (q) => {
-      await q.query('update alerts set resolved_at = now(), resolved_by = $2 where id = $1 and resolved_at is null', [id, ctx.userId]);
+      await q.query('update alerts set resolved_at = now(), resolved_by = $2 where id = $1 and resolved_at is null and ($3::uuid is null or branch_id = $3 or branch_id is null)', [id, ctx.userId, ctx.branchId]);
       return { ok: true };
     });
   });

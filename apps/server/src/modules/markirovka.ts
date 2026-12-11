@@ -18,7 +18,7 @@
 import { type PosAslCheckResponse, fiscalLabel, fullMarkingCode, isAggregateCode, tashkentDate, tryParseMarkingCode } from '@pos-med/domain';
 import { z } from 'zod';
 import { DRUG_CATALOG_COLUMNS } from '../drug-catalog.ts';
-import { type App, ApiError, audit, badRequest, conflict, notFound, parse, requireRegister, requireUser, zUuid } from '../http.ts';
+import { type App, ApiError, assertBranch, audit, badRequest, conflict, notFound, parse, requireRegister, requireUser, zUuid } from '../http.ts';
 import { ASL_ENVIRONMENTS, AslApiError } from '../markirovka/aslbelgisi.ts';
 import { describeCard, describeCode, fillPartyNames, tinsWithoutName } from '../markirovka/describe.ts';
 import { aslIdentity, checkCodes, loadAslContext } from '../markirovka/service.ts';
@@ -320,8 +320,9 @@ export function registerMarkirovkaRoutes({ http, db, config }: App): void {
     const ctx = requireUser(req, 'stock.receive');
     const { id } = parse(z.object({ id: zUuid }), req.params);
     const lines = await db.tenant(ctx.orgId, async (q) => {
-      const doc = (await q.query<{ kind: string; status: string }>('select kind, status from documents where id = $1', [id])).rows[0];
+      const doc = (await q.query<{ kind: string; status: string; branch_id: string }>('select kind, status, branch_id from documents where id = $1', [id])).rows[0];
       if (!doc) throw notFound('Hujjat');
+      assertBranch(ctx, doc.branch_id);
       if (doc.kind !== 'receipt') throw badRequest('ASL_RECEIPT_ONLY', 'Asl Belgisi tekshiruvi kirim hujjati uchun');
       return (
         await q.query<{ line_no: number; trade_name: string; series: string | null; expiry_date: string | null; codes: string[] }>(

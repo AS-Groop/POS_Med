@@ -1,7 +1,7 @@
 /** Qoldiq ko'rinishlari, narx belgilash, seriyani bloklash, sotuvlar va hisobotlar. */
 import { can, validateRetailPrice } from '@pos-med/domain';
 import { z } from 'zod';
-import { type App, audit, badRequest, notFound, parse, requireUser, zDate, zMoney, zText, zUuid } from '../http.ts';
+import { type App, assertBranch, audit, badRequest, notFound, parse, requireUser, zDate, zMoney, zText, zUuid } from '../http.ts';
 import { loadSettings } from '../settings.ts';
 
 export function registerWarehouseRoutes({ http, db }: App): void {
@@ -58,8 +58,8 @@ export function registerWarehouseRoutes({ http, db }: App): void {
                   d.number as "documentNumber", m.document_id as "documentId", m.sale_id as "saleId", u.full_name as "userName"
            from stock_movements m join locations l on l.id = m.location_id
            left join documents d on d.id = m.document_id left join users u on u.id = m.created_by
-           where m.batch_id = $1 order by m.id desc limit 500`,
-          [id],
+           where m.batch_id = $1 and ($2::uuid is null or l.branch_id = $2) order by m.id desc limit 500`,
+          [id, ctx.branchId],
         )
       ).rows,
     }));
@@ -142,8 +142,9 @@ export function registerWarehouseRoutes({ http, db }: App): void {
     const ctx = requireUser(req, 'sales.read');
     const { id } = parse(z.object({ id: zUuid }), req.params);
     return db.tenant(ctx.orgId, async (q) => {
-      const sale = (await q.query('select * from sales where id = $1', [id])).rows[0];
+      const sale = (await q.query<{ branch_id: string }>('select * from sales where id = $1', [id])).rows[0];
       if (!sale) throw notFound('Chek');
+      assertBranch(ctx, sale.branch_id);
       const lines = (
         await q.query(
           `select sl.line_no as "lineNo", p.trade_name as "productName", b.series, b.expiry_date as "expiryDate", sl.units, sl.pack_size as "packSize",
@@ -282,7 +283,8 @@ export function registerWarehouseRoutes({ http, db }: App): void {
         [b],
       );
       const drafts = await one<{ n: number }>("select count(*)::int as n from documents where status = 'draft' and ($1::uuid is null or branch_id = $1)", [b]);
-      return { stock, today, alerts, draftDocuments: drafts.n };
+      // Savdo raqamlari faqat `sales.read` bilan (omborchi ko'rmaydi) — `/dashboard/overview` dagi kabi.
+      return { stock, today: can(ctx.role, 'sales.read') ? today : null, alerts, draftDocuments: drafts.n };
     });
   });
 }

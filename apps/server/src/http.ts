@@ -37,6 +37,8 @@ export interface AppConfig {
    * nom bilan) ochilsa, E-IMZO o'sha domen uchun kalit talab qiladi. `EIMZO_API_KEYS="domen=kalit;domen=kalit"`.
    */
   eimzoApiKeys?: [string, string][];
+  /** Har bir ro'yxatga olingan yo'l haqida xabar: rollar jadvali va testi (docs/XAVFSIZLIK-ROLLAR.md) yangi yo'lni o'zi topishi uchun. */
+  onRoute?: (method: string, url: string) => void;
 }
 
 export interface UserCtx {
@@ -176,6 +178,7 @@ export async function buildHttp(db: Db, config: AppConfig, license: LicenseServi
     // Veb-panel va kassa API ga /api prefiksi bilan ham murojaat qila oladi (panel shu serverdan berilganda).
     rewriteUrl: (req) => (req.url?.startsWith('/api/') ? req.url.slice(4) : (req.url ?? '/')),
   });
+  if (config.onRoute) http.addHook('onRoute', (r) => [r.method].flat().forEach((m) => config.onRoute!(m, r.url)));
   securityHeaders(http, { connect: EIMZO_ORIGINS });
   await http.register(cors, { origin: config.corsOrigins });
   const guard = await attemptGuards(http);

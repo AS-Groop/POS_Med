@@ -396,7 +396,7 @@ export class TelegramGateway {
 
     // Namoyish: menejer tugmani bosgandek (shu xabar yuborilgan chat nomidan).
     http.post('/telegram/demo/press', async (req) => {
-      op(req);
+      op(req, 'support');
       await demoOnly();
       const b = z.object({ messageId: z.number().int(), data: z.string().max(64) }).parse(req.body);
       const m = (await db.query<{ chat_id: string; telegram_message_id: string; buttons: InlineButton[][] | null; full_name: string | null }>(
@@ -413,7 +413,7 @@ export class TelegramGateway {
 
     // Namoyish: menejer xabarga javob yozgandek yoki /start havolasini ochgandek.
     http.post('/telegram/demo/message', async (req) => {
-      op(req);
+      op(req, 'support');
       await demoOnly();
       const b = z.object({ chatId: z.number().int().optional(), text: z.string().trim().min(1).max(1000), replyTo: z.number().int().optional(), name: z.string().trim().max(60).optional() }).parse(req.body);
       let chatId = b.chatId;
