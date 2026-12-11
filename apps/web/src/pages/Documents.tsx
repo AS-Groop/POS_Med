@@ -317,9 +317,14 @@ export function DocumentEditor(props: { session: Session; kind: DocKind; id: str
           {doc.source === 'edo' && <span className="badge info">EHF asosida</span>}
         </div>
         <div className="row">
-          {!readOnly && <button className="btn" disabled={busy} onClick={onSave}>Saqlash</button>}
+          {/* Telefonda ekran pastiga yopishadi (web.css): uzun hujjatda saqlash uchun tepaga qaytish shart emas. */}
+          {!readOnly && (
+            <div className="doc-dock">
+              <button className="btn" disabled={busy} onClick={onSave}>Saqlash</button>
+              <button className="btn primary" disabled={busy || doc.lines.length === 0} onClick={onPost}>O'tkazish</button>
+            </div>
+          )}
           {!readOnly && isReceipt && doc.lines.some((l: any) => (l.codes?.length ?? 0) > 0) && <button className="btn" disabled={busy} onClick={onAslCheck} title="Kodlar sizning STIRingizga o'tganini, holati va muddatini Asl Belgisida tekshirish">Asl Belgisida tekshirish</button>}
-          {!readOnly && <button className="btn primary" disabled={busy || doc.lines.length === 0} onClick={onPost}>O'tkazish</button>}
           {!isNew && allowed(session, meta.permission) && (doc.status === 'draft' || (doc.status === 'posted' && isReceipt)) && <button className="btn danger" disabled={busy} onClick={onCancel}>Bekor qilish</button>}
         </div>
       </div>

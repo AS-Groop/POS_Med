@@ -105,15 +105,29 @@ o'zgarishdan keyin `scripts/mobil-tekshiruv.mjs` ni yuriting (tartibi: `docs/RUN
 | ≤ 1024px (planshet) | panelda yuqori qator + tortma menyu (`.shell.has-drawer`, `.appbar`); hujjat qatorlari (`.table.lines`) forma-kartochka; sig'magan jadval kartochkaga aylanadi |
 | ≤ 1100px (kassa) | yuqori qator ixcham: holat, kassir, sinxron, chiqish bitta menyuda (`.compact-only`); savat qatori to'r ko'rinishida, −/+ tugmalari bilan |
 | ≤ 900px (kassa) | jami bloki pastki yo'lakka tushadi: summa + «To'lov», tafsilot va amallar `.side-toggle` bilan ochiladi |
-| ≤ 640px (telefon) | formalar bitta ustun, barcha jadvallar kartochka, oyna butun ekran, xabar (toast) tepada |
-| balandlik ≤ 500px (yotiq telefon, kassa) | savat va dorilar navbatma-navbat (`.pane-tabs`), yuqori qator sahifa bilan suriladi |
+| ≤ 640px (telefon) | panelda pastki qator (`.tabbar`), hujjatda uning o'rnida «Saqlash / O'tkazish» (`.doc-dock`), bo'lim nomi faqat yuqori qatorda; formalar bitta ustun, barcha jadvallar kartochka, oyna butun ekran, xabar (toast) tepada |
+| telefon, kassa (≤ 640px yoki balandlik ≤ 500px — `PHONE_UI`) | alohida tartib: `apps/pos/src/ui/phone.tsx` (8.1); yotiq telefonda oynalar ham butun ekran |
 | `pointer: coarse` (sensorli, har qanday o'lcham) | tugma/maydon 44px, kichigi 38–40px; maydon yozuvi 16px (kichigida iPhone sahifani kattalashtirib yuboradi); Esc/F-tugma izohlari yashirin |
+
+### 8.1. Telefondagi kassa (`apps/pos/src/ui/phone.tsx`)
+
+Yo'l: **dori → savat → to'lov → tayyor**. Qoida: har ekranda bitta asosiy tugma, u doim pastda, to'liq enida (`.phone-main`, 56px).
+
+- **Dorilar**: yuqorida faqat menyu tugmasi (holat nuqtasi bilan) va qidiruv. Savatdagi dori ro'yxatning o'zida yashil fon va −/+ bilan
+  ko'rinadi; markirovkali yoki bo'lib olingan dorida −/+ o'rnida «savatda …» (qadoq kodi skanerlanadi). Savat bo'sh bo'lsa pastki tugma yo'q.
+  Ro'yxatda muddat oy-yil (`02.2028 gacha`), to'liq sana savatda. MNN va ishlab chiqaruvchi faqat qidiruvda.
+- **Savat**: to'siq sababi qatorning o'zida; «To'lov» yopiq bo'lsa ustida «Avval qizil yozuvlarni hal qiling». Tozalash ikki bosishda (tasdiq bilan).
+- **To'lov**: yirik summa, 4 usul bir qatorda, tez summalar (`cashSuggestions`, domain), yirik qaytim. «Tuzatuvchi chek» oxirida, lekin ochiq turadi.
+- **Tayyor**: summa, «Qaytim bering», «Yangi sotuv»; chek matni bosilganda ochiladi. Sinov rejimida «FISKAL CHEK EMAS» shu ekranda ham turadi.
+- **Menyu**: bitta oyna — to'rtta yirik tugma (Cheklar, Qaytarish, Kechiktirilgan, X-hisobot) va qolgan amallar ro'yxati. Yangi kassa amali
+  `receiptsMenu` / `cashMenu` / `shiftMenu` ga qo'shilganda telefon menyusida ham chiqishini tekshiring (u shu ro'yxatlardan kesib olinadi).
+- Ko'rinish alohida, mantiq bitta: savat, hisob va sotuv `App.tsx` dagi `Workplace` da. `phone.tsx` ga API chaqiruvi yoki hisob qo'shilmaydi.
 
 **Jadval → kartochka.** Ilova ildizida bir marta `useTableCards()` chaqirilgan: u jadval sarlavhasidan har bir katakka ustun nomini (`data-label`)
 va vazifasini (`data-cell`: `title` — birinchi ustun, `value`, `action` — nomsiz ustun, `full` — `colSpan`, `skip` — `#`) yozadi, CSS kartochka qiladi.
 - Telefonda hamma jadval; planshetda faqat qutisiga sig'magani (`data-wide`, o'lchab qo'yiladi) — sig'gani jadval holicha qoladi.
 - Shuning uchun jadvalda `thead` bo'lsin va ustun nomi ma'noli yozilsin; amallar ustuni nomsiz qolsin.
-- `.no-cards` — o'z tor ko'rinishi bor jadval (kassadagi savat). Sarlavhasiz ko'p ustunli ro'yxatga `.rows-wrap`.
+- `.no-cards` — o'z tor ko'rinishi bor jadval (planshetdagi savat). Sarlavhasiz ko'p ustunli ro'yxatga `.rows-wrap`.
 
 **Boshqa qoidalar**
 - Kenglikni `style={{ width: 340 }}` bilan qotirmang: klass (`.w-search`) yoki `minmax(min(360px, 100%), 1fr)`.

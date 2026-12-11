@@ -119,3 +119,13 @@ export function allocate(total: Tiyin, weights: readonly number[]): Tiyin[] {
   }
   return parts.map((p) => sign * p.base);
 }
+
+/** O'zbekiston qog'oz pullari (so'm) — to'lov oynasidagi tez tugmalar uchun. */
+const BANKNOTES = [5_000, 10_000, 20_000, 50_000, 100_000, 200_000];
+
+/** Xaridor berishi ehtimol bo'lgan naqd summalar: chek summasidan katta, eng yaqin qog'oz pulga yaxlitlangan (faqat taklif). */
+export function cashSuggestions(total: Tiyin, limit = 3): Tiyin[] {
+  if (total <= 0) return [];
+  const rounded = BANKNOTES.map((n) => Math.ceil(total / (n * TIYIN_PER_SOM)) * n * TIYIN_PER_SOM).filter((v) => v > total);
+  return [...new Set(rounded)].sort((a, b) => a - b).slice(0, limit);
+}

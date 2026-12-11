@@ -317,6 +317,20 @@ pre.receipt { font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; 
   .table[data-cards][data-wide] > tbody > tr > td[data-cell=action]:empty { display: none; }
 }
 
+/* Telefon, tik va yotiq (yotiqda balandlik kam — asosiy tugma ekrandan chiqib ketmasin) */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  /* Oyna — butun ekran: sarlavha va tugmalar doim ko'rinib turadi */
+  .modal-backdrop { padding: 0; overflow: hidden; }
+  .modal, .modal.wide { display: flex; flex-direction: column; max-width: none; height: 100dvh; border-radius: 0; }
+  .modal-head { flex: none; padding: calc(6px + env(safe-area-inset-top)) 6px 6px 14px; }
+  .modal-head h2 { font-size: 16px; overflow-wrap: anywhere; }
+  .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; overscroll-behavior: contain; }
+  .modal-foot { flex: none; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-radius: 0; }
+  .modal-foot > .btn, .modal-foot > select.input { flex: 1 1 auto; width: auto; }
+  .modal-foot > .grow { flex: 1 0 100%; }
+  .modal-foot > .grow:empty { display: none; }
+}
+
 @media (max-width: 640px) {
   .main { padding: 14px 12px calc(32px + env(safe-area-inset-bottom)); }
   h1 { font-size: 20px; }
@@ -336,17 +350,6 @@ pre.receipt { font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; 
   .page-head > .btn, .page-head > .row > .btn:not(.ghost) { flex: 1 1 auto; }
   .page-head > .btn { width: 100%; }
   .input.w-search { width: 100%; }
-
-  /* Oyna — butun ekran: sarlavha va tugmalar doim ko'rinib turadi */
-  .modal-backdrop { padding: 0; overflow: hidden; }
-  .modal, .modal.wide { display: flex; flex-direction: column; max-width: none; height: 100dvh; border-radius: 0; }
-  .modal-head { flex: none; padding: calc(6px + env(safe-area-inset-top)) 6px 6px 14px; }
-  .modal-head h2 { font-size: 16px; overflow-wrap: anywhere; }
-  .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; overscroll-behavior: contain; }
-  .modal-foot { flex: none; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-radius: 0; }
-  .modal-foot > .btn, .modal-foot > select.input { flex: 1 1 auto; width: auto; }
-  .modal-foot > .grow { flex: 1 0 100%; }
-  .modal-foot > .grow:empty { display: none; }
 
   /* Jadval qatori — kartochka: birinchi ustun sarlavha, qolganlari "ustun nomi … qiymat" */
   .table[data-cards]:not(.lines), .table[data-cards]:not(.lines) > tbody { display: block; }

@@ -3,10 +3,11 @@
  * cheklar jurnali, naqd pul amallari, smena hisoboti, smenani yopish, smenalar tarixi.
  */
 import { type PaymentMethod, formatUnits, looksLikeMarkingCode, tryParseMarkingCode } from '@pos-med/domain';
-import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
+import { Field, Modal, MoneyInput, dateTimeUz, isTouch, money, useAction, useMedia } from '@pos-med/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CashOp, type SaleDetails, type SaleSummary, type SalesPage, type ShiftReport, api } from './api.ts';
 import type { PrintResult } from './dialogs.tsx';
+import { PHONE_UI } from './phone.tsx';
 import { WedgeDecoder, toKeyInput } from './scanner.ts';
 
 /* ================================================================ ochiladigan menyu */
@@ -108,6 +109,7 @@ function ReportTable(props: { report: ShiftReport }) {
  * va shu chek bo'yicha qaytarishni boshlash mumkin.
  */
 export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => void; onRefund: (saleNumber: number) => void }) {
+  const phone = useMedia(PHONE_UI);
   const [scope, setScope] = useState<'shift' | 'all'>(props.hasShift ? 'shift' : 'all');
   const [type, setType] = useState<'' | 'sale' | 'refund'>('');
   const [number, setNumber] = useState('');
@@ -209,7 +211,18 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
         )}
         {!page ? <div className="empty">Yuklanmoqda…</div> : page.items.length === 0 ? <div className="empty">{number ? 'Bu raqamli chek topilmadi.' : scope === 'shift' ? 'Bu smenada hali chek urilmagan.' : 'Cheklar yo\'q.'}</div> : (
           <div className="table-scroll">
-            <table className="table">
+            {phone ? <div className="phone-sales">{page.items.map((s) => (
+              <button key={s.id} onClick={() => open(s)}>
+                <span className="grow"><b>№ {s.number}</b> <span className="muted">{dateTimeUz(s.createdAt)}</span>
+                  <span className="small muted">{s.methods.map((m) => METHOD_SHORT[m]).join(' + ')} · {s.cashierName}</span>
+                </span>
+                <span className="end"><b>{s.type === 'refund' ? '−' : ''}{money(s.total)}</b>
+                  {s.type === 'refund' && <span className="badge warn">Qaytarish{s.originalNumber !== null ? ` · № ${s.originalNumber}` : ''}</span>}
+                  {s.refundedTotal > 0 && <span className="small muted">qaytarilgan {money(s.refundedTotal)}</span>}
+                  {!s.synced && <span className="badge warn">Navbatda</span>}
+                </span>
+              </button>
+            ))}</div> : <table className="table">
               <thead><tr><th>№</th><th>Vaqt</th><th>Turi</th><th>Kassir</th><th>To'lov</th><th className="num">Summa</th><th>Holati</th></tr></thead>
               <tbody>
                 {page.items.map((s) => (
@@ -224,7 +237,7 @@ export function SalesJournalDialog(props: { hasShift: boolean; onClose: () => vo
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table>}
             {page.items.length < page.total && <div style={{ padding: 10, textAlign: 'center' }}><button className="btn sm" disabled={busy} onClick={() => load(true)}>Yana ko'rsatish (qoldi {page.total - page.items.length})</button></div>}
           </div>
         )}
@@ -555,7 +568,7 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
                 </tbody>
               </table>
             )}
-            <div className="small muted">Yana skanerlashingiz mumkin. Kodni sichqoncha bilan belgilab, Ctrl+C bilan nusxa olsa bo'ladi. Skaner yuborgan xom ma'lumot kassa papkasidagi <code>scanner-diag.jsonl</code> fayliga yozildi.</div>
+            <div className="small muted">Yana skanerlashingiz mumkin. {!isTouch() && "Kodni sichqoncha bilan belgilab, Ctrl+C bilan nusxa olsa bo'ladi. "}Skaner yuborgan xom ma'lumot kassa papkasidagi <code>scanner-diag.jsonl</code> fayliga yozildi.</div>
           </>
         )}
       </div>

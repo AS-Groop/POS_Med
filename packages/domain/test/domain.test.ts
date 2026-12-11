@@ -3,6 +3,7 @@ import {
   allocate,
   allocateFefo,
   can,
+  cashSuggestions,
   checkSaleLine,
   computePriceLimits,
   computeReceipt,
@@ -347,5 +348,14 @@ describe('roles', () => {
     expect(can('pharmacist', 'price.write')).toBe(false);
     expect(can('manager', 'org.manage')).toBe(false);
     expect(can('owner', 'org.manage')).toBe(true);
+  });
+});
+
+describe('naqd to\'lov uchun tez summalar', () => {
+  it('faqat chek summasidan katta, takrorsiz va o\'sish tartibida', () => {
+    expect(cashSuggestions(43_100_00)).toEqual([45_000_00, 50_000_00, 60_000_00]);
+    expect(cashSuggestions(50_000_00)).toEqual([60_000_00, 100_000_00, 200_000_00]);
+    expect(cashSuggestions(1_628_57)).toEqual([5_000_00, 10_000_00, 20_000_00]);
+    expect(cashSuggestions(0)).toEqual([]);
   });
 });

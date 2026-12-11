@@ -79,7 +79,8 @@ packages/ui       Umumiy CSS (base.css: rang tokenlari, komponentlar, panel qobi
 apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + PostgreSQL/PGlite (RLS). migrations/*.sql, src/modules/*.ts,
                   src/edo/* (Didox — faqat markaz orqali), src/orders/hub.ts + src/modules/orders.ts (distribyutorlarga buyurtma), src/markirovka/* (Asl Belgisi API mijozi va tekshiruv xizmati), src/license.ts (obuna nazorati), src/uplink.ts (markaz bilan aloqa), src/node-main.ts (ishga tushirish)
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
-                  App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish, scanner.ts)
+                  App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish,
+                  phone.tsx — telefon ko'rinishi (faqat ko'rinish, mantiq App.tsx da; docs/DESIGN.md 8.1), scanner.ts)
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi; Dashboard.tsx — bosh sahifa (grafiklar: charts.tsx, kutubxonasiz SVG)
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa, Didox shlyuzi (src/didox.ts),
                   distribyutorlar/prays/buyurtmalar (src/orders.ts), Telegram bot (src/telegram.ts), Excel (src/xlsx.ts), ma'lumotnoma nusxasi (src/catalog.ts). src/app.ts, migrations/

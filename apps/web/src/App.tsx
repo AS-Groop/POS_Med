@@ -38,6 +38,15 @@ const ROUTES: Route[] = [
   { path: 'sozlamalar', label: 'Sozlamalar', group: 'Nazorat', permission: 'org.manage', render: (s) => <AdminPage session={s} /> },
 ];
 
+/** Telefondagi pastki qator (icon — 24×24 chiziqli belgi). */
+const TABS = [
+  { path: 'bosh', label: 'Bosh', icon: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z' },
+  { path: 'qoldiq', label: 'Qoldiq', icon: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8' },
+  { path: 'kirim', label: 'Kirim', icon: 'M12 4v11M7 10l5 5 5-5M5 20h14' },
+  { path: 'sotuvlar', label: 'Cheklar', icon: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5' },
+];
+const TabIcon = (props: { d: string }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={props.d} /></svg>;
+
 export const go = (path: string) => {
   window.location.hash = `#/${path}`;
 };
@@ -135,6 +144,13 @@ export function App() {
         )}
         {route.render(session, param)}
       </main>
+      {/* Telefon: eng ko'p ochiladigan bo'limlar bosh barmoq ostida; qolgan hammasi — «Menyu» da. */}
+      <nav className="tabbar" aria-label="Asosiy bo'limlar">
+        {TABS.filter((t) => routes.some((r) => r.path === t.path)).map((t) => (
+          <a key={t.path} href={`#/${t.path}`} className={t.path === route.path ? 'on' : ''} aria-current={t.path === route.path ? 'page' : undefined}><TabIcon d={t.icon} />{t.label}</a>
+        ))}
+        <button className={TABS.some((t) => t.path === route.path) ? '' : 'on'} aria-controls="nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><TabIcon d="M4 7h16M4 12h16M4 17h16" />Menyu</button>
+      </nav>
     </div>
   );
 }

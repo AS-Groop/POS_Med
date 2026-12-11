@@ -119,6 +119,7 @@ async function web(screen) {
   await btn(page, 'Kirish').click();
   await page.waitForSelector('.main h1');
   await s('02-menyu', async () => { await page.locator('.burger').click(); await page.waitForSelector('.nav.open'); await sleep(250); });
+  if (screen === 'telefon-360' || screen === 'telefon-390') await s('03-pastki-qator', async () => { await page.keyboard.press('Escape'); await sleep(300); await page.locator('.tabbar a', { hasText: 'Cheklar' }).click(); await sleep(500); await page.locator('.tabbar button').click(); await page.waitForSelector('.nav.open'); await sleep(250); });
   await s('03-menyudan-otish', async () => { await page.locator('.nav a', { hasText: 'Tovarlar' }).click(); await sleep(400); if (await page.locator('.nav.open').count()) throw new Error('menyu yopilmadi'); });
   await s('04-bosh', () => go('bosh'));
   for (let i = 1; i <= 8; i += 1) {
@@ -191,11 +192,21 @@ async function pos(screen) {
   const app = 'pos';
   const page = await open(screen);
   const s = (label, fn) => step(app, screen, label, async () => { await fn(); await check(page, app, screen, label); });
+  // Telefonda kassa tartibi boshqa (apps/pos/src/ui/phone.tsx): bitta menyu, savat alohida ekran.
+  const phone = screen.startsWith('telefon');
+  const search = page.locator(phone ? '.phone-search input' : '.scanbox input');
+  const items = page.locator(phone ? '.phone-item' : '.catalog .result:not(.head):not(.reference)');
+  const toCart = async () => { if (phone) await page.locator('.phone-cart-btn').click(); };
+  const PHONE_NAMES = { 'Cheklar jurnali': 'Cheklar', 'Chek raqami': 'Qaytarish', 'Kechiktirilgan cheklar': 'Kechiktirilgan', 'Smena hisoboti': 'X-hisobot' };
   const menu = async (name, item) => {
     await close(page);
-    await page.locator('.menu-btn', { hasText: name }).first().click();
-    await sleep(200);
-    if (item) { await page.getByRole('menuitem', { name: item }).click(); await page.waitForSelector('.modal'); await sleep(350); }
+    if (phone) {
+      const back = page.getByRole('button', { name: 'Dorilarga qaytish' });
+      if (await back.isVisible()) await back.click();
+      await page.getByRole('button', { name: 'Menyu', exact: true }).click();
+    } else await page.locator('.menu-btn', { hasText: name }).first().click();
+    await sleep(250);
+    if (item) { await page.getByRole('menuitem', { name: (phone && PHONE_NAMES[item]) || item }).click(); await page.waitForSelector(phone ? '.modal:not(:has(.phone-menu))' : '.modal'); await sleep(350); }
   };
   await page.goto(POS);
   await page.waitForSelector('.center-screen h1, .pos');
@@ -223,37 +234,49 @@ async function pos(screen) {
     await page.locator('.center-screen input[type=checkbox]').check();
     await btn(page, 'Smenani ochish').click();
   }
-  await page.waitForSelector('.sale');
-  await s('04-asosiy', () => page.locator('.catalog .result:not(.head)').nth(5).waitFor());
-  for (const m of ['Cheklar', 'Kassa', 'Smena']) await s(`05-menyu-${m}`, () => menu(m));
-  await s('05-menyu-holat', async () => { await page.keyboard.press('Escape'); await page.locator('.compact-only .menu-btn').click(); });
+  await page.waitForSelector('.sale, .phone-scroll');
+  await s('04-asosiy', () => items.nth(5).waitFor());
+  if (phone) {
+    await s('05-menyu', () => menu());
+    await s('05-menyu-past', () => page.locator('.phone-menu button').last().evaluate((e) => e.scrollIntoView()));
+  } else {
+    for (const m of ['Cheklar', 'Kassa', 'Smena']) await s(`05-menyu-${m}`, () => menu(m));
+    await s('05-menyu-holat', async () => { await page.keyboard.press('Escape'); await page.locator('.compact-only .menu-btn').click(); });
+  }
   await page.keyboard.press('Escape');
-  await s('06-qidiruv', async () => { await page.locator('.scanbox input').fill('par'); await sleep(1200); });
-  await s('06-qidiruv-topilmadi', async () => { await page.locator('.scanbox input').fill('zzzzqq'); await sleep(900); });
-  await page.locator('.scanbox input').fill('');
+  await s('06-qidiruv', async () => { await search.fill('par'); await sleep(1200); });
+  await s('06-qidiruv-topilmadi', async () => { await search.fill('zzzzqq'); await sleep(900); });
+  await search.fill('');
   await sleep(300);
   // Kod (markirovka) va retsept talab qilmaydigan, qoldig'i bor tovarlar; keyin markirovkali bittasi — to'siq ko'rinishi uchun.
-  const plain = page.locator('.catalog .result:not(.head):not(.out):not(.reference)').filter({ hasNotText: /Markirovka|Rx/ }).filter({ has: page.locator('.col-qty', { hasText: /^\D*([3-9]|\d{2,}) qadoq/ }) });
-  await s('07-savat', async () => { await plain.nth(0).click(); await sleep(400); await plain.nth(1).click(); await sleep(400); const t = page.locator('.pane-tabs button', { hasText: 'Savat' }); if (await t.isVisible()) await t.click(); });
-  await s('07-savat-miqdor', async () => { await page.locator('.cart .step').nth(1).click(); await sleep(300); if ((await page.locator('.cart input[aria-label=Qadoq]').first().inputValue()) !== '2') throw new Error('+ ishlamadi'); });
+  const plain = items.and(page.locator(':not(.out)')).filter({ hasNotText: /Markirovka|Rx/ }).filter({ has: page.locator(phone ? '.meta span' : '.col-qty', { hasText: /^\D*([3-9]|\d{2,}) qadoq/ }) });
+  await s('07-savat', async () => { await plain.nth(0).click(); await sleep(400); await plain.nth(1).click(); await sleep(400); });
+  if (phone) {
+    await s('07-royxatda-miqdor', async () => { const one = page.locator('.phone-item.in').first(); await one.getByRole('button', { name: /ko'paytirish/ }).click(); await sleep(300); if ((await one.locator('.stepper b').textContent()) !== '2') throw new Error('ro\'yxatdagi + ishlamadi'); await one.getByRole('button', { name: /kamaytirish/ }).click(); await sleep(300); });
+    await s('07-savat-ekrani', toCart);
+  }
+  await s('07-savat-miqdor', async () => { await page.locator(phone ? '.phone-lines .stepper button' : '.cart .step').nth(1).click(); await sleep(300); if ((await page.locator(phone ? '.phone-lines input[aria-label=Qadoq]' : '.cart input[aria-label=Qadoq]').first().inputValue()) !== '2') throw new Error('+ ishlamadi'); });
   const toggle = page.locator('.side-toggle');
   if (await toggle.isVisible()) { await s('07-jami-ochiq', () => toggle.click()); await toggle.click(); }
   await s('08-tolov', () => btn(page, /^To'lov/).click());
+  if (phone) await s('08-tolov-qaytim', async () => { await page.locator('.cash-quick .btn').nth(1).click(); await page.locator('.phone-change').waitFor(); });
+  await s('08-tolov-karta', () => btn(page, 'Karta').click());
   await s('08-tolov-aralash', async () => { await btn(page, 'Aralash').click(); await page.locator('.modal input[type=checkbox]').check(); await page.locator('.modal input').last().evaluate((e) => e.scrollIntoView()); });
-  await s('09-chek', async () => { await page.locator('.modal input[type=checkbox]').uncheck(); await btn(page, 'Naqd').click(); await btn(page, 'Chekni urish').click(); await page.waitForSelector('pre.receipt'); });
+  await s('09-chek', async () => { await page.locator('.modal input[type=checkbox]').uncheck(); await btn(page, 'Naqd').click(); if (phone) await page.locator('.cash-quick .btn').nth(1).click(); await btn(page, 'Chekni urish').click(); await page.waitForSelector(phone ? '.phone-done' : 'pre.receipt'); });
+  if (phone) await s('09-chek-matni', async () => { await btn(page, "Chekni ko'rish").click(); await page.waitForSelector('pre.receipt'); });
   await s('10-tosiq', async () => {
     await close(page);
-    await page.locator('.scanbox input').fill('');
-    await page.locator('.catalog .result:not(.head):not(.out)').filter({ hasText: 'Markirovka' }).filter({ hasText: 'Rx' }).first().click();
+    await search.fill('');
+    await items.and(page.locator(':not(.out)')).filter({ hasText: 'Markirovka' }).filter({ hasText: 'Rx' }).first().click();
     await sleep(500);
-    const t = page.locator('.pane-tabs button', { hasText: 'Savat' }); if (await t.isVisible()) await t.click();
+    await toCart();
   });
-  await s('10-retsept', () => page.locator('.cart a').first().click());
-  await s('11-kechiktirilgan', async () => { await menu('Cheklar'); await page.getByRole('menuitem', { name: 'Joriy chekni kechiktirish' }).click(); await sleep(500); await menu('Cheklar', 'Kechiktirilgan cheklar'); });
+  await s('10-retsept', () => page.locator(phone ? '.phone-rx' : '.cart a').first().click());
+  await s('11-kechiktirilgan', async () => { if (phone) { await close(page); await btn(page, 'Kechiktirish').click(); } else { await menu('Cheklar'); await page.getByRole('menuitem', { name: 'Joriy chekni kechiktirish' }).click(); } await sleep(500); await menu('Cheklar', 'Kechiktirilgan cheklar'); });
   await s('12-jurnal', () => menu('Cheklar', 'Cheklar jurnali'));
-  await s('12-jurnal-chek', async () => { await page.locator('.modal tr.clickable', { hasText: 'Sotuv' }).first().click(); await page.waitForSelector('.modal pre.receipt'); });
+  await s('12-jurnal-chek', async () => { await (phone ? page.locator('.phone-sales > button', { hasNotText: 'Qaytarish' }) : page.locator('.modal tr.clickable', { hasText: 'Sotuv' })).first().click(); await page.waitForSelector('.modal pre.receipt'); });
   await s('12-jurnal-chek-past', () => page.locator('.modal pre.receipt').evaluate((e) => e.scrollIntoView()));
-  await s('13-qaytarish', async () => { const n = (await page.locator('.modal h2').textContent()).match(/\d+/)[0]; await menu('Cheklar', 'Chek raqami'); await page.locator('.modal input').first().fill(n); await btn(page, 'Topish').click(); await page.waitForSelector('.modal table'); });
+  await s('13-qaytarish', async () => { const n = (await page.locator('.modal h2').textContent()).match(/\d+/)[0]; await menu('Cheklar', 'Chek raqami'); await page.locator('.modal input').first().fill(n); await btn(page, 'Topish').click(); await page.waitForSelector(phone ? '.modal .phone-line' : '.modal table'); });
   await s('13-qaytarish-past', async () => { await page.locator('.modal select').first().selectOption('card'); await page.locator('.modal .alert').last().evaluate((e) => e.scrollIntoView()); });
   await s('14-pul-kiritish', () => menu('Kassa', 'Naqd pul kiritish'));
   if (screen === 'telefon-360') await step(app, screen, '14-pul', async () => { await page.locator('.modal input').first().fill('50000'); await page.locator('.chip').first().click(); await btn(page, 'Saqlash').click(); await sleep(500); });
@@ -271,7 +294,7 @@ async function pos(screen) {
     await page.evaluate(() => document.activeElement?.blur());
     await page.keyboard.type('4780000000010', { delay: 5 });
     await page.keyboard.press('Enter');
-    await page.locator('.toast').first().waitFor({ timeout: 3000 }).catch(async () => { if (!(await page.locator('.cart').count())) throw new Error('skaner kodi ushlanmadi'); });
+    await page.locator('.toast').first().waitFor({ timeout: 3000 }).catch(async () => { if (!(await page.locator('.cart, .phone-line').count())) throw new Error('skaner kodi ushlanmadi'); });
   });
   await page.context().close();
 }

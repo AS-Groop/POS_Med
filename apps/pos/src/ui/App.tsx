@@ -1,7 +1,8 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
-import { Field, MoneyInput, dateUz, isTouch, money, useAction, useTableCards, useToast } from '@pos-med/ui';
+import { Field, MoneyInput, dateUz, isTouch, money, useAction, useMedia, useTableCards, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api } from './api.ts';
+import { Icon, PHONE_UI, PhoneBar, PhoneCart, PhoneCartBar, PhoneCartButton, PhoneMenu, PhoneProduct } from './phone.tsx';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
 import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ScannerTestDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
@@ -92,7 +93,7 @@ function offlineLabel(status: Status): { cls: string; text: string; short: strin
 
 type Dialog =
   | null
-  | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest'
+  | 'menu' | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest'
   | { rx: number }
   | { receipt: ReceiptView }
   | { refund: number | undefined }
@@ -134,7 +135,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   // Sensorli ekranda fokus berilmaydi: har bir bosishdan keyin ekran klaviaturasi chiqib turardi. Bluetooth/USB skanerga
   // fokus kerak emas — `useScannerWedge` tugmalarni butun oynada ushlaydi.
   const focusScan = () => { if (!isTouch()) setTimeout(() => inputRef.current?.focus(), 0); };
-  // Telefonda savat va dorilar ro'yxati navbatma-navbat ko'rinadi (keng ekranda ikkalasi birga — bu holatning ta'siri yo'q).
+  // Telefonda boshqa tartib (phone.tsx): dorilar va savat alohida ekran. Keng ekranda ikkalasi birga — `pane` ning ta'siri yo'q.
+  const phone = useMedia(PHONE_UI);
   const [pane, setPane] = useState<'catalog' | 'cart'>('catalog');
   // Planshet (tik) va telefonda jami bloki pastki yo'lakka aylanadi; tafsilot va amallar shu tugma bilan ochiladi.
   const [sideOpen, setSideOpen] = useState(false);
@@ -253,6 +255,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     if (scanned !== undefined) {
       // Skaner kodi bo'lmagan narsa o'qidi (masalan, QR dagi havola): qidiruvga qo'yamiz.
       setQuery(text);
+      setPane('catalog');
       focusScan();
       return;
     }
@@ -338,6 +341,9 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   };
 
   const updateLine = (index: number, patch: Partial<CartLine>) => void applyCart(cartRef.current.map((l, i) => (i === index ? { ...l, ...patch } : l)));
+  /** Ro'yxatdagi −/+ : qator o'z o'rnidan topiladi; miqdor tugasa qator savatdan chiqadi. */
+  const setLineUnits = (line: CartLine, units: number) => void applyCart(cartRef.current.flatMap((l) => (l.productId !== line.productId || l.batchId !== line.batchId ? [l] : units > 0 ? [{ ...l, units }] : [])));
+  const holdCart = () => void run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi');
   const removeLine = (index: number) => void applyCart(cartRef.current.filter((_, i) => i !== index));
 
   const needShift = hasShift ? undefined : 'Avval smenani oching';
@@ -345,7 +351,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     { label: 'Cheklar jurnali', kbd: 'F6', onClick: () => setDialog('journal') },
     { label: 'Chek raqami bo\'yicha qaytarish', disabled: !hasShift, hint: needShift, onClick: () => setDialog({ refund: undefined }) },
     'sep',
-    { label: 'Joriy chekni kechiktirish', disabled: !quote || busy, onClick: () => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi') },
+    { label: 'Joriy chekni kechiktirish', disabled: !quote || busy, onClick: holdCart },
     { label: 'Kechiktirilgan cheklar', disabled: !hasShift, hint: needShift, onClick: () => setDialog('held') },
   ];
   const cashMenu: MenuItem[] = [
@@ -406,6 +412,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
       {status.clockNotice && <div className="strip warn">{status.clockNotice}</div>}
       {status.fiscal.ready && status.fiscal.mode === 'test' && <div className="strip test">SINOV REJIMI — fiskal modul ulanmagan. Bu kassada urilgan cheklar FISKAL CHEK EMAS va haqiqiy savdoda ishlatilmaydi.</div>}
       {!status.lock && status.license?.warning && <div className="strip warn">{status.license.message}</div>}
+      {phone && status.offline.status === 'offline' && !status.offline.warning && <div className="strip offline">{off.text}</div>}
       {status.offline.status === 'offline' && status.offline.warning && <div className="strip warn">Internet uzilgan. Kassa bloklanishiga oz vaqt qoldi — aloqani tiklang.</div>}
     </div>
   );
@@ -425,34 +432,64 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     </div>
   );
 
+  const scanInput = (
+    <input
+      ref={inputRef}
+      className="input"
+      autoFocus={!isTouch()}
+      enterKeyHint="search"
+      autoComplete="off"
+      placeholder={phone ? 'Dori nomi yoki skaner' : `Skanerlang yoki nom / MNN bo'yicha qidiring${isTouch() ? '' : '  (F2)'}`}
+      value={query}
+      onChange={(e) => { setQuery(e.target.value); setPane('catalog'); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') void submitQuery();
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+        else if (e.key === 'Escape') { setQuery(''); setResults([]); }
+      }}
+    />
+  );
+  const stockText = (p: ProductView) => (p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName)
+      : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
+      : <span className="muted">Qoldiq yo'q <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(p.id)} onClick={recordAsked(p.id, { productId: p.id, name: p.tradeName })}>{asked.has(p.id) ? 'Yozildi' : "So'raldi"}</button></span>);
+  const emptyNote = (
+    <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. ' + (phone ? '«Menyu → Server bilan sinxronlash» ni bosing.' : '«Sinxronlash» ni bosing.') : 'Yuklanmoqda…'}
+      {searching && query.trim().length >= 3 && reference.length === 0 && (
+        <div style={{ marginTop: 8 }}>
+          <button className="btn sm" disabled={asked.has(`q:${query.trim().toLowerCase()}`)} onClick={recordAsked(`q:${query.trim().toLowerCase()}`, { name: query.trim() })}>
+            «{query.trim()}» so'raldi — defekturaga yozish
+          </button>
+        </div>
+      )}
+    </div>
+  );
+  const referenceRows = searching && reference.length > 0 && (
+    <>
+      <div className="result head reference-head"><div className="grow">Dorilar ma'lumotnomasida bor · dorixonada kirim qilinmagan (sotib bo'lmaydi)</div></div>
+      {reference.map((r) => (
+        <div key={r.mxikCode} className="result reference" title="Sotish uchun boshqaruv panelida kirim qiling">
+          <div className="grow">
+            <div><span className="name">{r.name}</span> {r.rx === 'rx' && <span className="badge danger">Rx</span>} {r.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</div>
+            <div className="small muted">{[r.regInn ?? r.inn, r.form, r.regMaker ?? r.maker].filter(Boolean).join(' · ')}</div>
+          </div>
+          <div className="col-qty small muted">Kirim qilinmagan <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(r.mxikCode)} onClick={recordAsked(r.mxikCode, { mxikCode: r.mxikCode, name: r.name })}>{asked.has(r.mxikCode) ? 'Yozildi' : "So'raldi"}</button></div>
+        </div>
+      ))}
+    </>
+  );
+  const moreNote = !searching && catalog && catalog.items.length < catalog.total && <div className="empty small">Yana {catalog.total - catalog.items.length} ta tovar — pastga suring yoki qidiruvdan foydalaning.</div>;
+  const loadMoreOnScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    if (!searching && catalog && catalog.items.length < catalog.total && el.scrollTop + el.clientHeight > el.scrollHeight - 200) void loadCatalog(true);
+  };
+
   const saleScreen = (
-    <div className={`sale pane-${quote ? pane : 'catalog'}`}>
+    <div className="sale">
       <div className="sale-main" onClickCapture={() => sideOpen && setSideOpen(false)}>
         <div className="scanbox">
-          <input
-            ref={inputRef}
-            className="input"
-            autoFocus={!isTouch()}
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder={`Skanerlang yoki nom / MNN bo'yicha qidiring${isTouch() ? '' : '  (F2)'}`}
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setPane('catalog'); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void submitQuery();
-              else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-              else if (e.key === 'Escape') { setQuery(''); setResults([]); }
-            }}
-          />
+          {scanInput}
         </div>
-
-        {quote && (
-          <div className="pane-tabs" role="group" aria-label="Ko'rinish">
-            <button className={pane === 'catalog' ? 'on' : ''} aria-pressed={pane === 'catalog'} onClick={() => setPane('catalog')}>Dorilar</button>
-            <button className={pane === 'cart' ? 'on' : ''} aria-pressed={pane === 'cart'} onClick={() => setPane('cart')}>Savat · {cart.length}{quote.blocking && <span className="badge danger">⛔</span>}</button>
-          </div>
-        )}
 
         {quote && (
           <div className="card flush cart">
@@ -506,10 +543,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
           </div>
         )}
 
-        <div className="card flush catalog" onScroll={(e) => {
-          const el = e.currentTarget;
-          if (!searching && catalog && catalog.items.length < catalog.total && el.scrollTop + el.clientHeight > el.scrollHeight - 200) void loadCatalog(true);
-        }}>
+        <div className="card flush catalog" onScroll={loadMoreOnScroll}>
           <div className="list-head">
             <b>{searching ? 'Qidiruv natijalari' : 'Dorilar ro\'yxati'}</b>
             <span className="muted small">{searching ? `${results.length} ta topildi` : catalog ? `${catalog.total} ta tovar · qo'shish uchun qatorni bosing` : 'Yuklanmoqda…'}</span>
@@ -521,15 +555,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
             <div className="col-price">Narx</div>
           </div>
           {list.length === 0 ? (
-            <div className="empty">{searching ? (reference.length > 0 ? 'Dorixonada bunday tovar yo\'q (kirim qilinmagan).' : 'Hech narsa topilmadi. Nomini boshqacha yozib ko\'ring.') : catalog ? 'Tovarlar hali kelmagan. «Kassa → Server bilan sinxronlash» ni bosing.' : 'Yuklanmoqda…'}
-              {searching && query.trim().length >= 3 && reference.length === 0 && (
-                <div style={{ marginTop: 8 }}>
-                  <button className="btn sm" disabled={asked.has(`q:${query.trim().toLowerCase()}`)} onClick={recordAsked(`q:${query.trim().toLowerCase()}`, { name: query.trim() })}>
-                    «{query.trim()}» so'raldi — defekturaga yozish
-                  </button>
-                </div>
-              )}
-            </div>
+            emptyNote
           ) : list.map((p, i) => {
             const expiry = nearestExpiry(p);
             return (
@@ -538,31 +564,16 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
                   <div><span className="name">{p.tradeName}</span> {p.rx && <span className="badge danger">Rx</span>} {p.marked && <span className="badge info">Markirovka</span>}</div>
                   <div className="small muted">{[p.inn, p.form, p.dosage, p.manufacturer].filter(Boolean).join(' · ')}</div>
                 </div>
-                <div className="col-exp small muted"><span className="phone-label">muddat </span>{expiry ? dateUz(expiry) : '—'}</div>
+                <div className="col-exp small muted">{expiry ? dateUz(expiry) : '—'}</div>
                 <div className="col-qty small">
-                  {p.available > 0 ? formatUnits(p.available, p.packSize, p.unitName)
-                    : (p.elsewhere?.length ?? 0) > 0 ? <span className="elsewhere" title="Kassa faqat savdo zalidan sotadi. Boshqaruv panelida «Ko'chirish» orqali savdo zaliga o'tkazing">{p.elsewhere!.map((e) => `${e.locationName}: ${formatUnits(e.units, p.packSize, p.unitName)}`).join(', ')}</span>
-                    : <span className="muted">Qoldiq yo'q <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(p.id)} onClick={recordAsked(p.id, { productId: p.id, name: p.tradeName })}>{asked.has(p.id) ? 'Yozildi' : "So'raldi"}</button></span>}
+                  {stockText(p)}
                 </div>
                 <div className="col-price"><b>{money(p.price)}</b></div>
               </div>
             );
           })}
-          {searching && reference.length > 0 && (
-            <>
-              <div className="result head reference-head"><div className="grow">Dorilar ma'lumotnomasida bor · dorixonada kirim qilinmagan (sotib bo'lmaydi)</div></div>
-              {reference.map((r) => (
-                <div key={r.mxikCode} className="result reference" title="Sotish uchun boshqaruv panelida kirim qiling">
-                  <div className="grow">
-                    <div><span className="name">{r.name}</span> {r.rx === 'rx' && <span className="badge danger">Rx</span>} {r.annulled && <span className="badge danger">Guvohnoma bekor qilingan</span>}</div>
-                    <div className="small muted">{[r.regInn ?? r.inn, r.form, r.regMaker ?? r.maker].filter(Boolean).join(' · ')}</div>
-                  </div>
-                  <div className="col-qty small muted">Kirim qilinmagan <button className="btn sm" title="Xaridor so'radi — buyurtma taklifiga qo'shiladi" disabled={asked.has(r.mxikCode)} onClick={recordAsked(r.mxikCode, { mxikCode: r.mxikCode, name: r.name })}>{asked.has(r.mxikCode) ? 'Yozildi' : "So'raldi"}</button></div>
-                </div>
-              ))}
-            </>
-          )}
-          {!searching && catalog && catalog.items.length < catalog.total && <div className="empty small">Yana {catalog.total - catalog.items.length} ta tovar — pastga suring yoki qidiruvdan foydalaning.</div>}
+          {referenceRows}
+          {moreNote}
         </div>
       </div>
 
@@ -577,10 +588,10 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
           <div className="totals-row small muted"><span>Chegirma</span><span>{money(quote?.discountTotal ?? 0)}</span></div>
           <div className="totals-row small muted"><span>Shu jumladan QQS</span><span>{money(quote?.vatTotal ?? 0)}</span></div>
           <button className="btn primary lg block" disabled={!canPay} onClick={() => { setSideOpen(false); setDialog('pay'); }}>To'lov <span className="kbd">F9</span></button>
-          {quote?.blocking && <div className="alert danger small blocking-note" onClick={() => setPane('cart')}>Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
+          {quote?.blocking && <div className="alert danger small blocking-note">Chekni urishga to'sqinlik qiluvchi qatorlar bor.</div>}
         </div>
         <div className="actions">
-          <button className="btn" disabled={!quote || busy} onClick={() => run(async () => { await api('POST', '/held', { cart: { lines: cart }, label: '' }); clearCart(); }, 'Chek kechiktirildi')}>Kechiktirish</button>
+          <button className="btn" disabled={!quote || busy} onClick={holdCart}>Kechiktirish</button>
           <button className="btn" onClick={() => setDialog('held')}>Kechiktirilganlar</button>
           <button className="btn" onClick={() => setDialog({ refund: undefined })}>Qaytarish</button>
           <button className="btn" onClick={() => setDialog('journal')}>Cheklar <span className="kbd">F6</span></button>
@@ -590,18 +601,67 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     </div>
   );
 
+  // ---- Telefon: dorilar → savat → to'lov (phone.tsx). Qidiruv maydoni yuqori qatorda, pastda bitta asosiy tugma.
+  const inCart = pane === 'cart' && quote !== null;
+  const phoneBar = inCart ? <PhoneCartBar onBack={() => setPane('catalog')} onClear={clearCart} /> : (
+    <PhoneBar dot={off.cls} alert={status.rejectedEvents > 0} onMenu={() => setDialog('menu')}>
+      {hasShift ? (
+        <div className="phone-search">{scanInput}{query && <button aria-label="Qidiruvni tozalash" onClick={() => { setQuery(''); setResults([]); }}><Icon name="close" size={18} /></button>}</div>
+      ) : <b className="grow phone-title">{status.config?.registerName ?? 'POS Med'}</b>}
+    </PhoneBar>
+  );
+  // Ro'yxat savat ochilganda ham o'chirilmaydi (yashiriladi): qaytganda kassir o'sha joyida davom etadi.
+  const phoneSale = (
+    <>
+      {inCart && <PhoneCart quote={quote} cart={cart} busy={busy} canPay={canPay} onUnits={(i, units) => updateLine(i, { units })} onRemove={removeLine} onRx={(i) => setDialog({ rx: i })} onMore={() => { setQuery(''); setPane('catalog'); }} onHold={holdCart} onPay={() => setDialog('pay')} />}
+      <div className="phone-scroll" hidden={inCart} onScroll={loadMoreOnScroll}>
+        {list.length === 0 ? emptyNote : list.map((p) => (
+          <PhoneProduct key={p.id} product={p} expiry={nearestExpiry(p)} lines={cart.filter((l) => l.productId === p.id)} detailed={searching} stock={stockText(p)} onAdd={() => addProduct(p)} onUnits={setLineUnits} />
+        ))}
+        {referenceRows}
+        {moreNote}
+      </div>
+      {quote && !inCart && <PhoneCartButton count={cart.length} total={quote.total} blocking={quote.blocking} onClick={() => setPane('cart')} />}
+    </>
+  );
+  const phoneMenu = (
+    <PhoneMenu
+      onClose={closeDialog}
+      head={(
+        <div className="phone-who">
+          <div className="grow"><b>{status.cashier?.fullName}</b><div className="small muted">{status.config?.branchName} · {status.config?.registerName}</div></div>
+          <div className="small"><span className={`dot ${off.cls}`} />{off.short}{status.pendingEvents > 0 && <div className="muted">navbatda: {status.pendingEvents}</div>}{status.rejectedEvents > 0 && <div className="phone-rejected">rad etilgan: {status.rejectedEvents}</div>}</div>
+          {status.lastSyncError && <div className="small phone-rejected full">{status.lastSyncError}</div>}
+        </div>
+      )}
+      quick={[
+        { icon: 'receipt', label: 'Cheklar', onClick: () => setDialog('journal') },
+        { icon: 'refund', label: 'Qaytarish', disabled: !hasShift, onClick: () => setDialog({ refund: undefined }) },
+        { icon: 'pause', label: 'Kechiktirilgan', disabled: !hasShift, onClick: () => setDialog('held') },
+        { icon: 'chart', label: 'X-hisobot', disabled: !hasShift, onClick: () => setDialog('xreport') },
+      ]}
+      sections={[
+        { title: 'Naqd pul', items: cashMenu.slice(0, 3) },
+        { title: 'Smena', items: shiftMenu.slice(1) },
+        { title: 'Boshqa', items: [...cashMenu.slice(4), ...statusMenu.slice(-2)] },
+      ]}
+    />
+  );
+
   const isObj = dialog !== null && typeof dialog === 'object';
   return (
-    <div className="pos">
-      {topbar}
+    <div className={phone ? 'pos phone' : 'pos'}>
+      {phone ? phoneBar : topbar}
       {strips}
-      {hasShift ? saleScreen : openShiftScreen}
+      {!hasShift ? openShiftScreen : phone ? phoneSale : saleScreen}
+      {dialog === 'menu' && phoneMenu}
 
       {dialog === 'pay' && quote && (
         <PaymentDialog total={quote.total} connections={status.payments ?? null} onClose={closeDialog} onPaid={async (payments, correction) => {
           const result = await api<{ sale: { id: string }; receiptText: string; print: PrintResult | null }>('POST', '/checkout', { cart: { lines: cart }, payments, correction });
           clearCart();
-          setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print } });
+          setQuery('');
+          setDialog({ receipt: { saleId: result.sale.id, text: result.receiptText, print: result.print, done: { title: 'Chek urildi', total: quote.total, change: payments.reduce((a, p) => a + p.amount, 0) - quote.total, test: status.fiscal.ready && status.fiscal.mode === 'test' } } });
           void afterChange();
         }} />
       )}

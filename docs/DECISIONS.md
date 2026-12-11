@@ -147,6 +147,9 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     Jadvallar telefonda kartochkaga umumiy kod bilan aylanadi (`useTableCards`), sahifalar alohida yozilmaydi. Qoidalar: `docs/DESIGN.md` 8-bo'lim.
 52. **Kassa yadrosi avvalgidek faqat `127.0.0.1` da.** Telefon uchun uni tarmoqqa ochish lokal bazani himoya qilish talabini (docs/XAVFSIZLIK.md)
     bo'shashtiradi, shuning uchun ekran yadro turgan qurilmada ochiladi. Android/iOS kassa kerak bo'lsa — alohida qaror (pastdagi ro'yxat).
+53. **Telefondagi kassa — alohida tartib, lekin bitta mantiq** (Aziz talabi, 2026-12-11: «juda qulay, sodda, ideal»). Kompyuter ekranini siqish o'rniga
+    `phone.tsx` da bosqichma-bosqich yo'l: dori → savat → to'lov → tayyor. Savat va sotuv holati `Workplace` da qoladi, shuning uchun qoidalar
+    (to'siqlar, retsept, markirovka, tuzatuvchi chek, qaytarishda F.I.O.) ikkala ko'rinishda aynan bir xil. Tartib: docs/DESIGN.md 8.1.
 
 ## Azizdan kutilayotgan qarorlar
 
