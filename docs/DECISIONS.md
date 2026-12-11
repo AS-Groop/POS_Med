@@ -172,11 +172,19 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
     Shu tekshiruv topgan kamchiliklar tuzatildi: hujjat yo'llarida sxema huquqdan oldin tekshirilardi; boshqa filial qoralamasini o'z
     filialiga o'tkazib olish, boshqa filial cheki va ogohlantirishiga tegish mumkin edi.
 
+## 2026-12-11 — Android kassa (Aziz: «Kassa Android uchun kerak»)
+
+62. **Android kassa — o'sha yadro va interfeys, Java faqat qobiq** (docs/ANDROID.md). Sotuv, yaxlitlik va sinxron kodi ko'chirilmaydi va qayta
+    yozilmaydi: ikki nusxa vaqt o'tib farq qiladi, ekspertizada esa ikki dastur bo'ladi. `node:` modullarining o'rnini bosuvchilar testda Node bilan solishtiriladi.
+    Rad etilgani: nodejs-mobile (`node:sqlite` yo'q), yadroni kompyuterda qoldirib ekranni tarmoqdan ochish (52-qaror), Kotlin'da qayta yozish.
+63. **Yadro va interfeys ikki alohida sahifada**, orada faqat so'rov ko'prigi: kompyuterdagi chegara saqlanadi, tarmoq porti ochilmaydi.
+64. **Gradle va tashqi Java kutubxonasi yo'q.** SDK vositalari bilan skript yig'adi: tekshiriladigan narsa kam, ta'minot zanjiri qisqa (X7).
+
 ## Azizdan kutilayotgan qarorlar
 
 - Operator paneli: ikki bosqichli kirish (TOTP) va alohida manzil + IP ro'yxati (XAVFSIZLIK.md X10) qachon qilinadi.
 
-- Kassa Android/iOS telefon yoki planshetda ham ishlashi kerakmi (hozir: sensorli monoblok va Windows planshet) — DECISIONS 52.
+- Android kassa uchun chek printeri qaysi bo'ladi (Bluetooth yoki tarmoq, model) — docs/ANDROID.md «Hali yo'q».
 
 - Distribyutordan buyurtma uchun haq olinadimi va qanday (DECISIONS 38 — keyinroq).
 

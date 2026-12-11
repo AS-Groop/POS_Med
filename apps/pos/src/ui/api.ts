@@ -1,4 +1,5 @@
 /** Kassir interfeysi uchun lokal API mijozi va turlar. */
+import { ANDROID, bridgeFetch } from './android.ts';
 import type { DrugCatalogItem, OfflineState, Payment, PosSale, Prescription, RegisterConfig, SaleIssue } from '@pos-med/domain';
 
 export class ApiError extends Error {
@@ -17,7 +18,8 @@ export const setUnauthenticatedHandler = (fn: () => void) => (onUnauthenticated 
 export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    if (ANDROID) response = await bridgeFetch(`/api${path}`, { method, body: body !== undefined ? JSON.stringify(body) : undefined });
+    else response = await fetch(`/api${path}`, {
       method,
       credentials: 'same-origin',
       headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,

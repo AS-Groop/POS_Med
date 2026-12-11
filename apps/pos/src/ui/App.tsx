@@ -1,11 +1,15 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
 import { Field, MoneyInput, dateUz, isTouch, money, useAction, useActivity, useMedia, useTableCards, useToast } from '@pos-med/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { ANDROID } from './android.ts';
 import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api, setUnauthenticatedHandler } from './api.ts';
 import { Icon, PHONE_UI, PhoneBar, PhoneCart, PhoneCartBar, PhoneCartButton, PhoneMenu, PhoneProduct } from './phone.tsx';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
 import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, ScannerTestDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
+
+// Kamera faqat Android ilovasida: shart shu yerda to'g'ridan-to'g'ri yozilgani uchun kompyuter yig'masiga modul umuman tushmaydi.
+const CameraScanner = import.meta.env.MODE === 'android' ? lazy(() => import('./camera.tsx').then((m) => ({ default: m.CameraScanner }))) : null;
 
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
@@ -57,7 +61,7 @@ function Centered(props: { title: string; children?: React.ReactNode }) {
 }
 
 function Activation(props: { onDone: () => void }) {
-  const [serverUrl, setServerUrl] = useState('http://127.0.0.1:3000');
+  const [serverUrl, setServerUrl] = useState(ANDROID ? '' : 'http://127.0.0.1:3000');
   const [code, setCode] = useState('');
   const [busy, run] = useAction();
   const submit = () => run(async () => {
@@ -67,7 +71,7 @@ function Activation(props: { onDone: () => void }) {
   return (
     <Centered title="Kassani faollashtirish">
       <p className="muted">Boshqaruv panelidagi «Kassalar» bo'limidan bir martalik faollashtirish kodini oling.</p>
-      <Field label="Server manzili"><input className="input" value={serverUrl} onChange={(e) => setServerUrl(e.target.value)} /></Field>
+      <Field label="Server manzili"><input className="input" value={serverUrl} inputMode={ANDROID ? 'url' : undefined} placeholder={ANDROID ? 'http://192.168.1.10:3000' : undefined} onChange={(e) => setServerUrl(e.target.value)} /></Field>
       <Field label="Faollashtirish kodi"><input className="input" value={code} maxLength={8} autoFocus style={{ letterSpacing: '0.2em', textTransform: 'uppercase' }} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
       <button className="btn primary lg" disabled={busy || code.length !== 8} onClick={submit}>Faollashtirish</button>
     </Centered>
@@ -105,7 +109,7 @@ function offlineLabel(status: Status): { cls: string; text: string; short: strin
 
 type Dialog =
   | null
-  | 'menu' | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest'
+  | 'menu' | 'camera' | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest'
   | { rx: number }
   | { receipt: ReceiptView }
   | { refund: number | undefined }
@@ -382,6 +386,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
   ];
 
   const off = offlineLabel(status);
+  const openCamera = CameraScanner ? () => setDialog('camera') : undefined;
   const syncNow = () => run(async () => { const r = await api<{ ok: boolean; error?: string }>('POST', '/sync'); await afterChange(); if (!r.ok) throw new Error(r.error ?? 'Sinxronlab bo\'lmadi'); }, 'Sinxronlandi');
   const logout = () => run(async () => { await api('POST', '/logout'); await refresh(); });
   // Tor ekranda yuqori qatorga sig'maydigan narsalar (holat, joy, kassir, sinxron, chiqish) bitta menyuda.
@@ -501,6 +506,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
       <div className="sale-main" onClickCapture={() => sideOpen && setSideOpen(false)}>
         <div className="scanbox">
           {scanInput}
+          {openCamera && <button className="scan-btn" aria-label="Kamera bilan skanerlash" onClick={openCamera}><Icon name="scan" /></button>}
         </div>
 
         {quote && (
@@ -618,14 +624,14 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
   const phoneBar = inCart ? <PhoneCartBar onBack={() => setPane('catalog')} onClear={clearCart} /> : (
     <PhoneBar dot={off.cls} alert={status.rejectedEvents > 0} onMenu={() => setDialog('menu')}>
       {hasShift ? (
-        <div className="phone-search">{scanInput}{query && <button aria-label="Qidiruvni tozalash" onClick={() => { setQuery(''); setResults([]); }}><Icon name="close" size={18} /></button>}</div>
+        <div className="phone-search">{scanInput}{query && <button aria-label="Qidiruvni tozalash" onClick={() => { setQuery(''); setResults([]); }}><Icon name="close" size={18} /></button>}{openCamera && !query && <button aria-label="Kamera bilan skanerlash" onClick={openCamera}><Icon name="scan" /></button>}</div>
       ) : <b className="grow phone-title">{status.config?.registerName ?? 'POS Med'}</b>}
     </PhoneBar>
   );
   // Ro'yxat savat ochilganda ham o'chirilmaydi (yashiriladi): qaytganda kassir o'sha joyida davom etadi.
   const phoneSale = (
     <>
-      {inCart && <PhoneCart quote={quote} cart={cart} busy={busy} canPay={canPay} onUnits={(i, units) => updateLine(i, { units })} onRemove={removeLine} onRx={(i) => setDialog({ rx: i })} onMore={() => { setQuery(''); setPane('catalog'); }} onHold={holdCart} onPay={() => setDialog('pay')} />}
+      {inCart && <PhoneCart quote={quote} cart={cart} busy={busy} canPay={canPay} onUnits={(i, units) => updateLine(i, { units })} onRemove={removeLine} onRx={(i) => setDialog({ rx: i })} onScan={openCamera} onMore={() => { setQuery(''); setPane('catalog'); }} onHold={holdCart} onPay={() => setDialog('pay')} />}
       <div className="phone-scroll" hidden={inCart} onScroll={loadMoreOnScroll}>
         {list.length === 0 ? emptyNote : list.map((p) => (
           <PhoneProduct key={p.id} product={p} expiry={nearestExpiry(p)} lines={cart.filter((l) => l.productId === p.id)} detailed={searching} stock={stockText(p)} onAdd={() => addProduct(p)} onUnits={setLineUnits} />
@@ -667,6 +673,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
       {strips}
       {!hasShift ? openShiftScreen : phone ? phoneSale : saleScreen}
       {dialog === 'menu' && phoneMenu}
+      {dialog === 'camera' && CameraScanner && <Suspense fallback={null}><CameraScanner onClose={closeDialog} onScan={(code) => { closeDialog(); void submitQuery(code); }} /></Suspense>}
 
       {dialog === 'pay' && quote && (
         <PaymentDialog total={quote.total} connections={status.payments ?? null} onClose={closeDialog} onPaid={async (payments, correction) => {

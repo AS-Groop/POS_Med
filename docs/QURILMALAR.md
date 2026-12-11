@@ -184,3 +184,7 @@ topilsa, avval shu yerga test qo'shing.
 - Kodni davlat markirovka tizimida (Asl Belgisi) tekshirish va notanish kod qaysi tovar ekanini u yerdan aniqlash.
 - COM port (virtual serial) rejimidagi skanerdan to'g'ridan-to'g'ri o'qish.
 - Skaner sozlamalari interfeysi (oraliq vaqtini o'zgartirish va hokazo).
+
+## Telefon kamerasi
+
+Android ilovasida kodni kamera ham o'qiydi (tugma qidiruv maydonida va savatda). Batafsil: `docs/ANDROID.md`.

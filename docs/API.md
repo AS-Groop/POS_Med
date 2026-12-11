@@ -122,7 +122,7 @@ Rx sotuv kelganda (`rxPolicy` `off` bo'lmasa); `MARKING_MISSING` — markirovkal
 `GET /api/bootstrap` (sessiya cookie sini beradi), `GET /api/status`, `POST /api/activate`, `POST /api/sync`, `POST /api/login`, `POST /api/logout`,
 `POST /api/shift/open`, `POST /api/shift/close`, `GET /api/shift/report`, `POST /api/cash`, `GET /api/search?q=`, `GET /api/analogs/:id`,
 `POST /api/scan` (markirovka kodida javobga `asl` qo'shiladi), `POST /api/asl-check`, `POST /api/quote`, `POST /api/checkout`, `GET /api/sales`, `GET /api/sales/by-number/:n`, `POST /api/refund`,
-`GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/http.ts`.
+`GET/POST /api/held`, `POST /api/held/:id/resume`. Sxemalar: `apps/pos/src/core/routes.ts`.
 
 943-son qaror talablari (2026-12-02, `docs/VM-943.md`):
 

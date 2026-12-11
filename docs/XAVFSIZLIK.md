@@ -47,6 +47,7 @@ Coordinator rejasidagi qo'shimcha bandlar:
 | Band | Holat | Izoh |
 |---|---|---|
 | HTTPS | **Bajarildi** (dastur tomoni) | Tugun: `TLS_CERT_FILE` + `TLS_KEY_FILE` berilsa faqat HTTPS (haqiqiy sertifikat bilan sinalgan, 2026-11-29). Markaz: o'zi HTTPS yoki 127.0.0.1 + teskari proksi; tashqi manzilda HTTPS siz ishlasa ogohlantiradi. Tugun ishchi rejimda markazga faqat `https://` bilan ulanadi (`hubUrlProblem`). Kassa `https://` tugun manziliga ulanadi; o'z-o'zidan imzolangan sertifikatda kassa kompyuterida `NODE_EXTRA_CA_CERTS`. **Qolgan (tashqi):** markaz uchun domen va sertifikat (Let's Encrypt), dorixona LAN sertifikatini o'rnatuvchi chiqarishi |
+| Android kassa | **Qoralama** | Kalit Android Keystore'da, tarmoq va sahifa cheklovlari: `docs/ANDROID.md` «Xavfsizlik». Haqiqiy telefonda sinalmagan |
 | Lokal bazani shifrlash | **Qisman** (3-bo'lim) | Kalitlar Windows DPAPI bilan shifrlangan; kassa tokeni bazada AES-256-GCM bilan; tugunda tashqi tokenlar AES-256-GCM. Baza faylining o'zi shifrlanmagan — o'rnatishda BitLocker talab qilinadi |
 
 ## 2. Kassaning lokal bazasini himoyalash (apps/pos/src/core/store.ts)

@@ -18,6 +18,7 @@
     "dev:pos": "pnpm --filter @pos-med/pos dev",
     "demo:server": "pnpm --filter @pos-med/web build && pnpm --filter @pos-med/server demo",
     "demo:pos": "pnpm --filter @pos-med/pos demo",
+    "android:sinov": "tsx scripts/android.mts",
     "dev:operator": "pnpm --filter @pos-med/operator dev",
     "demo:hub": "pnpm --filter @pos-med/operator build && pnpm --filter @pos-med/hub demo"
   },

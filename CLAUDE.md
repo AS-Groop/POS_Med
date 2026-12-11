@@ -73,6 +73,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    (`docs/XAVFSIZLIK-ROLLAR.md` yangilanadi, `roles.test.ts` solishtiradi); huquq tekshiruvi sxemadan OLDIN. Kirishsiz yo'l — `attemptGuards` himoyasi
    bilan va `OPEN_ROUTES` ro'yxatida. Paneldagi fon so'rovi `poll` (`x-background`) orqali. Inline skript yozmang — CSP bloklaydi. CAPTCHA ishlatilmaydi (Aziz qarori).
 
+18. **Android kassa — o'sha yadro va interfeys** (docs/ANDROID.md, Aziz qarori 2026-12-11). Sotuv mantig'i Java'da yoki alohida nusxada yozilmaydi. Lokal API yo'li
+   faqat `apps/pos/src/core/routes.ts` ga qo'shiladi (kompyuter va Android uchun bitta). Yadroda yangi `node:` funksiyasi ishlatilsa, `src/android/shims` ga
+   o'rinbosari va `android.test.ts` ga solishtirish qo'shiladi. Interfeysdagi Android kodi faqat `import.meta.env.MODE === 'android'` ostida.
+
 ## Tuzilma
 
 ```
@@ -89,6 +93,7 @@ apps/server       DORIXONA TUGUNI (dorixonadagi lokal server): Fastify + Postgre
 apps/pos          Kassa: src/core (lokal yadro: SQLite, sotuv, navbat, sinxron, lokal API, printer.ts + print-raw.ps1 — ESC/POS chek printeri) + src/ui (kassir ekrani, React:
                   App.tsx — ish joyi, menus.tsx — yuqori menyular va jurnal/kassa/smena oynalari, dialogs.tsx — to'lov/chek/qaytarish,
                   phone.tsx — telefon ko'rinishi (faqat ko'rinish, mantiq App.tsx da; docs/DESIGN.md 8.1), scanner.ts)
+                  src/android (yadroning Android'da ishlashi: `node:` o'rinbosarlari, ko'prik) + android/ (Java qobiq) — docs/ANDROID.md
 apps/web          Boshqaruv paneli (React + Vite), src/pages/* — yig'ilgach tugunning o'zi beradi; Dashboard.tsx — bosh sahifa (grafiklar: charts.tsx, kutubxonasiz SVG)
 apps/hub          MARKAZIY SERVER (operator): dorixonalar, tariflar, to'lovlar, litsenziya, kuzatuv, nusxa, Didox shlyuzi (src/didox.ts),
                   distribyutorlar/prays/buyurtmalar (src/orders.ts), Telegram bot (src/telegram.ts), Excel (src/xlsx.ts), ma'lumotnoma nusxasi (src/catalog.ts). src/app.ts, migrations/
@@ -100,6 +105,7 @@ docs/             ARCHITECTURE, STATUS, DOMAIN, API, RUNBOOK, DECISIONS, QURILMA
                   XAVFSIZLIK (virtual kassa texnik talablari jadvali, baza himoyasi, qoldiq xavflar — ekspertiza uchun ham)
                   VM-943 (943-son qaror: chek rekvizitlari, virtual kassa texnik talablari — bandma-band holat jadvali)
                   BUYURTMA (distribyutorlarga buyurtma, prays-list, Telegram bot: tahlil, arxitektura, qarorlar, sinov ro'yxati)
+                  ANDROID (Android kassa: tuzilishi, yig'ish, telefonda tekshirish ro'yxati)
                   DIDOX (EHF: token markazda, shlyuz, kirish/olish/qabul qilish/rad etish oqimi, E-IMZO cheklovi, haqiqiy sinov ro'yxati)
 docs/qollanma/    Foydalanuvchi qo'llanmalari (kassa, boshqaruv paneli, operator paneli) va suratlar (img/)
 site/             Tanishtiruv (marketing) sayti — POS Med + M Med, statik HTML/CSS/JS, yig'ishsiz; QORALAMA (kompaniya ma'lumoti va narxlar
@@ -123,6 +129,7 @@ pnpm test             # vitest (domen, tugun, kassa + tugun, markaz + tugun — 
 pnpm demo:hub         # markaziy server + operator paneli, http://127.0.0.1:3100
 pnpm demo:server      # dorixona tuguni + boshqaruv paneli, http://127.0.0.1:3000 (PostgreSQL shart emas)
 pnpm demo:pos         # kassa (sinov fiskal rejimi), http://127.0.0.1:4310
+pnpm android:sinov    # Android kassa APK (SINOV) — docs/ANDROID.md
 pnpm dev:web | dev:operator | dev:pos    # interfeyslarni issiq qayta yuklash bilan (5173 / 5175 / 5174)
 ```
 
@@ -156,7 +163,7 @@ Namoyishni noldan boshlash: `apps/hub/data`, `apps/server/data` va `apps/pos/dat
 
 To'liq ro'yxat: `docs/STATUS.md`. Qisqasi: domen qoidalari, tugun, kassa yadrosi va markaziy server testlar bilan ishlaydi;
 tugun ↔ markaz zanjiri (ulash, litsenziya, cheklash bosqichlari, to'lovdan keyin tiklanish, nusxa) haqiqiy HTTP orqali ham sinalgan;
-uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan; kassa va boshqaruv paneli telefon va planshetga moslangan (emulyatsiyada sinalgan, haqiqiy qurilmada emas). Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
+uchala interfeys asosiy oqimlarda brauzerda ochib ko'rilgan; kassa va boshqaruv paneli telefon va planshetga moslangan (emulyatsiyada sinalgan, haqiqiy qurilmada emas). Kassa USB chek printeriga (ESC/POS) chekni avtomatik chiqaradi, skaner klaviatura rejimida ushlanadi (docs/QURILMALAR.md). Android kassa ilovasi (SINOV APK) yig'iladi, haqiqiy telefonda hali sinalmagan, chek printeri ulanmagan (docs/ANDROID.md). **Hali yo'q:** haqiqiy fiskal integratsiya, dorixona uchun o'rnatuvchi
 (tugun xizmati, desktop kassa), joylashtirish (domen, sertifikat), Didox bilan haqiqiy sinov, E-IMZO, elektron retsept API,
 to'lov tizimlari, xabarnomalar, baza faylining to'liq shifrlanishi (SQLCipher). Xavfsizlik talablari (seriya raqami, bloklar, bazani tashqi
 o'zgartirishdan himoya, DPAPI, HTTPS, server vaqti) kodda yopilgan; fiskal modulga bog'liqlari interfeys darajasida — `docs/XAVFSIZLIK.md`. Asl Belgisi tekshiruvi yozilgan, lekin haqiqiy API bilan sinalmagan (kalit yo'q). Didox integratsiyasi (markaz orqali, E-IMZO bilan kirish va imzo) yozilgan, haqiqiy Didox bilan sinalmagan (hamkorlik tokeni yo'q). Distribyutorlarga buyurtma (prays-list markazda, Telegram bot) yozilgan, haqiqiy bot bilan sinalmagan (docs/BUYURTMA.md). Kassa VM 943-son qaror talablariga moslangan (docs/VM-943.md); fiskal modul, karta terminali, UzQR va elektron retsept tekshiruvi — tashqi, faqat interfeys. Shu sababli tizim **haqiqiy savdoda ishlatishga tayyor emas**. Dorilar ma'lumotnomasi (42 796 MXIK) yuklangan: panelda kartochka undan to'ldiriladi, kassa noma'lum shtrix-kodda dori nomini ko'rsatadi.

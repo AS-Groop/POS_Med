@@ -10,7 +10,7 @@ Umumiy xulosa: tizim namoyish va ishlab chiqish uchun ishlaydi; **haqiqiy savdod
 
 ## Avtomatik tekshiruv
 
-`pnpm check` → typecheck (10 paket), 273 ta test (27 fayl; 2026-12-11 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
+`pnpm check` → typecheck (10 paket), 282 ta test (28 fayl; 2026-12-11 holatida hammasi o'tadi), uchala veb-interfeys yig'iladi.
 Testlar PGlite (jarayon ichidagi haqiqiy PostgreSQL) ustida; kassa testlari haqiqiy tugun ilovasi bilan, markaz testlari haqiqiy tugun
 bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy PostgreSQL serverida hali ishga tushirilmagan.
 
@@ -24,6 +24,7 @@ bilan birga ishlaydi (tarmoq va vaqt test tomonidan boshqariladi). Haqiqiy Postg
 | Markaz namoyish ma'lumotlari: har xil obuna bosqichidagi 10 dorixona, to'lovlar, onlayn/oflayn tugunlar | Tayyor |
 | Dizayn tizimi (`docs/DESIGN.md`, `packages/ui/src/base.css`): yagona rang tokenlari, komponentlar, panel qobig'i, tor ekranda menyu | Sinalgan (qo'lda) — 2026-12-03, uchala interfeys brauzerda ko'rib chiqildi; biznes mantiq va chek formati o'zgarmagan |
 | Telefon va planshet: kassa va boshqaruv panelining barcha sahifa va oynalari (tortma menyu, jadval → kartochka, butun ekranli oyna, kassada telefon uchun alohida tartib — dori → savat → to'lov → tayyor, planshetda pastki jami yo'lagi; panelda telefonda pastki bo'limlar qatori) | Sinalgan (2026-12-11): `scripts/mobil-tekshiruv.mjs` 5 xil ekranda toza o'tdi (Edge, telefon emulyatsiyasi). Haqiqiy telefon/planshetda, iPhone Safari'da va haqiqiy ekran klaviaturasi bilan **hali ko'rilmagan**. Kassa ekrani faqat yadro ishlayotgan qurilmada ochiladi (Android/iOS kassa yo'q — DECISIONS 52); operator paneli moslanmagan (so'ralmagan) |
+| Android kassa (`docs/ANDROID.md`) | **Qoralama** — SINOV APK yig'iladi; yadro, interfeys va kamera o'qishi kompyuterda sinalgan (`android.test.ts` + brauzerda to'liq sotuv). Java qobig'i haqiqiy telefonda ishga tushirilmagan; chek printeri va ishchi imzo kaliti yo'q |
 | Qo'llanma suratlari | **Ortda** — telefon/planshet ko'rinishi qo'llanmada yo'q; suratlar 2026-12-03 dagi ko'rinish yangilanishidan oldingi holatda (ranglar, yon menyu, tugmalar boshqacha); Aziz so'raganda qayta olinadi |
 | Tanishtiruv (marketing) sayti — `site/`, POS Med + M Med, o'zbekcha, bir sahifali, statik | **Qoralama** (2026-12-04): brauzerda 1440 va 390 px kenglikda ko'rilgan; kompaniya nomi, aloqa, narxlar va «biz haqimizda» matni Azizdan kutilmoqda (sariq belgili joylar); joylashtirilmagan. Saytdagi «Holat» bo'limi shu faylga mos yuritiladi (`site/README.md`) |
 | Dorixona serveri va markaziy serverni o'rnatish bo'yicha foydalanuvchi qo'llanmasi | **Yo'q** — faqat RUNBOOK.md (dasturchi uchun); o'rnatuvchi paydo bo'lgach yoziladi |

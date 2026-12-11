@@ -168,11 +168,14 @@ Kassa bloklansa:
 ## Telefon va planshetda ochish
 
 - **Boshqaruv paneli**: ishchi tugun (`node-main.ts`) lokal tarmoqda tinglaydi — shu tarmoqdagi telefon/planshet brauzerida `http(s)://<tugun IP>:<port>`.
-  Namoyish (`pnpm demo:server`) ataylab faqat `127.0.0.1` da — telefondan ochilmaydi. Haqiqiy foydalanishda HTTPS shart (docs/XAVFSIZLIK.md).
+  Namoyish (`pnpm demo:server`) standart holatda faqat `127.0.0.1` da — telefondan ochilmaydi (`HOST=0.0.0.0` bilan ochiladi, faqat ishonchli tarmoqda). Haqiqiy foydalanishda HTTPS shart (docs/XAVFSIZLIK.md).
 - **Kassa**: yadro xavfsizlik sababli faqat `127.0.0.1` da tinglaydi va `Host` ni tekshiradi, ya'ni ekran yadro ishlab turgan qurilmaning o'zida ochiladi
-  (sensorli monoblok, Windows planshet). Android/iOS qurilmada kassa hozircha ishlamaydi: yadroni u yerda ishga tushirish yoki tarmoqqa ochish alohida
-  qaror va himoya talab qiladi (DECISIONS 52).
-- E-IMZO telefonda ishlamaydi: Didox'ga telefondan parol bilan kiriladi, imzolash kompyuterda. Kamera bilan skanerlash yo'q; Bluetooth skaner ishlaydi.
+  (sensorli monoblok, Windows planshet). Android telefon va planshet uchun alohida ilova bor — yadro uning ichida (`docs/ANDROID.md`). iPhone uchun yo'q.
+- E-IMZO telefonda ishlamaydi: Didox'ga telefondan parol bilan kiriladi, imzolash kompyuterda. Kamera bilan skanerlash faqat Android kassa ilovasida; Bluetooth skaner ishlaydi.
+
+## Android kassa
+
+Yig'ish, telefonga o'rnatish va namoyish tuguniga ulash: `docs/ANDROID.md`.
 
 ## Telefon va planshet tekshiruvi
 

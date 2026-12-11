@@ -21,3 +21,9 @@ docs/qollanma/.pdf-*.html
 docs/qollanma/pdf/
 # Tanishtiruv saytining tekshiruv suratlari
 site/.preview/
+
+# Android ilovasi: yig'ilgan fayllar, APK va sinov imzo kaliti
+dist-android/
+apps/pos/android/build/
+apps/pos/android/.keys/
+apps/pos/android/*.apk

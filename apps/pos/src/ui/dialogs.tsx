@@ -1,6 +1,7 @@
 import { type CardType, type PaymentMethod, cashSuggestions, formatUnits } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, isTouch, money, useAction, useMedia } from '@pos-med/ui';
 import { useEffect, useState } from 'react';
+import { ANDROID } from './android.ts';
 import { type CartLine, type Payment, type PosSale, type Prescription, type RefundableLine, type SaleCorrection, api } from './api.ts';
 import { Icon, PHONE_UI, Stepper } from './phone.tsx';
 
@@ -144,7 +145,7 @@ export function ReceiptDialog(props: { receipt: ReceiptView; onClose: () => void
     setPrint(r);
     if (!r.ok) throw new Error(r.error ?? 'Chop etib bo\'lmadi');
   }, 'Chek printerga yuborildi');
-  const noPrinter = print !== null && !print.ok && /sozlanmagan|o'chirilgan/.test(print.error ?? '');
+  const noPrinter = !ANDROID && print !== null && !print.ok && /sozlanmagan|o'chirilgan/.test(print.error ?? '');
   const phone = useMedia(PHONE_UI);
   const [showText, setShowText] = useState(false);
   const done = props.receipt.done;

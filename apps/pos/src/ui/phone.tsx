@@ -21,6 +21,7 @@ const PATHS = {
   minus: 'M5 12h14',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9.5 8h5M9.5 12h5',
   refund: 'M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-1',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',
   pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
   chart: 'M5 20V11M12 20V4M19 20v-6',
 } as const;
@@ -51,7 +52,7 @@ export function PhoneCartBar(props: { onBack: () => void; onClear: () => void })
   }, [sure]);
   return (
     <div className="phone-bar">
-      <button className="phone-icon" aria-label="Dorilarga qaytish" onClick={props.onBack}><Icon name="back" size={24} /></button>
+      <button className="phone-icon" data-back aria-label="Dorilarga qaytish" onClick={props.onBack}><Icon name="back" size={24} /></button>
       <b className="grow phone-title">Savat</b>
       <button className={`phone-text${sure ? ' sure' : ''}`} onClick={() => (sure ? props.onClear() : setSure(true))}>{sure ? 'Ha, tozalansin' : 'Tozalash'}</button>
     </div>
@@ -136,7 +137,7 @@ export function PhoneProduct(props: {
 export function PhoneCart(props: {
   quote: Quote; cart: CartLine[]; busy: boolean; canPay: boolean;
   onUnits: (index: number, units: number) => void; onRemove: (index: number) => void; onRx: (index: number) => void;
-  onMore: () => void; onHold: () => void; onPay: () => void;
+  onMore: () => void; onScan?: () => void; onHold: () => void; onPay: () => void;
 }) {
   const { quote, cart } = props;
   const row = (l: QuotedLine, i: number) => {
@@ -172,6 +173,7 @@ export function PhoneCart(props: {
       <div className="phone-scroll">
         <div className="phone-lines">{quote.lines.map(row)}</div>
         <div className="phone-cart-more">
+          {props.onScan && <button className="btn" onClick={props.onScan}><Icon name="scan" size={18} /> Skanerlash</button>}
           <button className="btn" onClick={props.onMore}><Icon name="plus" size={18} /> Dori qo'shish</button>
           <button className="btn" disabled={props.busy} onClick={props.onHold}><Icon name="pause" size={18} /> Kechiktirish</button>
         </div>

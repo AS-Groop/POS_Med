@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http:// faqat ichki tarmoqqa: cheklov src/android/net.ts va KassaCore.java da (bu yerda IP oralig'ini yozib bo'lmaydi).
+     Foydalanuvchi sertifikati - tugunning o'zi imzolagan TLS sertifikati uchun (docs/RUNBOOK.md). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors><certificates src="system" /><certificates src="user" /></trust-anchors>
+    </base-config>
+</network-security-config>
