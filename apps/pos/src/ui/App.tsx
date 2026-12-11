@@ -1,7 +1,7 @@
 import { formatUnits, looksLikeMarkingCode } from '@pos-med/domain';
-import { Field, MoneyInput, dateUz, isTouch, money, useAction, useMedia, useTableCards, useToast } from '@pos-med/ui';
+import { Field, MoneyInput, dateUz, isTouch, money, useAction, useActivity, useMedia, useTableCards, useToast } from '@pos-med/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api } from './api.ts';
+import { type CartLine, type CatalogPage, type ProductView, type Quote, type ReferenceItem, type ScanResult, type Status, api, setUnauthenticatedHandler } from './api.ts';
 import { Icon, PHONE_UI, PhoneBar, PhoneCart, PhoneCartBar, PhoneCartButton, PhoneMenu, PhoneProduct } from './phone.tsx';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
@@ -22,17 +22,27 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    setUnauthenticatedHandler(() => void refresh());
     void refresh(true);
     const timer = setInterval(() => void refresh(), 10_000);
     return () => clearInterval(timer);
   }, [refresh]);
+  const working = Boolean(status?.cashier);
+  useActivity(() => { if (working) void api('POST', '/activity').catch(() => undefined); }, 30_000);
 
   if (fatal && !status) return <Centered title="Kassa ishga tushmadi"><div className="alert danger">{fatal}</div></Centered>;
   if (!status) return <Centered title="Yuklanmoqda…" />;
   if (status.lock?.code === 'TAMPERED') return <Centered title="Kassa bloklangan"><div className="alert danger">{status.lock.message}</div><p className="muted">Tugunga hali yuborilmagan hodisalar: {status.pendingEvents}{status.registerSerial ? ` · Kassa ${status.registerSerial}` : ''}</p></Centered>;
   if (!status.activated) return <Activation onDone={refresh} />;
-  if (!status.cashier) return <Login status={status} onDone={refresh} />;
-  return <Workplace status={status} refresh={refresh} />;
+  if (!status.cashier && !status.idleLocked) return <Login status={status} onDone={refresh} />;
+  // Qulflanganda ish joyi yopilmaydi, faqat yashiriladi: savat va ochiq oyna kassir qaytganda o'z joyida turadi.
+  const locked = !status.cashier;
+  return (
+    <>
+      {locked && <Login status={status} onDone={refresh} />}
+      <div style={{ display: locked ? 'none' : 'contents' }}><Workplace status={status} refresh={refresh} locked={locked} /></div>
+    </>
+  );
 }
 
 function Centered(props: { title: string; children?: React.ReactNode }) {
@@ -65,7 +75,8 @@ function Activation(props: { onDone: () => void }) {
 }
 
 function Login(props: { status: Status; onDone: () => void }) {
-  const [login, setLogin] = useState('');
+  const idle = props.status.idleLocked;
+  const [login, setLogin] = useState(idle?.login ?? '');
   const [password, setPassword] = useState('');
   const [busy, run] = useAction();
   const submit = () => run(async () => {
@@ -73,10 +84,11 @@ function Login(props: { status: Status; onDone: () => void }) {
     props.onDone();
   });
   return (
-    <Centered title="Kassaga kirish">
+    <Centered title={idle ? 'Kassa qulflangan' : 'Kassaga kirish'}>
+      {idle && <div className="alert info small">Bir muddat harakat bo'lmagani uchun ekran qulflandi ({idle.fullName}). Savat va smena saqlangan — davom etish uchun parolni kiriting.</div>}
       <p className="muted">{props.status.config?.orgName} · {props.status.config?.branchName} · {props.status.config?.registerName}{props.status.registerSerial ? ` (${props.status.registerSerial})` : ''} · POS_Med {props.status.appVersion}</p>
-      <Field label="Login"><input className="input" value={login} autoFocus autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
-      <Field label="Parol"><input className="input" type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
+      <Field label="Login"><input className="input" value={login} autoFocus={!idle} autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
+      <Field label="Parol"><input className="input" type="password" value={password} autoFocus={Boolean(idle)} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
       <button className="btn primary lg" disabled={busy || !login || !password} onClick={submit}>Kirish</button>
     </Centered>
   );
@@ -106,8 +118,8 @@ function nearestExpiry(p: ProductView): string | null {
   return p.batches.find((b) => !b.blocked && !b.expired && b.available > 0)?.expiryDate ?? null;
 }
 
-function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
-  const { status, refresh } = props;
+function Workplace(props: { status: Status; refresh: () => Promise<void>; locked: boolean }) {
+  const { status, refresh, locked } = props;
   const toast = useToast();
   const [busy, run] = useAction();
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -191,8 +203,8 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   }, []);
   const catalogRef = useRef<CatalogPage | null>(null);
   useEffect(() => {
-    if (hasShift) void loadCatalog();
-  }, [hasShift, status.lastSyncAt, loadCatalog]);
+    if (hasShift && !locked) void loadCatalog();
+  }, [hasShift, locked, status.lastSyncAt, loadCatalog]);
 
   const addProduct = (product: ProductView, scan?: ScanResult['code']) => {
     const next = cartRef.current.map((l) => ({ ...l }));
@@ -300,7 +312,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
   // Skaner: kursor qayerda bo'lmasin va klaviatura qaysi tilda bo'lmasin, kod savatga tushadi.
   useScannerWedge({
     scanInput: inputRef,
-    enabled: !dialog && hasShift,
+    enabled: !dialog && hasShift && !locked,
     onScan: (code) => {
       void submitQuery(code);
       focusScan();
@@ -311,7 +323,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (dialog) return;
+      if (dialog || locked) return;
       if (e.key === 'F9' && canPay) {
         e.preventDefault();
         setDialog('pay');
@@ -328,7 +340,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void> }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dialog, canPay, hasShift]);
+  }, [dialog, canPay, hasShift, locked]);
 
   const closeDialog = () => {
     setDialog(null);

@@ -475,11 +475,11 @@ function OrdersTab(props: { session: Session }) {
   const [busy, run] = useAction();
   // Ochiq buyurtmalar holati markazdan: sahifa ochilganda va har daqiqada.
   useEffect(() => {
-    const refresh = () => api('POST', '/orders/refresh').then((r: { updated: number }) => r.updated && list.reload()).catch(() => undefined);
-    void refresh();
-    const t = setInterval(refresh, 60_000);
+    const refresh = (background: boolean) => api('POST', '/orders/refresh', undefined, { background }).then((r: { updated: number }) => r.updated && list.poll()).catch(() => undefined);
+    void refresh(false);
+    const t = setInterval(() => refresh(true), 60_000);
     return () => clearInterval(t);
-  }, [list.reload]);
+  }, [list.poll]);
   return (
     <div className="stack">
       <div className="row spread">

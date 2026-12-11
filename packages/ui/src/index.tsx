@@ -3,7 +3,7 @@ import { formatSom, somToTiyin } from '@pos-med/domain';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { isTouch } from './responsive.ts';
 
-export { COMPACT, PHONE, TOUCH, isTouch, useMedia, useTableCards } from './responsive.ts';
+export { COMPACT, PHONE, TOUCH, isTouch, useActivity, useMedia, useTableCards } from './responsive.ts';
 
 export const money = (tiyin: number | null | undefined): string => (tiyin === null || tiyin === undefined ? '—' : formatSom(tiyin, { trimZeroTiyin: true }));
 

@@ -45,6 +45,7 @@ import {
   loginFailed,
   loginLocked,
   registerSerial,
+  resolveSecurityPolicy,
   type SaleCorrection,
   isValidTransactionId,
   paymentForm,
@@ -155,6 +156,10 @@ export class PosEngine {
   private readonly cardTerminal: CardTerminal | null;
   private readonly qrProvider: QrPaymentProvider | null;
   private cashier: CashierRow | null = null;
+  /** Kassirning oxirgi harakati (kassa vaqti, ms) — harakatsizlikda sessiya yopiladi. */
+  private lastActivityAt = 0;
+  /** Harakatsizlik sababli chiqarilgan kassir: interfeys kirish oynasi emas, qulf ekranini ko'rsatadi (savat saqlanadi). */
+  private idleLocked: { login: string; fullName: string } | null = null;
   private connected = false;
   private tamper: string | null;
   private lastSyncError: string | null = null;
@@ -263,6 +268,7 @@ export class PosEngine {
   }
 
   async status() {
+    const cashier = this.activeCashier();
     const fiscal: FiscalModuleState = await this.fiscal.state();
     const shift = this.currentShift();
     const config = this.config;
@@ -271,7 +277,8 @@ export class PosEngine {
       registerSerial: config ? registerSerial(config.registerId) : null,
       activated: Boolean(config),
       config: this.config,
-      cashier: this.cashier ? { id: this.cashier.id, fullName: this.cashier.full_name, role: this.cashier.role } : null,
+      cashier: cashier ? { id: cashier.id, fullName: cashier.full_name, role: cashier.role } : null,
+      idleLocked: this.idleLocked,
       shift,
       offline: this.offlineState(),
       lock: this.lockReason() ?? this.fiscalBlock(fiscal, config?.offline.limitHours),
@@ -432,6 +439,8 @@ export class PosEngine {
     const offset = clockOffset(data.serverTime, this.localNow().getTime(), this.offsetMs);
     this.store.tx(() => {
       if (offset !== this.offsetMs) {
+        // Soat tuzatilishi kassirning harakatsizligi emas: oxirgi harakat vaqti ham shunga suriladi.
+        this.lastActivityAt += offset - this.offsetMs;
         this.offsetMs = offset;
         this.store.setMeta('clock_offset', String(offset));
       }
@@ -522,16 +531,48 @@ export class PosEngine {
     if (guard.failures > 0 || guard.lockedUntil !== null) this.store.setMeta('login_guard', JSON.stringify(LOGIN_GUARD_EMPTY));
     if (!can(row.role, 'pos.sell')) throw new PosError('FORBIDDEN', 'Sizda kassada ishlash huquqi yo\'q');
     this.cashier = row;
+    this.idleLocked = null;
+    this.lastActivityAt = now;
     return { id: row.id, fullName: row.full_name, role: row.role };
   }
 
   logout(): void {
     this.cashier = null;
+    this.idleLocked = null;
+  }
+
+  /**
+   * Hozirgi kassir. Belgilangan muddat (tashkilot sozlamasi, 5–60 daqiqa) harakat bo'lmasa, sessiya shu yerda yopiladi:
+   * taymerga emas, har bir murojaatga bog'langan — dastur "uxlab qolsa" ham muddat o'tgan sessiya bilan amal bajarilmaydi.
+   * Smena va savat yopilmaydi.
+   */
+  private activeCashier(): CashierRow | null {
+    if (!this.cashier) return null;
+    const now = this.now().getTime();
+    if (now < this.lastActivityAt) this.lastActivityAt = now;
+    const limitMs = resolveSecurityPolicy(this.config?.security).cashierIdleMinutes * 60_000;
+    if (now - this.lastActivityAt >= limitMs) {
+      this.idleLocked = { login: this.cashier.login, fullName: this.cashier.full_name };
+      this.cashier = null;
+    }
+    return this.cashier;
+  }
+
+  /** Kassir ekran bilan ishlayapti (klaviatura, sichqoncha, sensor). Yopilgan sessiyani tiriltirmaydi. */
+  activity(): void {
+    if (this.activeCashier()) this.lastActivityAt = this.now().getTime();
+  }
+
+  /** Kassir kirganmi; `false` — kirmagan yoki harakatsizlik sababli chiqarilgan. */
+  hasCashier(): boolean {
+    return this.activeCashier() !== null;
   }
 
   private requireCashier(): CashierRow {
-    if (!this.cashier) throw new PosError('UNAUTHENTICATED', 'Kassir tizimga kirmagan');
-    return this.cashier;
+    const cashier = this.activeCashier();
+    if (!cashier) throw new PosError('UNAUTHENTICATED', this.idleLocked ? 'Kassa harakatsizlik sababli qulflangan: parolni qayta kiriting' : 'Kassir tizimga kirmagan');
+    this.lastActivityAt = this.now().getTime();
+    return cashier;
   }
 
   currentShift() {

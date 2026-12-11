@@ -4,6 +4,7 @@
  * JWT faqat sessiya identifikatorini (`sid`) tashiydi; sessiya amal qilishini har so'rovda baza hal qiladi: bekor qilinmagan,
  * umumiy muddati o'tmagan va harakatsizlik chegarasidan oshmagan. Vaqt — baza soati (`now()`).
  */
+import { SESSION_MAX_HOURS, cappedSetting } from '@pos-med/domain';
 import type { Queryable } from './index.ts';
 
 /** Jadval va ustun nomlari faqat shu ikki qotirilgan to'plamdan (SQL ga tashqi matn qo'shilmaydi). */
@@ -22,6 +23,17 @@ export interface SessionLimits {
   idleSeconds: number;
   /** Umumiy muddat, soniya. */
   maxSeconds: number;
+}
+
+/**
+ * Muddatlar muhit o'zgaruvchilaridan: `SESSION_IDLE_MINUTES` va `TOKEN_TTL_SECONDS`. Ikkalasi ham faqat kamaytiradi —
+ * kattaroq qiymat chegaraga (`idleMaxMinutes`, `SESSION_MAX_HOURS`) tushiriladi.
+ */
+export function sessionConfigFromEnv(env: NodeJS.ProcessEnv, idleMaxMinutes: number): { tokenTtlSeconds: number; sessionIdleSeconds: number } {
+  return {
+    tokenTtlSeconds: cappedSetting('TOKEN_TTL_SECONDS', env.TOKEN_TTL_SECONDS, SESSION_MAX_HOURS * 3600),
+    sessionIdleSeconds: cappedSetting('SESSION_IDLE_MINUTES', env.SESSION_IDLE_MINUTES, idleMaxMinutes) * 60,
+  };
 }
 
 export interface SessionClient {

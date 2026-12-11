@@ -55,6 +55,24 @@ export function loginFailed(state: LoginGuardState, now: number): { state: Login
 /** Panel (dorixona tuguni) va operator paneli: shuncha daqiqa harakatsizlikdan keyin sessiya serverda tugaydi. */
 export const PANEL_IDLE_MINUTES = 30;
 export const OPERATOR_IDLE_MINUTES = 15;
+/**
+ * Kassa: kassir shuncha daqiqa hech narsa qilmasa, sessiyasi yopiladi va ekran qulflanadi (savat va smena ochiq qoladi).
+ * Tashkilot sozlamasi (`security.cashierIdleMinutes`), chegaralari shu yerda.
+ */
+export const CASHIER_IDLE_MIN = 5;
+export const CASHIER_IDLE_MAX = 60;
+export interface SecurityPolicy {
+  cashierIdleMinutes: number;
+}
+export const DEFAULT_SECURITY_POLICY: SecurityPolicy = { cashierIdleMinutes: 15 };
+
+/** Chegaradan tashqaridagi yoki noto'g'ri qiymat (eski tugun, buzilgan sozlama) qulfni o'chirib qo'ymaydi. */
+export function resolveSecurityPolicy(raw: Partial<SecurityPolicy> | null | undefined): SecurityPolicy {
+  const minutes = raw?.cashierIdleMinutes;
+  if (typeof minutes !== 'number' || !Number.isFinite(minutes)) return DEFAULT_SECURITY_POLICY;
+  return { cashierIdleMinutes: Math.min(CASHIER_IDLE_MAX, Math.max(CASHIER_IDLE_MIN, Math.round(minutes))) };
+}
+
 /** Har qanday sessiyaning umumiy chegarasi (harakat bo'lsa ham). */
 export const SESSION_MAX_HOURS = 8;
 

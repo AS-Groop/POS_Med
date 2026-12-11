@@ -14,6 +14,8 @@
  *                     (kassalar `https://...` manzil bilan ulanadi; o'z-o'zidan imzolangan sertifikatda kassa kompyuteriga
  *                     NODE_EXTRA_CA_CERTS beriladi — docs/RUNBOOK.md).
  *   NODE_KEY_PROTECTION — maxfiy kalitlarni saqlash: auto (standart: Windowsda DPAPI) | dpapi | dpapi-machine | file.
+ *   SESSION_IDLE_MINUTES, TOKEN_TTL_SECONDS — panel sessiyasi: harakatsizlik (standart va eng ko'pi 30 daqiqa) va umumiy
+ *                     muddat (eng ko'pi 8 soat). Faqat kamaytirish mumkin.
  *   HUB_ALLOW_HTTP  — `1` bo'lsa markaziy serverga https siz ulanishga ruxsat (faqat sinov uchun).
  *
  * HOLAT: qoralama. O'rnatuvchi (Windows xizmati) va avtoyangilanish hali yo'q; PGlite rejimi
@@ -22,6 +24,8 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { sessionConfigFromEnv } from '@pos-med/db/sessions';
+import { PANEL_IDLE_MINUTES } from '@pos-med/domain';
 import { keyProtectionFromEnv, loadProtectedSecret } from '@pos-med/domain/node';
 import { buildApp, parseEimzoApiKeys } from './app.ts';
 import { createPgDb, createPgliteDb, migrate } from './db.ts';
@@ -62,7 +66,7 @@ if (!['enforce', 'auto', 'off'].includes(mode)) throw new Error(`LICENSE_MODE no
 // Panel shu serverdan beriladi, shuning uchun boshqa manbalardan (CORS) murojaat kerak emas.
 const app = await buildApp(db, {
   ...secrets,
-  tokenTtlSeconds: 12 * 3600,
+  ...sessionConfigFromEnv(process.env, PANEL_IDLE_MINUTES),
   corsOrigins: [],
   logger: process.env.LOG === 'on',
   licenseMode: mode,

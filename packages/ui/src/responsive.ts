@@ -2,7 +2,7 @@
  * Telefon va planshet uchun umumiy yordamchilar (kassa va boshqaruv paneli). Qoidalar: docs/DESIGN.md 8-bo'lim.
  * O'lcham chegaralari base.css dagi @media bilan bir xil bo'lishi shart.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Telefon (≤ 640) va planshet (≤ 1024). */
 export const PHONE = '(max-width: 640px)';
@@ -23,6 +23,26 @@ export function useMedia(query: string): boolean {
     return () => m.removeEventListener('change', update);
   }, [query]);
   return on;
+}
+
+/**
+ * Foydalanuvchi harakatini (klaviatura, sichqoncha, sensor) `everyMs` da ko'pi bilan bir marta bildiradi. Server sessiyasi
+ * harakatsizlikda tugaydi; uzun shaklni to'ldirayotgan odamning sessiyasi esa tugab qolmasligi kerak.
+ */
+export function useActivity(report: () => void, everyMs = 60_000): void {
+  const ref = useRef(report);
+  ref.current = report;
+  useEffect(() => {
+    let last = Date.now();
+    const on = () => {
+      if (Date.now() - last < everyMs) return;
+      last = Date.now();
+      ref.current();
+    };
+    const events = ['keydown', 'pointerdown', 'wheel'] as const;
+    for (const e of events) window.addEventListener(e, on, { capture: true, passive: true });
+    return () => { for (const e of events) window.removeEventListener(e, on, { capture: true }); };
+  }, [everyMs]);
 }
 
 const setAttr = (el: Element, name: string, value: string) => {

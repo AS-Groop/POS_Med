@@ -342,7 +342,7 @@ export function registerPosRoutes({ http, db, license, config: config_ }: App): 
         registerId: reg.registerId, registerName: reg.name, orgId: reg.orgId, orgName: org.name, orgTin: org.tin, vatPayer: org.vat_payer,
         branchId: reg.branchId, branchName: branch.name, branchAddress: branch.address,
         saleLocationId: reg.saleLocationId, quarantineLocationId: reg.quarantineLocationId,
-        pricing: settings.pricing, salePolicy: settings.salePolicy, offline: settings.offline,
+        pricing: settings.pricing, salePolicy: settings.salePolicy, offline: settings.offline, security: settings.security,
         asl: { ...settings.aslBelgisi, enabled: (await q.query("select 1 from asl_connections where org_id = $1 and api_key_enc is not null", [reg.orgId])).rows.length > 0 },
         license: ls ? { stage: ls.stage, warning: ls.warning, paidUntil: ls.paidUntil, salesBlockedAt: ls.salesBlockedAt, message: ls.message } : null,
       };

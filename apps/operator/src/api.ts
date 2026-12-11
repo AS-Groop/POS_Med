@@ -7,13 +7,13 @@ export const setUnauthorizedHandler = (fn: () => void) => (onUnauthorized = fn);
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY);
 export const setToken = (token: string | null) => (token ? sessionStorage.setItem(TOKEN_KEY, token) : sessionStorage.removeItem(TOKEN_KEY));
 
-export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown): Promise<T> {
+export async function api<T = any>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, options: { background?: boolean } = {}): Promise<T> {
   const token = getToken();
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(options.background ? { 'x-background': '1' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -38,21 +38,27 @@ export async function logout(): Promise<void> {
   }
 }
 
-export function useLoad<T>(path: string | null, deps: unknown[] = []): { data: T | null; error: string | null; reload: () => void } {
+/** Ma'lumotni yuklaydi; `reload()` qayta yuklaydi, `poll()` — davriy yangilash (server sessiyasini uzaytirmaydi). */
+export function useLoad<T>(path: string | null, deps: unknown[] = []): { data: T | null; error: string | null; reload: () => void; poll: () => void } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
+  const [tick, setTick] = useState({ n: 0, background: false });
   useEffect(() => {
     if (!path) return;
     let cancelled = false;
-    api<T>('GET', path)
+    api<T>('GET', path, undefined, { background: tick.background })
       .then((d) => !cancelled && (setData(d), setError(null)))
       .catch((e: Error) => !cancelled && setError(e.message));
     return () => {
       cancelled = true;
     };
   }, [path, tick, ...deps]);
-  return { data, error, reload: useCallback(() => setTick((t) => t + 1), []) };
+  return {
+    data,
+    error,
+    reload: useCallback(() => setTick((t) => ({ n: t.n + 1, background: false })), []),
+    poll: useCallback(() => setTick((t) => ({ n: t.n + 1, background: true })), []),
+  };
 }
 
 export interface Operator { id: string; fullName: string; role: 'admin' | 'billing' | 'support' }

@@ -1,4 +1,4 @@
-import { Field, Modal, MoneyInput, dateTimeUz, money, useAction } from '@pos-med/ui';
+import { Field, Modal, MoneyInput, dateTimeUz, money, useAction, useActivity } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { MODULE, type Operator, ROLE, STAGE, ago, api, canBill, getToken, logout, setToken, setUnauthorizedHandler, useLoad } from './api.ts';
 import { DidoxPage } from './Didox.tsx';
@@ -27,6 +27,9 @@ export function App() {
   const [operator, setOperator] = useState<Operator | null>(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
   const [path, param] = useHash();
+  /** Sessiya serverda tugagan (harakatsizlik, umumiy muddat, parol yoki rol o'zgarishi): kirish oynasida sababi aytiladi. */
+  const [expired, setExpired] = useState(false);
+  useActivity(() => { if (operator) void api('GET', '/auth/me').catch(() => undefined); });
 
   const load = useCallback(async () => {
     try {
@@ -40,6 +43,7 @@ export function App() {
   }, []);
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      if (getToken()) setExpired(true);
       setToken(null);
       setOperator(null);
     });
@@ -47,7 +51,7 @@ export function App() {
   }, [load]);
 
   if (loading) return <div className="login"><div className="muted">Yuklanmoqda…</div></div>;
-  if (!operator) return <Login onDone={load} />;
+  if (!operator) return <Login expired={expired} onDone={async () => { await load(); setExpired(false); }} />;
 
   const routes: { path: string; label: string; show: boolean; render: () => ReactNode }[] = [
     { path: 'holat', label: 'Umumiy holat', show: true, render: () => <Overview /> },
@@ -71,7 +75,7 @@ export function App() {
         <div className="me">
           <b>{operator.fullName}</b>
           <div>{ROLE[operator.role]}</div>
-          <button className="btn sm" onClick={() => void logout().finally(() => setOperator(null))}>Chiqish</button>
+          <button className="btn sm" onClick={() => void logout().finally(() => { setExpired(false); setOperator(null); })}>Chiqish</button>
         </div>
       </nav>
       <main className="main" key={`${route.path}/${param ?? ''}`}>{route.render()}</main>
@@ -79,7 +83,7 @@ export function App() {
   );
 }
 
-function Login(props: { onDone: () => Promise<void> }) {
+function Login(props: { expired: boolean; onDone: () => Promise<void> }) {
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [busy, run] = useAction();
@@ -91,6 +95,7 @@ function Login(props: { onDone: () => Promise<void> }) {
     <div className="login">
       <div className="card stack">
         <div><h1>POS Med</h1><p className="muted">Operator paneli</p></div>
+        {props.expired && <div className="alert warn">Sessiya tugadi, qayta kiring.</div>}
         <Field label="Login"><input className="input" value={login} autoFocus autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
         <Field label="Parol"><input className="input" type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
         <button className="btn primary" disabled={busy || !login || !password} onClick={submit}>Kirish</button>
@@ -101,11 +106,11 @@ function Login(props: { onDone: () => Promise<void> }) {
 
 /** Barcha dorixonalar bo'yicha yig'ma holat va e'tibor talab qiladiganlar ro'yxati. */
 function Overview() {
-  const { data, error, reload } = useLoad<any>('/overview');
+  const { data, error, poll } = useLoad<any>('/overview');
   useEffect(() => {
-    const timer = setInterval(reload, 30_000);
+    const timer = setInterval(poll, 30_000);
     return () => clearInterval(timer);
-  }, [reload]);
+  }, [poll]);
   if (error) return <div className="alert danger">{error}</div>;
   if (!data) return <div className="empty">Yuklanmoqda…</div>;
   return (

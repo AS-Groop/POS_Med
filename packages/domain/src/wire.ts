@@ -8,6 +8,7 @@ import type { OfflinePolicy } from './offline.ts';
 import type { MarkingStatus, Payment, Prescription, ReceiptType, SalePolicy } from './sale.ts';
 import type { Role } from './roles.ts';
 import type { LicenseStage } from './license.ts';
+import type { SecurityPolicy } from './security.ts';
 import type { AslIssue, AslPolicy, AslVerdict } from './aslbelgisi.ts';
 
 /** Kassa → tugun: sotuvdan oldin kodlarni Asl Belgisida tekshirish (POST /pos/asl-check). */
@@ -93,6 +94,8 @@ export interface RegisterConfig {
   pricing: PricingRules;
   salePolicy: SalePolicy;
   offline: OfflinePolicy;
+  /** Kassir harakatsizligi (ekran qulfi). Eski tugun yubormaydi — kassa standart qiymatni oladi (`resolveSecurityPolicy`). */
+  security?: SecurityPolicy;
   /**
    * Asl Belgisi tekshiruvi. `enabled` — tugunda API kaliti kiritilgan. Eski tugundan kelgan sozlamada bo'lmasligi mumkin,
    * shuning uchun kassa uni `DEFAULT_ASL_POLICY` bilan to'ldiradi.

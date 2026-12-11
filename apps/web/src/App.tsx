@@ -1,5 +1,5 @@
 import { type Permission, ROLE_LABELS_UZ } from '@pos-med/domain';
-import { Field, useAction, useTableCards } from '@pos-med/ui';
+import { Field, useAction, useActivity, useTableCards } from '@pos-med/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { type Session, allowed, api, getToken, logout, setToken, setUnauthorizedHandler } from './api.ts';
 import { AdminPage } from './pages/Admin.tsx';
@@ -69,6 +69,9 @@ export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
   const [path, param] = useHash();
+  /** Sessiya serverda tugagan (harakatsizlik, umumiy muddat, parol yoki rol o'zgarishi): kirish oynasida sababi aytiladi. */
+  const [expired, setExpired] = useState(false);
+  useActivity(() => { if (session) void api('GET', '/auth/me').catch(() => undefined); });
   const [menuOpen, setMenuOpen] = useState(false);
   useTableCards();
   // Telefon va planshetda yon menyu tortma: bo'lim tanlangach yoki Esc bosilganda yopiladi.
@@ -95,6 +98,7 @@ export function App() {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      if (getToken()) setExpired(true);
       setToken(null);
       setSession(null);
     });
@@ -102,7 +106,7 @@ export function App() {
   }, [load]);
 
   if (loading) return <div className="login"><div className="muted">Yuklanmoqda…</div></div>;
-  if (!session) return <Login onDone={load} />;
+  if (!session) return <Login expired={expired} onDone={async () => { await load(); setExpired(false); }} />;
 
   // Tarifga kirmaydigan bo'limlar menyuda ko'rsatilmaydi.
   const lacks = (module: 'edo' | 'reports' | 'orders') => Boolean(session.license && !session.license.modules.includes(module));
@@ -133,7 +137,7 @@ export function App() {
         <div className="me">
           <b>{session.user.fullName}</b>
           <div>{ROLE_LABELS_UZ[session.user.role]}</div>
-          <button className="btn sm" onClick={() => void logout().finally(() => setSession(null))}>Chiqish</button>
+          <button className="btn sm" onClick={() => void logout().finally(() => { setExpired(false); setSession(null); })}>Chiqish</button>
         </div>
       </nav>
       <main className="main" key={`${route.path}/${param ?? ''}`}>
@@ -155,7 +159,7 @@ export function App() {
   );
 }
 
-function Login(props: { onDone: () => Promise<void> }) {
+function Login(props: { expired: boolean; onDone: () => Promise<void> }) {
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');
   const [busy, run] = useAction();
@@ -171,6 +175,7 @@ function Login(props: { onDone: () => Promise<void> }) {
           <h1>POS Med</h1>
           <p className="muted">Dorixona boshqaruv paneli</p>
         </div>
+        {props.expired && <div className="alert warn">Sessiya tugadi, qayta kiring.</div>}
         <Field label="Login"><input className="input" value={login} autoFocus autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
         <Field label="Parol"><input className="input" type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
         <button className="btn primary" disabled={busy || !login || !password} onClick={submit}>Kirish</button>

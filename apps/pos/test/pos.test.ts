@@ -43,6 +43,12 @@ function makeEngine(store: Store, fiscal = new TestFiscalModule()) {
 
 let store: Store;
 let engine: PosEngine;
+/** Vaqt o'tadi; harakatsizlik qulfi (15 daqiqa) ishlagani uchun kassir qayta kiradi. */
+const later = (ms: number, e = engine) => {
+  clock += ms;
+  expect(e.hasCashier()).toBe(false);
+  e.login('kassir1', 'kassir-1');
+};
 let fiscal: TestFiscalModule;
 const key = randomBytes(32);
 
@@ -257,15 +263,15 @@ describe('kassa yadrosi', () => {
   it('oflayn: sotadi, navbatda saqlaydi, 48 soatdan keyin bloklanadi, aloqa tiklangach yuboradi', async () => {
     online = false;
     expect((await engine.sync()).ok).toBe(false);
-    clock += 2 * 3_600_000;
+    later(2 * 3_600_000);
     const sale = await engine.checkout({ lines: [{ productId: ids.otc!, units: 3 }] }, [{ method: 'cash', amount: 13_500_00 }]);
     expect(sale.offline).toBe(true);
     expect((await engine.status())).toMatchObject({ pendingEvents: 1, offline: { status: 'offline', warning: false } });
     expect(engine.search('paratsetamol 500').find((p) => p.id === ids.otc)!.available).toBe(46);
 
-    clock += 43 * 3_600_000; // 45 soat oflayn: ogohlantirish
+    later(43 * 3_600_000); // 45 soat oflayn: ogohlantirish
     expect(engine.offlineState()).toMatchObject({ status: 'offline', warning: true });
-    clock += 3 * 3_600_000 + 1; // 48 soatdan o'tdi (943-son qaror)
+    later(3 * 3_600_000 + 1); // 48 soatdan o'tdi (943-son qaror)
     expect(engine.lockReason()?.code).toBe('OFFLINE_LIMIT');
     await expect(engine.checkout({ lines: [{ productId: ids.otc!, units: 1 }] }, [{ method: 'cash', amount: 4_500_00 }])).rejects.toMatchObject({ code: 'LOCKED' });
 
@@ -380,7 +386,7 @@ describe('kassa yadrosi', () => {
     await e.checkout(cart, pay);
 
     // Kassa tugunga ulana olmayapti, lekin sotuv to'xtash vaqti keldi: o'zi to'xtaydi.
-    clock += 2 * 3_600_000;
+    later(2 * 3_600_000, e);
     expect(e.lockReason()?.code).toBe('SUBSCRIPTION');
     await expect(e.checkout(cart, pay)).rejects.toMatchObject({ code: 'SUBSCRIPTION' });
     expect((await e.status()).license).toMatchObject({ stage: 'restricted' });

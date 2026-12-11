@@ -10,6 +10,10 @@ export class ApiError extends Error {
   }
 }
 
+let onUnauthenticated: () => void = () => undefined;
+/** Kassir sessiyasi yopilgan (harakatsizlik) — holat darhol qayta so'raladi va qulf ekrani chiqadi. */
+export const setUnauthenticatedHandler = (fn: () => void) => (onUnauthenticated = fn);
+
 export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
@@ -23,6 +27,7 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
     throw new ApiError('CORE_DOWN', 'Kassa yadrosi javob bermayapti. Dasturni qayta ishga tushiring.');
   }
   const data = (await response.json().catch(() => ({}))) as { error?: { code: string; message: string } };
+  if (data.error?.code === 'UNAUTHENTICATED') onUnauthenticated();
   if (!response.ok) throw new ApiError(data.error?.code ?? 'ERROR', data.error?.message ?? `Xato: HTTP ${response.status}`);
   return data as T;
 }
@@ -36,6 +41,8 @@ export interface Status {
   activated: boolean;
   config: RegisterConfig | null;
   cashier: { id: string; fullName: string; role: string } | null;
+  /** Harakatsizlik sababli qulflangan: kassir parolini qayta kiritadi, savat va smena saqlanadi. */
+  idleLocked: { login: string; fullName: string } | null;
   shift: { id: string; opened_at: string; opening_cash: number } | null;
   offline: OfflineState;
   lock: { code: string; message: string } | null;

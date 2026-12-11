@@ -369,12 +369,12 @@ function LinkDialog(props: { item: any; onClose: () => void }) {
 
 export function OrdersPage() {
   const [status, setStatus] = useState('');
-  const { data, reload } = useLoad<{ items: any[] }>(`/orders${status ? `?status=${status}` : ''}`, [status]);
+  const { data, reload, poll } = useLoad<{ items: any[] }>(`/orders${status ? `?status=${status}` : ''}`, [status]);
   const [opened, setOpened] = useState<string | null>(null);
   useEffect(() => {
-    const t = setInterval(reload, 30_000);
+    const t = setInterval(poll, 30_000);
     return () => clearInterval(t);
-  }, [reload]);
+  }, [poll]);
   return (
     <div className="stack">
       <div className="page-head"><h1>Buyurtmalar</h1></div>
@@ -438,9 +438,9 @@ export function TelegramPage(props: { operator: Operator }) {
   const [busy, run] = useAction();
   const [text, setText] = useState('');
   useEffect(() => {
-    const t = setInterval(feed.reload, 10_000);
+    const t = setInterval(feed.poll, 10_000);
     return () => clearInterval(t);
-  }, [feed.reload]);
+  }, [feed.poll]);
   if (!data) return <div className="muted">Yuklanmoqda…</div>;
   const demo = data.mode === 'demo';
   const press = (messageId: number, d: string) => run(async () => { await api('POST', '/telegram/demo/press', { messageId, data: d }); feed.reload(); });

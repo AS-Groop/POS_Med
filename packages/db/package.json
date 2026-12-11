@@ -9,6 +9,7 @@
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
   "dependencies": {
     "@electric-sql/pglite": "^0.3.0",
+    "@pos-med/domain": "workspace:*",
     "pg": "^8.16.0"
   },
   "devDependencies": { "@types/pg": "^8.15.0" }

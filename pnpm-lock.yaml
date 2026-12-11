@@ -183,6 +183,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.3.0
         version: 0.3.16
+      '@pos-med/domain':
+        specifier: workspace:*
+        version: link:../domain
       pg:
         specifier: ^8.16.0
         version: 8.23.1

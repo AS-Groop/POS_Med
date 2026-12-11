@@ -190,6 +190,7 @@ function Rules(props: { session: Session }) {
           {num('salePolicy', 'expiryWarnDays', 'Muddat ogohlantirishi, kun')}
           {num('offline', 'limitHours', 'Oflayn ish chegarasi, soat', 1, "943-son qaror: ko'pi bilan 48 soat")}
           {num('offline', 'warnBeforeHours', 'Bloklashdan oldin ogohlantirish, soat')}
+          {num('security', 'cashierIdleMinutes', 'Harakatsizlikda ekranni qulflash, daqiqa', 1, '5–60 daqiqa. Savat va smena saqlanadi, davom etish uchun kassir parolini kiritadi')}
         </div>
         {bool('salePolicy', 'requireMarkingCodes', "Kirim qilinmagan (bazada yo'q) markirovka kodi bilan sotishni taqiqlash")}
         <div className="alert info small">

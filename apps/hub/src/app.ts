@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import cors from '@fastify/cors';
 import { type Db, type Queryable, json, migrate } from '@pos-med/db';
 import { decryptSecret, encryptSecret, randomActivationCode, randomToken, sha256, signToken, verifyToken } from '@pos-med/db/security';
-import { SessionStore } from '@pos-med/db/sessions';
+import { SessionStore, sessionConfigFromEnv } from '@pos-med/db/sessions';
 import { OPERATOR_IDLE_MINUTES, SESSION_MAX_HOURS, LICENSE_MODULES, type LicensePayload, addDays, addMonths, evaluateLicense, licenseAllows, licenseDenialMessage } from '@pos-med/domain';
 import { canonicalJson, generateLicenseKeyPair, hashPassword, signLicense, verifyPassword } from '@pos-med/domain/node';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -623,7 +623,7 @@ export function hubConfigFromEnv(env: NodeJS.ProcessEnv = process.env): HubConfi
   if (!jwtSecret || jwtSecret.length < 32) throw new Error('JWT_SECRET kamida 32 belgi bo\'lishi kerak');
   if (!secretsKey || !/^[0-9a-f]{64}$/i.test(secretsKey)) throw new Error('SECRETS_KEY 64 ta hex belgi bo\'lishi kerak');
   return {
-    jwtSecret, secretsKey, tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS ?? 8 * 3600), corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [], logger: env.LOG !== 'off',
+    jwtSecret, secretsKey, ...sessionConfigFromEnv(env, OPERATOR_IDLE_MINUTES), corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [], logger: env.LOG !== 'off',
     ...(env.HUB_PUBLIC_URL ? { publicUrl: env.HUB_PUBLIC_URL.replace(/\/+$/, '') } : {}),
   };
 }

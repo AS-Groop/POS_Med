@@ -4,6 +4,8 @@
  */
 import {
   type AslPolicy,
+  CASHIER_IDLE_MAX,
+  CASHIER_IDLE_MIN,
   DEFAULT_ASL_POLICY,
   DEFAULT_OFFLINE_POLICY,
   DEFAULT_PRICING_RULES,
@@ -12,6 +14,8 @@ import {
   type OfflinePolicy,
   type PricingRules,
   type SalePolicy,
+  type SecurityPolicy,
+  resolveSecurityPolicy,
 } from '@pos-med/domain';
 import { z } from 'zod';
 import type { Queryable } from './db.ts';
@@ -32,6 +36,8 @@ export interface OrgSettings {
   salePolicy: SalePolicy;
   offline: OfflinePolicy;
   receipt: ReceiptPolicy;
+  /** Kassir harakatsizligi (docs/XAVFSIZLIK.md X2). */
+  security: SecurityPolicy;
   /** Asl Belgisi tekshiruvi qoidalari (docs/ASL-BELGISI.md). */
   aslBelgisi: AslPolicy;
 }
@@ -78,6 +84,7 @@ export const settingsPatchSchema = z
         priceRoundTo: z.number().int().min(1).max(1_000_00),
       })
       .partial(),
+    security: z.object({ cashierIdleMinutes: z.number().int().min(CASHIER_IDLE_MIN).max(CASHIER_IDLE_MAX) }).partial(),
     aslBelgisi: z
       .object({
         sale: z.enum(['block', 'warn', 'off']),
@@ -97,6 +104,7 @@ export function resolveSettings(raw: unknown): OrgSettings {
     salePolicy: { ...DEFAULT_SALE_POLICY, ...s.salePolicy },
     offline: ((o) => ({ ...o, limitHours: Math.min(o.limitHours, MAX_OFFLINE_HOURS) }))({ ...DEFAULT_OFFLINE_POLICY, ...s.offline } as OfflinePolicy),
     receipt: { ...DEFAULT_RECEIPT_POLICY, ...s.receipt },
+    security: resolveSecurityPolicy(s.security as Partial<SecurityPolicy> | undefined),
     aslBelgisi: { ...DEFAULT_ASL_POLICY, ...s.aslBelgisi },
   };
 }

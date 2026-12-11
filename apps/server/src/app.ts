@@ -1,3 +1,5 @@
+import { sessionConfigFromEnv } from '@pos-med/db/sessions';
+import { PANEL_IDLE_MINUTES } from '@pos-med/domain';
 import type { Db } from './db.ts';
 import { type App, type AppConfig, buildHttp, panelSessions } from './http.ts';
 import { LicenseService } from './license.ts';
@@ -41,7 +43,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     jwtSecret,
     secretsKey,
-    tokenTtlSeconds: Number(env.TOKEN_TTL_SECONDS ?? 12 * 3600),
+    ...sessionConfigFromEnv(env, PANEL_IDLE_MINUTES),
     corsOrigins: env.CORS_ORIGINS ? env.CORS_ORIGINS.split(',').map((s) => s.trim()) : [],
     logger: env.LOG !== 'off',
     licenseMode: env.LICENSE_MODE === 'off' || env.LICENSE_MODE === 'auto' ? env.LICENSE_MODE : 'enforce',

@@ -18,6 +18,8 @@ import { RECEIPT_WIDTH_58, type ReceiptProductInfo, renderReceipt, renderShiftRe
 import type { Store } from './store.ts';
 
 const COOKIE = 'pos_session';
+/** Kassir kirmasdan (yoki ekran qulflanganda) ham ishlaydigan yo'llar; qolgan hammasi kassirni talab qiladi. */
+const WITHOUT_CASHIER = new Set(['/api/bootstrap', '/api/status', '/api/activate', '/api/sync', '/api/login', '/api/logout', '/api/activity']);
 
 const zMoney = z.number().int().nonnegative().max(9e15);
 const zPrescription = z.object({ kind: z.enum(['electronic', 'paper']), number: z.string().trim().min(1).max(80), verified: z.boolean().default(false), doctor: z.string().max(200).optional() });
@@ -61,6 +63,7 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
     if (site && site !== 'same-origin' && site !== 'none') return reply.status(403).send({ error: { code: 'CROSS_SITE', message: 'Boshqa saytdan so\'rov rad etildi' } });
     if (req.url === '/api/bootstrap') return;
     if (!hasSession(req.headers.cookie)) return reply.status(401).send({ error: { code: 'NO_SESSION', message: 'Sessiya yo\'q: sahifani qayta oching' } });
+    if (!WITHOUT_CASHIER.has(req.url.split('?')[0]!) && !engine.hasCashier()) return reply.status(401).send({ error: { code: 'UNAUTHENTICATED', message: 'Kassaga kiring' } });
   });
 
   app.setErrorHandler((err: Error & { statusCode?: number }, _req, reply) => {
@@ -91,6 +94,12 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
   app.post('/api/logout', async () => {
     engine.logout();
+    return { ok: true };
+  });
+
+  // Interfeys kassir harakatini (klaviatura, sichqoncha, sensor) bildiradi — harakatsizlik qulfi shunga qarab hisoblanadi.
+  app.post('/api/activity', async () => {
+    engine.activity();
     return { ok: true };
   });
 

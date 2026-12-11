@@ -159,6 +159,7 @@ export function registerAdminRoutes({ http, db, config, license, sessions }: App
         salePolicy: { ...current.salePolicy, ...patch.salePolicy },
         offline: { ...current.offline, ...patch.offline },
         receipt: { ...current.receipt, ...patch.receipt },
+        security: { ...current.security, ...patch.security },
         aslBelgisi: { ...current.aslBelgisi, ...patch.aslBelgisi },
       };
       await q.query('update organizations set settings = $2::jsonb where id = $1', [ctx.orgId, json(next)]);
