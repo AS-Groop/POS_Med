@@ -1,6 +1,6 @@
 # Xavfsizlik: rasmiy talablar va ularning bajarilishi
 
-Oxirgi yangilanish: 2026-11-29. Bu hujjat ikki maqsadga xizmat qiladi:
+Oxirgi yangilanish: 2026-12-11 (6-bo'lim: Kiberxavfsizlik markazi ekspertizasi qoidalari). Bu hujjat ikki maqsadga xizmat qiladi:
 
 1. Dasturchi uchun — xavfsizlik qayerda va qanday ishlaydi, nima hali yopilmagan.
 2. Ekspertiza uchun («Kiberxavfsizlik markazi» DUK xulosasi, «Yangi texnologiyalar» ILM markazi — fiskal ma'lumotlar operatori xulosasi) —
@@ -110,3 +110,51 @@ bilan ochib ishlatish (eski versiya ma'lumotnomani qayta muhrlamaydi) keyingi ya
 | Tugunda xavfsizlik hodisasini qabul qilish (`POS_SECURITY`) | `apps/server/src/modules/pos.ts` |
 | HTTPS, markazga faqat https | `apps/server/src/node-main.ts`, `apps/server/src/uplink.ts` (`hubUrlProblem`), `apps/hub/src/main.ts` |
 | Testlar | `apps/pos/test/security.test.ts`, `apps/server/test/security.test.ts`, `packages/domain/test/keystore.test.ts` |
+
+## 6. Kiberxavfsizlik markazi ekspertizasi: tekshiruv tartibi va doimiy qoidalar
+
+Manba: Kiberxavfsizlik markazining boshqa axborot tizimiga bergan ekspertiza xulosasi namunasi (2026-12-11 da o'rganilgan; asl nusxa
+va batafsil tahlil repoda emas, loyiha fayllarida). Bizning dasturlar ham shu tartibda tekshiriladi deb hisoblanadi.
+
+**Qanday tekshiriladi.** Ekspertiza chegarasi buyurtmachi xatida yoziladi (qaysi tizim qismlari va manzillar). Ikki usul birga:
+qora quti (tashqaridan, hech qanday ma'lumotsiz) va oq quti (biz bergan loginlar, texnologiyalar ro'yxati bilan). Standartlar:
+OWASP (Top 2025), NIST SP 800-115, PTES, OSSTMM. Bosqichlar: ma'lumot yig'ish → formalar va qismlar → dasturiy ta'minot va
+kutubxonalar versiyalari → ish jarayoni, rollar va administrator xatolari → topilgan zaiflikni amalda ekspluatatsiya qilib isbotlash →
+hisobot. Har bir topilma CWE raqami, OWASP toifasi va daraja (yuqori / o'rta / past) bilan yoziladi. Xulosa faqat tekshirilgan versiyaga
+tegishli.
+
+**Tekshiriladigan ro'yxat:** SQL-inyeksiya, OS buyruq inyeksiyasi, XSS, bajariluvchi fayl yuklash, CSRF, masofadan kod bajarish,
+open redirect, autentifikatsiya xatolari, hamma uchun ochiq ma'lumot va formalar, avtorizatsiya va rollar huquqi, muhim resurslarga
+ruxsat, ko'p kirish urinishlarini cheklash, ma'lumot chiqib ketishi, parol tanlashdan himoya.
+
+**Namunada eng ko'p uchragan topilmalar:** chiqishdan keyin ham tokenning amal qilishi (CWE-613), sessiyaning uzoq yashashi (CWE-613),
+avtorizatsiya yo'qligi yoki rollar huquqining buzilishi (CWE-862), ixtiyoriy manbaga ishonadigan CORS (CWE-942), ichki fayl va
+sahifalarning ochiqligi (CWE-200), kirish oynasida parol tanlashdan himoya yo'qligi (CWE-307). Umumiy tavsiyalar: versiyalarni muntazam
+yangilash, WAF va IDS/IPS, davriy xavfsizlik tekshiruvi, kirishda OTP / CAPTCHA / ERI, administrator kirishini foydalanuvchi kirishidan
+ajratish va faqat ishonchli IP manzillardan ruxsat berish.
+
+### 6.1. Doimiy qoidalar (yangi kod yozilganda tekshiriladi)
+
+| # | Qoida | Bog'liq CWE |
+|---|---|---|
+| X1 | «Chiqish» serverda sessiyani bekor qiladi. Parol o'zgarsa, foydalanuvchi bloklansa yoki o'chirilsa — uning barcha sessiyalari bekor bo'ladi. Faqat brauzerdan tokenni o'chirish yetarli emas | 613 |
+| X2 | Har bir sessiyaning harakatsizlik muddati va umumiy chegarasi bor (panel ~30 daqiqa, operator ~15 daqiqa, umumiy ≤ 8 soat; kassada ekran qulfi). Qiymatlar sozlamada, chegaralar `packages/domain` da | 613 |
+| X3 | Har bir yangi API yo'li `requireUser(req, '<huquq>')` (tugun) yoki `op(req, ...rollar)` / `node(req)` (markaz) bilan boshlanadi; ochiq yo'llar ro'yxati qisqa va ataylab. Interfeysda tugmani yashirish huquq tekshiruvi emas. Yangi yo'l uchun rol bo'yicha 403 testi yoziladi | 862, 639 |
+| X4 | CORS ishchi rejimda bo'sh. `*`, `true` yoki `http://` manba ishchi rejimda qabul qilinmaydi | 942 |
+| X5 | Kirish, faollashtirish va ulash kodi yo'llarida: hisob bo'yicha blok + IP bo'yicha cheklov; bir necha xatodan keyin CAPTCHA (oflayn ishlaydigan). Yo'q hisob va bloklangan hisob bir xil javob oladi. Oddiy va standart parollar rad etiladi; namoyish parollari ishchi o'rnatishda bo'lmaydi | 307, 204, 521 |
+| X6 | Javoblarda ichki ma'lumot yo'q: stack, SQL xatosi, versiya, ichki yo'llar. Statik fayl beruvchida katalog ro'yxati yo'q, source map ishchi yig'ishda yo'q. Xavfsizlik sarlavhalari (CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, HTTPS da HSTS) har bir javobda | 200, 1021 |
+| X7 | Kutubxonalar: `pnpm audit --prod` da yuqori va kritik zaiflik bo'lmasligi kerak; har relizdan oldin tekshiriladi | 1104 |
+| X8 | SQL faqat parametrli (`$1`), satrga qo'shib so'rov yozilmaydi. Tashqi jarayon (`spawn`) faqat qotirilgan buyruq va argumentlar bilan, foydalanuvchi matni buyruq qatoriga tushmaydi | 89, 78 |
+| X9 | Foydalanuvchi matni HTML sifatida chizilmaydi (`dangerouslySetInnerHTML` ishlatilmaydi). Yuklangan fayl xotirada, o'lcham cheklovi bilan o'qiladi va diskka bajariluvchi bo'lib yozilmaydi | 79, 434 |
+| X10 | Administrator (operator paneli) kirishi foydalanuvchi va tugun API sidan alohida manzilda, IP ro'yxati bilan; operatorlar uchun ikki bosqichli kirish | 284, 308 |
+| X11 | Birinchi sozlash yo'li (`/setup`) ishchi o'rnatishda maxfiy kalitsiz ochilmaydi | 306 |
+| X12 | Maxfiy kalit, token, parol repoda, jurnalda va javobda bo'lmaydi | 312, 532 |
+
+### 6.2. Ekspertizaga tayyorgarlik ro'yxati
+
+- Ekspertiza chegarasi xati: kassa, dorixona tuguni va panel, markaz va operator paneli, versiya raqami.
+- Ekspert uchun alohida sinov stendi (namoyish ma'lumoti bilan) va har bir rol uchun vaqtinchalik hisoblar.
+- Texnologiyalar va arxitektura tavsifi (ARCHITECTURE.md asosida), tarmoq sxemasi va portlar.
+- Shu hujjatning 1-bo'limi va 6.1-jadvalning bajarilish holati.
+- Topshirishdan oldin o'z stendimizda OWASP ZAP bilan skan va 6.1 bo'yicha qo'lda tekshiruv; `pnpm audit --prod` toza.
+- Fiskal qism o'zgarsa qayta xulosa kerak: ekspertiza vaqtini fiskal modul ulanishiga moslash.

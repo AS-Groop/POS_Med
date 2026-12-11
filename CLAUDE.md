@@ -65,6 +65,11 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    `REF_TABLES` ga (va uni faqat `pull()` tranzaksiyasi ichida, `sealReferences()` dan oldin yozing); navbatga faqat `enqueue()` (imzo bilan).
    Bu jadvallarni kassada lokal o'zgartirsangiz, muhr mos kelmay kassa `TAMPERED` bo'ladi. Blokni chetlab o'tadigan "tiklash" yo'li qo'shilmaydi.
    Kassa vaqti — `this.now()` (server bilan farq hisobga olingan), `new Date()` emas. Kalitlar faqat `loadProtectedSecret` (DPAPI) orqali.
+17. **Kiberxavfsizlik ekspertizasi qoidalari X1–X12 (`docs/XAVFSIZLIK.md` 6-bo'lim).** Dastur Kiberxavfsizlik markazida OWASP Top 2025 / CWE
+   bo'yicha qora va oq quti usulida tekshiriladi. Yangi API yo'li, kirish yoki sessiya, fayl yuklash, tashqi jarayon, HTML chizish yoki yangi
+   kutubxona qo'shilganda shu jadval bo'yicha tekshiring: chiqish serverda sessiyani bekor qiladi, sessiya harakatsizlikda tugaydi, har bir yo'l
+   huquq bilan boshlanadi (403 testi bilan), CORS ishchi rejimda bo'sh, kirishda hisob va IP bo'yicha cheklov, javobda ichki ma'lumot yo'q,
+   `pnpm audit --prod` da yuqori/kritik yo'q.
 
 ## Tuzilma
 
