@@ -7,9 +7,9 @@
  * Kerak: JDK 17 (JAVA_HOME), Android SDK (ANDROID_HOME) — platforms/android-34, build-tools/34.0.0. Batafsil: docs/ANDROID.md.
  */
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const release = process.argv.includes('--ishchi');
@@ -45,7 +45,7 @@ writeFileSync(join(out, 'res/values/app.xml'), `<?xml version="1.0" encoding="ut
 run(aapt2, ['compile', '--dir', join(android, 'res'), '-o', 'res.zip']);
 run(aapt2, ['compile', '--dir', 'res', '-o', 'name.zip']);
 run(aapt2, [
-  'link', '-o', 'kassa.unsigned.apk', '-I', platform, '--manifest', join(android, 'AndroidManifest.xml'), '-A', 'assets',
+  'link', '-o', 'kassa.unsigned.apk', '-I', platform, '--manifest', join(android, 'AndroidManifest.xml'),
   '--version-name', version, '--version-code', String(major * 10000 + minor * 100 + patch),
   ...(release ? [] : ['--rename-manifest-package', 'uz.posmed.kassa.sinov', '--debug-mode']), 'res.zip', 'name.zip',
 ]);
@@ -55,7 +55,10 @@ const src = join(android, 'java/uz/posmed/kassa');
 run(jdk('javac'), ['-encoding', 'UTF-8', '-Xlint:-options', '-source', '11', '-target', '11', '-classpath', [platform, join(tools, 'core-lambda-stubs.jar')].join(delimiter), '-d', 'classes', join(src, 'MainActivity.java'), join(src, 'KassaCore.java')]);
 run(jdk('jar'), ['cf', 'classes.jar', '-C', 'classes', '.']);
 run(jdk('java'), ['-cp', join(tools, 'lib/d8.jar'), 'com.android.tools.r8.D8', '--release', '--min-api', '30', '--lib', platform, '--output', '.', 'classes.jar']);
-run(join(tools, `aapt${exe}`), ['add', 'kassa.unsigned.apk', 'classes.dex']);
+// `aapt2 -A` Windowsda fayl nomini teskari chiziq bilan yozadi va ilova sahifasini topa olmaydi — shuning uchun yo'l bu yerda beriladi.
+const assets = readdirSync(join(out, 'assets'), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(out, join(f.parentPath, f.name)).replaceAll('\\', '/'));
+if (!assets.includes('assets/app/index.html') || !assets.includes('assets/app/core.html')) throw new Error("Yig'ma to'liq emas: index.html yoki core.html yo'q");
+run(join(tools, `aapt${exe}`), ['add', 'kassa.unsigned.apk', 'classes.dex', ...assets]);
 run(join(tools, `zipalign${exe}`), ['-f', '-p', '4', 'kassa.unsigned.apk', 'kassa.aligned.apk']);
 
 // 4. Imzo. Sinov kaliti shu kompyuterda yaratiladi (git'ga tushmaydi): yo'qolsa, yangi yig'ma eskisining ustiga o'rnatilmaydi.

@@ -4,7 +4,7 @@ Aziz qarori (2026-12-11): «Kassa Android uchun kerak». Ilova — to'laqonli ka
 kompyuterdagi kassa kabi almashadi. Kod markirovkasi telefon kamerasi bilan o'qiladi.
 
 **Holat (2026-12-11):** APK yig'iladi va imzolanadi. Yadro, interfeys va kamera o'qishi kompyuterda sinalgan (pastda «Nima sinalgan»).
-**Java qobig'i haqiqiy telefonda hali ishga tushirilmagan.** Chek printeri ulanmagan. Haqiqiy savdoga tayyor emas (fiskal modul yo'q).
+Bitta haqiqiy telefonda asosiy yo'l o'tdi (Xiaomi 2201117TG, Android 13, SINOV yig'masi). Chek printeri ulanmagan. Haqiqiy savdoga tayyor emas (fiskal modul yo'q).
 
 ## Qanday qurilgan
 
@@ -45,13 +45,13 @@ pnpm android:sinov    # apps/pos/android/pos-med-kassa-<versiya>-sinov.apk
 
 ## Telefonda ishga tushirish (namoyish bilan)
 
-1. Kompyuterda `pnpm demo:server`. Telefon namoyish tuguniga ikki yo'l bilan ulanadi:
-   - USB orqali: `adb reverse tcp:3000 tcp:3000`, ilovada manzil `http://127.0.0.1:3000`;
-   - Wi-Fi orqali: namoyishni `HOST=0.0.0.0` bilan ishga tushiring, manzil `http://<kompyuter IP>:3000`. Namoyish parollari ochiq,
-     shuning uchun faqat ishonchli tarmoqda.
+1. Kompyuterda `pnpm demo:server`. Namoyish tuguni faqat shu kompyuterda tinglaydi, telefon unga USB orqali ulanadi:
+   `adb reverse tcp:3000 tcp:3000`, ilovada manzil `http://127.0.0.1:3000`. Ishchi tugunga (`node-main.ts`) Wi-Fi orqali, uning manzili bilan ulanadi.
 2. `adb install apps/pos/android/pos-med-kassa-0.1.0-sinov.apk` yoki APK ni telefonga ko'chirib oching.
 3. Faollashtirish kodi — boshqaruv panelida Sozlamalar → Kassalar. Kompyuterdagi kassa ulangan kassa uchun kod olinsa, u uzilib qoladi:
-   telefon uchun alohida kassa yarating.
+   telefon uchun alohida kassa yarating. **Cheklar tarixi bor kassani yangi qurilmaga bermang:** yangi qurilma chek raqamini 1 dan boshlaydi,
+   tugunda esa `unique (register_id, number)` bor — cheklar «Serverda qayta ishlash xatosi» bilan navbatda qolib ketadi (telefonda kuzatilgan,
+   2026-12-11; Android'ga xos emas, kompyuter kassasini almashtirganda ham shunday bo'ladi). Tuzatilmagan, ochiq masala.
 
 Jurnal: `adb logcat -s chromium`; sahifani tekshirish (SINOV yig'masida): kompyuterdagi Chrome → `chrome://inspect`.
 
@@ -80,14 +80,17 @@ bir xil (`submitQuery`). Kadrning ramka atrofidagi qismi o'qiladi. Bluetooth ska
   DataMatrix va EAN-13 o'qilishi.
 - Qo'lda (2026-12-11, Edge, telefon o'lchami): interfeys + yadro yig'masi, soxta kamera tasviri bilan markirovka kodini o'qish → savat → to'lov → chek.
 
-## Haqiqiy telefonda tekshirish ro'yxati
+- Haqiqiy telefonda (2026-12-11, Xiaomi 2201117TG, Android 13, USB orqali ajratilgan sinov tuguni bilan): faollashtirish va birinchi sinxron (2–6 s),
+  kirish (0,4–0,6 s), smena ochish, sotuv (chek 0,2–0,5 s), aloqasiz kirish va sotuv, ilovani majburan yopib qayta ochish (blok yo'q, cheklar joyida),
+  aloqa tiklangach navbat o'zi ketishi, haqiqiy dori qutisidagi DataMatrix kamera bilan o'qilib ma'lumotnomadan topilishi (fokus bilan 6 s gacha).
 
-1. Ilova ochiladi, faollashtirish va birinchi sinxron (Android SQLite orqali) o'tadi; sinxron tezligi.
-2. Kirish (parol xeshi telefonda qancha vaqt oladi), smena, sotuv, qaytarish, smenani yopish.
-3. Ilovani majburan yopib qayta ochish: blok yo'q, cheklar joyida. Sotuv paytida yopilsa ham.
-4. Wi-Fi o'chirilganda sotuv, yoqilganda navbat ketishi. Telefon uyqudan chiqqanda darhol sinxron.
-5. Kamera: haqiqiy dori qutisidagi DataMatrix (kichik, yaltiroq), EAN-13, chiroq tugmasi, ruxsat rad etilgan holat.
-6. «Orqaga» tugmasi, ekranni burish, klaviatura ochilganda joylashuv, katta tizim shrifti.
+## Haqiqiy telefonda hali tekshirilmagan
+
+1. Qaytarish, smenani yopish, kechiktirilgan chek, retseptli dori.
+2. Aynan sotuv paytida ilova yopilishi; telefon uzoq uyqudan chiqqanda sinxron.
+3. Kamera bilan o'qilgan markirovkali dorini sotish (sinov bazasida qutidagi dori yo'q edi), EAN-13, chiroq tugmasi, titrash, ruxsat rad etilgan holat.
+4. Wi-Fi va HTTPS orqali ulanish, o'zi imzolangan sertifikat.
+5. Ekranni burish, klaviatura ochilganda joylashuv, katta tizim shrifti, boshqa telefon va planshetlar, Bluetooth skaner.
 
 ## Hali yo'q
 

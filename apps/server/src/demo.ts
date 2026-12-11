@@ -36,8 +36,7 @@ const panelServed = await servePanel(app.http);
 const { seeded } = await seedDemo(app);
 
 const port = Number(process.env.PORT ?? 3000);
-// Standart — faqat shu kompyuter. Android kassani Wi-Fi orqali sinash uchun HOST=0.0.0.0 (docs/ANDROID.md); namoyish parollari ochiq.
-await app.http.listen({ port, host: process.env.HOST ?? '127.0.0.1' });
+await app.http.listen({ port, host: '127.0.0.1' });
 const stopUplink = app.uplink.start(30_000);
 
 // Faollashtirilmagan kassalar uchun kod chiqariladi (kassa dasturida bir marta kiritiladi).
