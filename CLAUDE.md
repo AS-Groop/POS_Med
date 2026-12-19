@@ -31,7 +31,10 @@ Foydalanuvchi (Aziz) bilan **o'zbek tilida** gaplashiladi. Interfeys, chek va xa
    ICHIDA so'ramang (PGlite bitta ulanishli — qotib qoladi).
 9. Tadqiqot xulosalari (talablar manbasi): https://claude.ai/artifact/1yTT8uKa6L8jUsH9UGZ7XF — qayta tadqiq qilmang, shunga tayaning.
    "Tekshirish kerak" deb belgilangan savollar `docs/DOMAIN.md` oxirida.
-10. **Chek printeri xatosi sotuvni to'xtatmaydi.** Chop etish faqat `ReceiptPrinter` (apps/pos/src/core/printer.ts) orqali, xom ESC/POS;
+10. **Chek printeri xatosi sotuvni to'xtatmaydi.** Chop etish faqat `LocalPrinter` orqali (kompyuterda `ReceiptPrinter` — core/printer.ts,
+   Android'da `AndroidPrinter` — android/printer.ts), xom ESC/POS; kodlash ikkalasida bitta — `core/escpos.ts`. Printerni kassir
+   «Kassa → Printer sozlamalari» da belgilaydi (Aziz talabi 2026-12-19): cheklar FAQAT shundan chiqadi, ishlamasa boshqa printerga
+   o'tilmaydi; ekrandan kelgan tanlov `checkPrinterChoice` dan o'tadi (`core/printing.ts`).
    `window.print()` asosiy yo'l emas. Lotin chek matn bo'lib, kirill bor chek rasm bo'lib ketadi (`needsImage`, `RENDER` + `encodeEscPosRaster`); printer kod sahifalariga tayanilmaydi. Skaner kiritmasi `ui/scanner.ts` dagi
    `useScannerWedge` orqali (fizik tugma `e.code` bo'yicha — klaviatura tartibiga bog'liq emas). Batafsil: `docs/QURILMALAR.md`.
 11. **Asl Belgisi tekshiruvi kassani kutdirmaydi.** Tarmoq faqat tugunda va tranzaksiyadan tashqarida; kassa `saleTimeoutMs` dan ortiq kutmaydi;

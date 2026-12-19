@@ -92,6 +92,10 @@ describe('yadro yig\'masi ko\'prik ustida', () => {
   let activation = '';
 
   /** Ilovani ishga tushirish: Java o'rnida shu yerdagi ko'prik. Qayta chaqirilsa — ilova qayta ochilgan. */
+  const printedJobs: { printerId: string; bytes: Buffer }[] = [];
+  const printResults = new Map<number, string>();
+  let printerFails = false;
+
   function start() {
     const replies = new Map<number, (r: { status: number; body: any }) => void>();
     const taken = new Map<number, string>();
@@ -124,6 +128,15 @@ describe('yadro yig\'masi ko\'prik ustida', () => {
           })().then((raw) => { taken.set(rid, raw); ctx.__kassaHttp(rid); });
         },
         httpTake: (rid: number) => taken.get(rid)!,
+        // Chek printeri: juftlangan bitta Bluetooth printer; yuborilgan baytlar `printedJobs` da.
+        printers: () => JSON.stringify({ devices: [{ id: 'bt:00:11:22:33:44:55', name: 'MPT-II', kind: 'bluetooth', detail: 'Bluetooth · 00:11:22:33:44:55', receipt: true }] }),
+        printStart(pid: number, printerId: string, chunksJson: string) {
+          printedJobs.push({ printerId, bytes: Buffer.concat((JSON.parse(chunksJson) as string[]).map((c) => Buffer.from(c, 'base64'))) });
+          printResults.set(pid, printerFails ? 'Bluetooth printerga ulanib bo\'lmadi' : '');
+          setTimeout(() => ctx.__kassaPrint(pid), 0);
+        },
+        printTake: (pid: number) => printResults.get(pid) ?? 'yo\'q',
+        renderText: (_text: string, widthDots: number) => `${widthDots / 8} 24 ${Buffer.alloc((widthDots / 8) * 24, 0x55).toString('base64')}`,
         reply: (rid: number, status: number, json: string) => replies.get(rid)!({ status, body: JSON.parse(json) }),
       },
     };
@@ -178,14 +191,33 @@ describe('yadro yig\'masi ko\'prik ustida', () => {
       expect(r.status, JSON.stringify(r.body)).toBe(200);
       return r.body;
     };
+    // Printer sozlamalari: hech narsa belgilanmagan — chek chiqmaydi; ro'yxatdan belgilangach faqat o'sha printerdan chiqadi.
+    const before = (await app.api('GET', '/printers')).body;
+    expect(before).toMatchObject({ platform: 'android', settings: { printerId: 'none' }, items: [{ id: 'bt:00:11:22:33:44:55', name: 'MPT-II', kind: 'bluetooth' }] });
+    expect((await app.api('POST', '/printer/test')).body).toMatchObject({ ok: false });
+    expect(printedJobs).toHaveLength(0);
+    for (const bad of ['auto', 'bt:AA:BB:CC:DD:EE:FF', 'tcp:8.8.8.8:9100', 'file:/sdcard/x']) {
+      expect((await app.api('POST', '/printer/settings', { printerId: bad })).body.error?.code, bad).toBe('BAD_PRINTER');
+    }
+    expect((await app.api('POST', '/printer/settings', { printerId: 'bt:00:11:22:33:44:55', paper: 58, autoPrint: true })).body.settings).toMatchObject({ printerId: 'bt:00:11:22:33:44:55', printerName: 'MPT-II' });
+
     const first = await sell();
+    expect(first.print).toEqual({ ok: true });
+    expect(printedJobs).toHaveLength(1);
+    expect(printedJobs[0]!.printerId).toBe('bt:00:11:22:33:44:55');
+    expect([...printedJobs[0]!.bytes.subarray(0, 2)]).toEqual([0x1b, 0x40]); // ESC @ — kompyuterdagi bilan bitta kodlash
+    // Belgilangan printer ishlamasa: sotuv baribir o'tadi, xato ko'rsatiladi, chek boshqa joyga ketmaydi.
+    printerFails = true;
+    const failed = await sell();
+    expect(failed.print).toMatchObject({ ok: false, error: expect.stringContaining('Bluetooth') });
+    printerFails = false;
     expect(first.receiptText).toContain('FISKAL CHEK EMAS');
     expect((await app.api('GET', `/sales/by-number/${first.sale.number}`)).body.refundable).toHaveLength(1);
 
     online = false;
     await app.api('POST', '/sync');
     const second = await sell();
-    expect(second.sale.number).toBe(first.sale.number + 1);
+    expect(second.sale.number).toBe(first.sale.number + 2);
     app.stop();
 
     // Ilova yopilib qayta ochildi: baza butun, sotuvlar joyida, navbat aloqa tiklangach ketadi.
@@ -198,6 +230,9 @@ describe('yadro yig\'masi ko\'prik ustida', () => {
     expect((await app.api('POST', '/sync')).body.ok).toBe(true);
     st = (await app.api('GET', '/status')).body;
     expect(st).toMatchObject({ pendingEvents: 0, rejectedEvents: 0 });
+    // Printer tanlovi ilova qayta ochilgandan keyin ham saqlanadi.
+    expect((await app.api('POST', '/login', DEMO.cashier)).status).toBe(200);
+    expect((await app.api('GET', '/printers')).body.settings).toMatchObject({ printerId: 'bt:00:11:22:33:44:55', printerName: 'MPT-II', paper: 58, autoPrint: true });
     app.stop();
   });
 

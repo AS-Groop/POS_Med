@@ -2,10 +2,14 @@
  * Chek printeri (ESC/POS) va skaner (klaviatura rejimi) qoidalari.
  */
 import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ReceiptPrinter, encodeEscPos, encodeEscPosRaster, needsImage, parsePrinterSetting, toPrinterAscii, wrapLines } from '../src/core/printer.ts';
+import { checkPrinterChoice, parseTcpId, readPrinterSettings } from '../src/core/printing.ts';
+import { AndroidPrinter, installPrintCallback } from '../src/android/printer.ts';
+import type { KassaNative } from '../src/android/native.ts';
 import { type KeyInput, WedgeDecoder, usCharFromKey } from '../src/ui/scanner.ts';
 
 describe('chek printeri', () => {
@@ -206,5 +210,160 @@ describe('skaner ketma-ketligi (WedgeDecoder)', () => {
 
   it('oddiy shtrix-kod', () => {
     expect(run([...typed('4780034400446'), enter]).scan).toBe('4780034400446');
+  });
+});
+
+describe('printer sozlamalari (tanlangan printer)', () => {
+  /** Mahalliy "tarmoq printeri": qabul qilingan baytlarni yig'adi. */
+  const fakeNetPrinter = async () => {
+    const got: Buffer[] = [];
+    const server = createServer((socket) => socket.on('data', (d) => got.push(d)));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    return { port, bytes: () => Buffer.concat(got), close: () => new Promise((r) => server.close(r)) };
+  };
+
+  it('tarmoq printeri manzili faqat ichki tarmoqda', () => {
+    expect(parseTcpId('tcp:192.168.1.50:9100')).toEqual({ host: '192.168.1.50', port: 9100 });
+    expect(parseTcpId('tcp:10.0.0.7:515')).toEqual({ host: '10.0.0.7', port: 515 });
+    for (const bad of ['tcp:8.8.8.8:9100', 'tcp:printer.example.com:9100', 'tcp:192.168.1.50:0', 'tcp:192.168.1.50:70000', 'tcp:192.168.1.999:9100', 'tcp:192.168.1.50']) expect(parseTcpId(bad), bad).toBeNull();
+    expect(parsePrinterSetting('tcp:192.168.1.50:9100')).toEqual({ kind: 'tcp', host: '192.168.1.50', port: 9100 });
+    expect(() => parsePrinterSetting('tcp:8.8.8.8:9100')).toThrow();
+  });
+
+  it('tanlov tekshiruvi: faqat ro\'yxatdagi printer, ichki tarmoq manzili, none yoki (kompyuterda) auto', () => {
+    const devices = [{ id: 'usb:A', name: 'POS58', kind: 'usb' as const }];
+    expect(checkPrinterChoice('usb:A', devices, true)).toBeNull();
+    expect(checkPrinterChoice('none', devices, false)).toBeNull();
+    expect(checkPrinterChoice('auto', devices, true)).toBeNull();
+    expect(checkPrinterChoice('auto', devices, false)).toMatch(/ro'yxatdan/);
+    expect(checkPrinterChoice('usb:B', devices, true)).toMatch(/ro'yxatda yo'q/);
+    expect(checkPrinterChoice('file:C:/x.bin', devices, true)).not.toBeNull();
+    expect(checkPrinterChoice('tcp:1.2.3.4:9100', devices, true)).toMatch(/ichki tarmoq/);
+  });
+
+  it('saqlangan sozlama xavfsiz o\'qiladi', () => {
+    expect(readPrinterSettings(null)).toBeNull();
+    expect(readPrinterSettings('{buzilgan')).toBeNull();
+    expect(readPrinterSettings(JSON.stringify({ printerId: 'usb:A', printerName: 'POS58', paper: 80, autoPrint: false, ortiqcha: 1 }))).toEqual({ printerId: 'usb:A', printerName: 'POS58', paper: 80, autoPrint: false });
+    expect(readPrinterSettings(JSON.stringify({ paper: 57, autoPrint: 'ha' }))).toEqual({});
+  });
+
+  it('belgilangan printerdan chop etadi; qog\'oz kengligi va avtomatik chop etish sozlanadi', async () => {
+    const net = await fakeNetPrinter();
+    const printer = new ReceiptPrinter({ kind: 'auto' }, { platform: 'linux' });
+    expect(printer.settings()).toMatchObject({ printerId: 'auto', paper: 58, autoPrint: true });
+    expect(printer.columns).toBe(32);
+    const id = `tcp:127.0.0.1:${net.port}`;
+    expect(await printer.configure({ printerId: id, printerName: 'Zal printeri', paper: 80, autoPrint: false })).toEqual({ printerId: id, printerName: 'Zal printeri', paper: 80, autoPrint: false });
+    expect(printer.columns).toBe(48);
+    expect(printer.autoPrint).toBe(false);
+    expect(await printer.status()).toMatchObject({ configured: true, description: 'Zal printeri' });
+    // Tanlangan tarmoq printeri ro'yxatda ko'rinadi (kassir nima belgilanganini ko'rishi kerak).
+    expect(await printer.list()).toEqual([{ id, name: 'Zal printeri', kind: 'network', detail: `127.0.0.1:${net.port}`, receipt: true }]);
+    expect(await printer.print('Salom, printer')).toEqual({ ok: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(net.bytes().includes(Buffer.from('Salom, printer\n'))).toBe(true);
+    await net.close();
+    // Belgilangan printer endi javob bermaydi: xato, boshqa printerga o'tilmaydi.
+    const failed = await printer.print('Yana');
+    expect(failed.ok).toBe(false);
+    expect(failed.error).toMatch(/Tarmoq printeri 127\.0\.0\.1/);
+  });
+
+  it('ekrandan noto\'g\'ri tanlov qabul qilinmaydi, sozlama o\'zgarmaydi', async () => {
+    const printer = new ReceiptPrinter({ kind: 'auto' }, { platform: 'linux' });
+    for (const bad of ['usb:yoq', 'queue:Epson', 'file:C:/Windows/x.bin', 'tcp:8.8.8.8:9100']) await expect(printer.configure({ printerId: bad }), bad).rejects.toThrow();
+    expect(printer.settings().printerId).toBe('auto');
+    // Bazadan o'qilgan (avval tekshirilgan) tanlov printer hozir ulanmagan bo'lsa ham saqlanadi va ro'yxatda "ulanmagan" deb turadi.
+    await printer.configure({ printerId: 'usb:\\\\?\\USB#VID_0416&PID_5011#X#{g}', printerName: 'POS58 USB Printer' }, false);
+    expect(printer.settings()).toMatchObject({ printerName: 'POS58 USB Printer' });
+    expect(await printer.list()).toMatchObject([{ name: 'POS58 USB Printer', kind: 'usb', detail: 'Hozir ulanmagan' }]);
+    await printer.configure({ printerId: 'none' });
+    expect(await printer.print('x')).toMatchObject({ ok: false });
+  });
+});
+
+describe('Android printeri (soxta qobiq bilan)', () => {
+  const makeNative = (over: Partial<KassaNative> = {}) => {
+    const jobs: { printerId: string; chunks: Buffer[]; pauseMs: number }[] = [];
+    const results = new Map<number, string>();
+    let fail = '';
+    const native = {
+      printers: () => JSON.stringify({ devices: [
+        { id: 'bt:00:11:22:33:44:55', name: 'MPT-II', kind: 'bluetooth', detail: 'Bluetooth · 00:11:22:33:44:55' },
+        { id: 'usb:0416:5011', name: 'POS58 Printer', kind: 'usb', receipt: true },
+      ] }),
+      printStart(id: number, printerId: string, chunksJson: string, pauseMs: number) {
+        jobs.push({ printerId, chunks: (JSON.parse(chunksJson) as string[]).map((c) => Buffer.from(c, 'base64')), pauseMs });
+        results.set(id, fail);
+        setTimeout(() => (globalThis as unknown as { __kassaPrint: (id: number) => void }).__kassaPrint(id), 0);
+      },
+      printTake: (id: number) => results.get(id) ?? 'yo\'q',
+      renderText: (_t: string, widthDots: number) => `${widthDots / 8} 24 ${Buffer.alloc((widthDots / 8) * 24, 0xff).toString('base64')}`,
+      ...over,
+    } as unknown as KassaNative;
+    installPrintCallback(() => native);
+    return { native, jobs, failWith: (e: string) => { fail = e; } };
+  };
+
+  it('printer belgilanmaguncha chop etmaydi; "o\'zi tanlash" yo\'q', async () => {
+    const { native, jobs } = makeNative();
+    const printer = new AndroidPrinter(() => native);
+    expect(printer.settings()).toMatchObject({ printerId: 'none' });
+    expect(printer.autoPrint).toBe(false);
+    expect(await printer.print('x')).toMatchObject({ ok: false, error: expect.stringContaining('tanlanmagan') });
+    await expect(printer.configure({ printerId: 'auto' })).rejects.toThrow(/ro'yxatdan/);
+    await expect(printer.configure({ printerId: 'bt:AA:AA:AA:AA:AA:AA' })).rejects.toThrow(/ro'yxatda yo'q/);
+    expect(jobs).toHaveLength(0);
+  });
+
+  it('belgilangan Bluetooth printerga butun chek bitta ulanishda ketadi; kirill chek rasm bo\'lib', async () => {
+    const { native, jobs, failWith } = makeNative();
+    const printer = new AndroidPrinter(() => native);
+    expect((await printer.list()).map((d) => d.id)).toEqual(['bt:00:11:22:33:44:55', 'usb:0416:5011']);
+    expect(await printer.configure({ printerId: 'bt:00:11:22:33:44:55' })).toMatchObject({ printerName: 'MPT-II', paper: 58 });
+    expect(printer.autoPrint).toBe(true);
+    expect(printer.columns).toBe(32);
+
+    expect(await printer.print('JAMI: 10 000,00')).toEqual({ ok: true });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ printerId: 'bt:00:11:22:33:44:55', pauseMs: 40 });
+    expect(Buffer.concat(jobs[0]!.chunks).includes(Buffer.from('JAMI: 10 000,00\n'))).toBe(true);
+
+    // Kirill: telefon shrifti bilan rasm (GS v 0), bir nechta bo'lak — lekin bitta ish (bitta ulanish).
+    expect(await printer.print('Фурацилин 20 мг')).toEqual({ ok: true });
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]!.chunks.length).toBeGreaterThan(1);
+    expect([...jobs[1]!.chunks[1]!.subarray(0, 4)]).toEqual([0x1d, 0x76, 0x30, 0x00]);
+
+    // 80 mm qog'oz: rasm 576 nuqta kenglikda.
+    await printer.configure({ paper: 80 });
+    expect(printer.columns).toBe(48);
+    await printer.print('Қоғоз');
+    expect([...jobs[2]!.chunks[1]!.subarray(4, 6)]).toEqual([72, 0]);
+
+    failWith('Bluetooth printerga ulanib bo\'lmadi: printer yoqilganini va yaqinligini tekshiring');
+    const failed = await printer.print('x');
+    expect(failed).toMatchObject({ ok: false, error: expect.stringContaining('Bluetooth printerga ulanib') });
+    expect((await printer.status()).lastError).toContain('Bluetooth');
+  });
+
+  it('rasm chizilmasa kirill lotinga o\'girilib chiqadi; tarmoq printeri ichki manzil bilan', async () => {
+    const { native, jobs } = makeNative({ renderText: () => '' });
+    const printer = new AndroidPrinter(() => native);
+    await printer.configure({ printerId: 'tcp:192.168.1.50:9100' });
+    expect(await printer.list()).toContainEqual({ id: 'tcp:192.168.1.50:9100', name: 'Tarmoq printeri 192.168.1.50', kind: 'network', detail: '192.168.1.50:9100', receipt: true });
+    await printer.print('Фурацилин');
+    expect(Buffer.concat(jobs[0]!.chunks).includes(Buffer.from('Furatsilin\n'))).toBe(true);
+    await expect(printer.configure({ printerId: 'tcp:8.8.8.8:9100' })).rejects.toThrow(/ichki tarmoq/);
+    // Kompyuterdan ko'chgan yozuv (bazadan) bu qurilmaga mos emas — rad etiladi, kassa to'xtamaydi.
+    await expect(printer.configure({ printerId: 'queue:Epson' }, false)).rejects.toThrow();
+  });
+
+  it('eski qobiq (printer imkoniyatisiz): yadro ishlaydi, chop etish tushunarli xato beradi', async () => {
+    const printer = new AndroidPrinter(() => ({}) as KassaNative);
+    await expect(printer.list()).rejects.toThrow(/yangilang/);
+    expect(await printer.status()).toMatchObject({ configured: false });
   });
 });

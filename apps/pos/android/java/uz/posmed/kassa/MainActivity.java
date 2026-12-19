@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -36,6 +37,7 @@ public final class MainActivity extends Activity implements KassaCore.Host {
             + "img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self'; frame-src 'none'; "
             + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     private static final int CAMERA = 1;
+    private static final int BLUETOOTH = 2;
 
     private WebView ui;
     private WebView coreView;
@@ -159,6 +161,19 @@ public final class MainActivity extends Activity implements KassaCore.Host {
     @Override
     public void httpReady(int id) {
         toCore("__kassaHttp(" + id + ")");
+    }
+
+    @Override
+    public void printReady(int id) {
+        toCore("__kassaPrint(" + id + ")");
+    }
+
+    /** Android 12+: juftlangan Bluetooth printerlarni ko'rish va ularga ulanish uchun. Natija kutilmaydi - kassir ro'yxatni yangilaydi. */
+    @Override
+    public void requestBluetooth() {
+        runOnUiThread(() -> {
+            if (!isDestroyed() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) requestPermissions(new String[] {Manifest.permission.BLUETOOTH_CONNECT}, BLUETOOTH);
+        });
     }
 
     @Override

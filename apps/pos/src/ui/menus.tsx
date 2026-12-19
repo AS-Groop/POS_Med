@@ -5,7 +5,7 @@
 import { type PaymentMethod, formatUnits, looksLikeMarkingCode, tryParseMarkingCode } from '@pos-med/domain';
 import { Field, Modal, MoneyInput, dateTimeUz, isTouch, money, useAction, useMedia } from '@pos-med/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type CashOp, type SaleDetails, type SaleSummary, type SalesPage, type ShiftReport, api } from './api.ts';
+import { type CashOp, type PrinterDevice, type PrinterSettings, type PrinterStatus, type PrintersPage, type SaleDetails, type SaleSummary, type SalesPage, type ShiftReport, api } from './api.ts';
 import type { PrintResult } from './dialogs.tsx';
 import { PHONE_UI } from './phone.tsx';
 import { WedgeDecoder, toKeyInput } from './scanner.ts';
@@ -572,6 +572,139 @@ export function ScannerTestDialog(props: { onClose: () => void }) {
           </>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/* ================================================================ Printer sozlamalari */
+
+const PRINTER_KIND: Record<PrinterDevice['kind'], string> = { usb: 'USB', windows: 'Windows printeri', bluetooth: 'Bluetooth', network: 'Tarmoq' };
+
+/**
+ * Chek printerini tanlash (kompyuterda ham, Android'da ham bitta oyna). Barcha mavjud printerlar ko'rinadi, kassir bittasini
+ * belgilaydi — cheklar va smena hisobotlari FAQAT shu printerdan chiqadi. Tanlov kassa bazasida saqlanadi.
+ */
+export function PrinterSettingsDialog(props: { onClose: () => void }) {
+  const [data, setData] = useState<PrintersPage | null>(null);
+  const [selected, setSelected] = useState('none');
+  const [paper, setPaper] = useState<58 | 80>(58);
+  const [autoPrint, setAutoPrint] = useState(true);
+  const [extra, setExtra] = useState<PrinterDevice[]>([]);
+  const [ip, setIp] = useState('');
+  const [port, setPort] = useState('9100');
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, run] = useAction();
+
+  const load = (keep = false) => run(async () => {
+    const page = await api<PrintersPage>('GET', '/printers');
+    setData(page);
+    if (!keep) {
+      setSelected(page.settings.printerId);
+      setPaper(page.settings.paper);
+      setAutoPrint(page.settings.autoPrint);
+    }
+  });
+  useEffect(() => void load(), []);
+
+  const android = data?.platform === 'android';
+  const devices = [...(data?.items ?? []), ...extra.filter((e) => !data?.items.some((d) => d.id === e.id))];
+  const dirty = data !== null && (selected !== data.settings.printerId || paper !== data.settings.paper || autoPrint !== data.settings.autoPrint);
+
+  const addNetwork = () => {
+    const host = ip.trim();
+    const p = Number(port);
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || !Number.isInteger(p) || p < 1 || p > 65535) {
+      setNote({ ok: false, text: 'IP manzil va portni to\'g\'ri kiriting (masalan 192.168.1.50 va 9100).' });
+      return;
+    }
+    const id = `tcp:${host}:${p}`;
+    setExtra((list) => [...list.filter((d) => d.id !== id), { id, name: `Tarmoq printeri ${host}`, kind: 'network', detail: `${host}:${p}`, receipt: true }]);
+    setSelected(id);
+    setIp('');
+    setNote(null);
+  };
+
+  const save = async (): Promise<void> => {
+    const name = devices.find((d) => d.id === selected)?.name;
+    const result = await api<{ settings: PrinterSettings; status: PrinterStatus }>('POST', '/printer/settings', { printerId: selected, ...(name ? { printerName: name } : {}), paper, autoPrint });
+    setData((d) => (d ? { ...d, settings: result.settings, status: result.status } : d));
+    setSelected(result.settings.printerId);
+  };
+  const saveOnly = () => run(async () => {
+    await save();
+    setNote({ ok: true, text: 'Saqlandi. Cheklar endi shu printerdan chiqadi.' });
+  });
+  const saveAndTest = () => run(async () => {
+    setNote(null);
+    await save();
+    const r = await api<PrintResult>('POST', '/printer/test');
+    setNote(r.ok ? { ok: true, text: 'Sinov cheki printerga yuborildi. Qog\'oz chiqqanini tekshiring.' } : { ok: false, text: `Sinov cheki chiqmadi: ${r.error ?? 'noma\'lum xato'}` });
+  });
+
+  const row = (id: string, title: ReactNode, detail: ReactNode, badge?: ReactNode) => (
+    <label key={id} className={`printer-row${selected === id ? ' on' : ''}`}>
+      <input type="radio" name="printer" checked={selected === id} onChange={() => { setSelected(id); setNote(null); }} />
+      <span className="grow">
+        <b>{title}</b> {badge}
+        <span className="small muted">{detail}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <Modal title="Printer sozlamalari" wide onClose={props.onClose} footer={<>
+      <button className="btn" disabled={busy} onClick={() => load(true)}>Yangilash</button>
+      <span className="grow" />
+      <button className="btn" disabled={busy || !data || selected === 'none'} onClick={saveAndTest}>Saqlash va sinov cheki</button>
+      <button className="btn primary" disabled={busy || !dirty} onClick={saveOnly}>Saqlash</button>
+    </>}>
+      {!data ? <div className="empty">Printerlar qidirilmoqda…</div> : (
+        <div className="stack">
+          <div className="alert info small">Cheklar va smena hisobotlari faqat shu yerda belgilangan printerdan chiqadi. Belgilangan printer ishlamasa, chek boshqa printerga yuborilmaydi.</div>
+          {data.error && <div className="alert warn small">{data.error}</div>}
+          <div className="printer-list" role="radiogroup" aria-label="Chek printeri">
+            {!android && row('auto', 'Avtomatik', 'Ulangan USB chek printerini kassa o\'zi topadi (hech narsa belgilanmagan holat)')}
+            {devices.map((d) => row(
+              d.id, d.name, <>{PRINTER_KIND[d.kind]}{d.detail ? ` · ${d.detail}` : ''}</>,
+              d.receipt === false ? <span className="badge warn">chek printeri emas</span> : d.id === data.settings.printerId ? <span className="badge ok">hozir tanlangan</span> : undefined,
+            ))}
+            {row('none', 'Chop etilmasin', 'Chek faqat ekranda ko\'rsatiladi')}
+          </div>
+          {devices.length === 0 && !data.error && (
+            <div className="small muted">{android
+              ? 'Printer topilmadi. Bluetooth printerni avval telefon sozlamalarida juftlang, USB printerni kabel (OTG) bilan ulang, so\'ng «Yangilash» ni bosing.'
+              : 'Printer topilmadi. USB kabel va printer quvvatini tekshirib, «Yangilash» ni bosing.'}</div>
+          )}
+          {android && devices.length > 0 && <div className="small muted">Bluetooth printer ro'yxatda ko'rinmasa: telefon sozlamalarida Bluetooth orqali juftlang va «Yangilash» ni bosing.</div>}
+
+          <div className="printer-net">
+            <div className="small muted">Tarmoq (Wi-Fi / Ethernet) printerini qo'shish</div>
+            <div className="row wrap">
+              <input className="input sm" style={{ width: 170 }} placeholder="IP manzil: 192.168.1.50" inputMode="decimal" value={ip} onChange={(e) => setIp(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addNetwork()} />
+              <input className="input sm" style={{ width: 90 }} placeholder="Port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && addNetwork()} />
+              <button className="btn sm" disabled={!ip.trim()} onClick={addNetwork}>Qo'shish</button>
+            </div>
+          </div>
+
+          <div className="grid2">
+            <Field label="Qog'oz kengligi">
+              <div className="seg">
+                <button className={paper === 58 ? 'on' : ''} onClick={() => setPaper(58)}>58 mm</button>
+                <button className={paper === 80 ? 'on' : ''} onClick={() => setPaper(80)}>80 mm</button>
+              </div>
+            </Field>
+            <Field label="Chek urilganda">
+              <div className="seg">
+                <button className={autoPrint ? 'on' : ''} onClick={() => setAutoPrint(true)}>O'zi chiqsin</button>
+                <button className={!autoPrint ? 'on' : ''} onClick={() => setAutoPrint(false)}>Faqat tugma bilan</button>
+              </div>
+            </Field>
+          </div>
+
+          {note && <div className={`alert ${note.ok ? 'ok' : 'danger'} small`}>{note.text}</div>}
+          {!note && data.status.lastError && <div className="alert danger small">Oxirgi chop etish xatosi: {data.status.lastError}</div>}
+        </div>
+      )}
     </Modal>
   );
 }

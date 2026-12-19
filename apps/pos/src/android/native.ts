@@ -15,6 +15,19 @@ export interface KassaNative {
   http(id: number, method: string, url: string, headersJson: string, body: string | null): void;
   httpTake(id: number): string;
   reply(id: number, status: number, json: string): void;
+  /**
+   * Mavjud chek printerlari: `{"devices":[{id,name,kind,detail}],"note":"..."}`. `id` — `bt:<MAC>` (juftlangan Bluetooth) yoki
+   * `usb:<vid>:<pid>` (USB printer sinfi). `note` — kassirga izoh (Bluetooth o'chiq, ruxsat so'raldi...).
+   */
+  printers(): string;
+  /**
+   * Chekni bitta ulanishda yuboradi: `chunksJson` — base64 bo'laklar massivi, orasida `pauseMs` tanaffus. Tugagach Java
+   * `__kassaPrint(id)` ni chaqiradi; natija `printTake(id)`: bo'sh satr — yuborildi, aks holda xato matni.
+   */
+  printStart(id: number, printerId: string, chunksJson: string, pauseMs: number): void;
+  printTake(id: number): string;
+  /** Matnni bir bitli rasmga chizadi (har belgi o'z katagida): `"<qator baytlari> <balandlik> <base64>"`, chizib bo'lmasa bo'sh satr. */
+  renderText(text: string, widthDots: number, cols: number): string;
 }
 
 declare global {

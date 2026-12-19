@@ -195,6 +195,12 @@ export interface SaleDetails {
   receiptText: string;
 }
 
+/** Chek printeri (yadrodagi `core/printing.ts` bilan bir xil shakl). */
+export interface PrinterDevice { id: string; name: string; kind: 'usb' | 'windows' | 'bluetooth' | 'network'; detail?: string; receipt?: boolean }
+export interface PrinterSettings { printerId: string; printerName: string; paper: 58 | 80; autoPrint: boolean }
+export interface PrinterStatus { configured: boolean; autoPrint: boolean; description: string; lastError: string | null }
+export interface PrintersPage { items: PrinterDevice[]; error: string | null; settings: PrinterSettings; status: PrinterStatus; platform: 'windows' | 'android' }
+
 export interface CatalogPage {
   total: number;
   items: ProductView[];

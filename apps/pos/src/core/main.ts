@@ -24,6 +24,7 @@ import { type FiscalMode, createFiscalModule } from '@pos-med/fiscal';
 import { PosEngine } from './engine.ts';
 import { buildLocalApi } from './http.ts';
 import { ReceiptPrinter } from './printer.ts';
+import { restorePrinterSettings } from './routes.ts';
 import { Store } from './store.ts';
 
 const dataDir = resolve(process.env.POS_DATA_DIR ?? 'data');
@@ -49,6 +50,7 @@ const engine = new PosEngine({ store, fiscal: createFiscalModule(fiscalMode) });
 
 const uiDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
 const printer = ReceiptPrinter.fromEnv();
+await restorePrinterSettings(printer, store); // kassir «Printer sozlamalari» da belgilagan printer
 const api = await buildLocalApi({ engine, store, uiDir, port, printer, scannerDiagFile: join(dataDir, 'scanner-diag.jsonl') });
 await api.listen({ port, host: '127.0.0.1' });
 console.log(`Kassa yadrosi: http://127.0.0.1:${port}  (fiskal rejim: ${fiscalMode})`);

@@ -44,8 +44,10 @@ import org.json.JSONObject;
  * ko'rinadi va FAQAT yadro sahifasiga ulanadi. Bu yerda biznes-mantiq yo'q.
  */
 final class KassaCore {
-    interface Host {
+    interface Host extends KassaPrinter.Permissions {
         void httpReady(int id);
+
+        void printReady(int id);
 
         void reply(int id, int status, String json);
     }
@@ -62,10 +64,15 @@ final class KassaCore {
     private final ExecutorService dbThread = Executors.newSingleThreadExecutor();
     private final ExecutorService network = Executors.newFixedThreadPool(4);
     private final Map<Integer, String> responses = new ConcurrentHashMap<>();
+    /** Chop etish navbat bilan: ikki chek bitta printerga aralashib ketmasin. */
+    private final ExecutorService printing = Executors.newSingleThreadExecutor();
+    private final Map<Integer, String> printed = new ConcurrentHashMap<>();
+    private final KassaPrinter printer;
     private SQLiteDatabase db;
 
     KassaCore(Context context, Host host) {
         this.host = host;
+        this.printer = new KassaPrinter(context, host);
         this.dir = new File(context.getFilesDir(), "kassa");
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("Kassa papkasini yaratib bo'lmadi");
     }
@@ -306,9 +313,45 @@ final class KassaCore {
         host.reply(id, status, json);
     }
 
+    /* ------------------------------------------------------------ chek printeri */
+
+    @JavascriptInterface
+    public String printers() {
+        try {
+            return printer.list();
+        } catch (Exception e) {
+            return "{\"devices\":[],\"note\":" + JSONObject.quote("Printerlar ro'yxatini olib bo'lmadi: " + e.getMessage()) + "}";
+        }
+    }
+
+    @JavascriptInterface
+    public void printStart(int id, String printerId, String chunksJson, int pauseMs) {
+        printing.execute(() -> {
+            String error = printer.send(printerId, chunksJson, pauseMs);
+            printed.put(id, error == null ? "" : error);
+            host.printReady(id);
+        });
+    }
+
+    @JavascriptInterface
+    public String printTake(int id) {
+        String error = printed.remove(id);
+        return error == null ? "Chop etish natijasi yo'qoldi" : error;
+    }
+
+    @JavascriptInterface
+    public String renderText(String text, int widthDots, int cols) {
+        try {
+            return KassaPrinter.render(text, widthDots, cols);
+        } catch (RuntimeException | OutOfMemoryError e) {
+            return ""; // rasm chizilmasa yadro lotin matnga qaytadi - chek baribir chiqadi
+        }
+    }
+
     /** Tugallanmagan tranzaksiya qolgan bo'lsa (yadro sahifasi yiqilgan) bekor qilinadi va baza yopiladi. */
     void close() {
         network.shutdownNow();
+        printing.shutdownNow();
         dbThread.execute(() -> {
             if (db == null) return;
             while (db.inTransaction()) db.endTransaction();

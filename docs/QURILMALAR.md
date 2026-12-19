@@ -56,7 +56,57 @@ ko'rinadi va printerlar ro'yxatida bo'lmaydi. Shuning uchun chek chiqmasdi.
 5. Chek urilganda (`/api/checkout`, `/api/refund`) chek darhol chop etiladi. **Chop etish xatosi sotuvni bekor qilmaydi**
    (CLAUDE.md, 7-qoida ruhida): chek oynasida qizil ogohlantirish chiqadi, kassir printerni tekshirib "Chop etish" ni bosadi.
 
-### Sozlamalar (muhit o'zgaruvchilari)
+### Printer sozlamalari bo'limi (kassir tanlaydi)
+
+Aziz talabi (2026-12-19): kassada — kompyuterda ham, Android'da ham — printer sozlash bo'limi bo'lsin, unda barcha mavjud printerlar
+ko'rinsin, kassir bittasini belgilasin va cheklar **faqat shu printerdan** chiqsin.
+
+Kassada: **Kassa → Printer sozlamalari** (`PrinterSettingsDialog`, menus.tsx; telefon ko'rinishida ham shu menyu).
+
+| Qism | Nima qiladi |
+|---|---|
+| Printerlar ro'yxati | Kompyuterda: USB chek printerlari (drayversiz) va Windowsda o'rnatilgan barcha printerlar. Android'da: juftlangan Bluetooth qurilmalari va USB (OTG) printerlar. PDF/faks kabi navbatlar «chek printeri emas» belgisi bilan ko'rinadi |
+| «Avtomatik» (faqat kompyuter) | Hech narsa belgilanmagan holat: kassa ulangan USB chek printerini o'zi topadi (avvalgi xulq) |
+| «Chop etilmasin» | Chek faqat ekranda |
+| Tarmoq printerini qo'shish | IP manzil va port (odatda 9100). Faqat ichki tarmoq manzili qabul qilinadi (10.x, 172.16–31.x, 192.168.x, 169.254.x, 127.x) |
+| Qog'oz kengligi | 58 mm (32 belgi) yoki 80 mm (48 belgi) — chek matni shu kenglikda tayyorlanadi |
+| Chek urilganda | O'zi chiqsin / faqat «Chop etish» tugmasi bilan |
+| «Saqlash va sinov cheki» | Tanlovni saqlaydi va shu printerga sinov chekini yuboradi |
+
+Qoidalar (`core/printing.ts`):
+
+- Tanlov kassa bazasida saqlanadi (`meta.printer_settings`) va ishga tushishda qo'llanadi (`restorePrinterSettings`); u muhit
+  o'zgaruvchilaridan **ustun**. Muhit o'zgaruvchilari — faqat boshlang'ich qiymat.
+- **Belgilangan printer ishlamasa, chek boshqa printerga yuborilmaydi** — xato ko'rsatiladi (chek ofis printeriga yoki begona
+  qurilmaga chiqib ketmasin). Faqat «Avtomatik» holatda USB printer qayta qidiriladi.
+- Ekrandan faqat ro'yxatdagi printer, ichki tarmoqdagi `tcp:` manzil, `none` yoki (kompyuterda) `auto` qabul qilinadi
+  (`checkPrinterChoice`). `file:` nishoni ekrandan tanlanmaydi — faqat `POS_PRINTER` orqali (sinov uchun).
+- Tanlangan printer hozir ulanmagan bo'lsa ham ro'yxatda «Hozir ulanmagan» deb turadi — kassir nima belgilanganini ko'radi.
+- Chop etish xatosi sotuvni to'xtatmaydi (avvalgidek).
+
+Printer identifikatorlari: `auto`, `none`, `usb:<Windows qurilma yo'li>`, `queue:<Windows printer nomi>`, `tcp:<ip>:<port>`;
+Android'da `bt:<MAC>`, `usb:<vid>:<pid>`, `tcp:<ip>:<port>`.
+
+Kod tuzilishi: kodlash — `core/escpos.ts` (sof, ikkala platformada bitta); kompyuterda yetkazish — `core/printer.ts`
+(`ReceiptPrinter`); Android'da — `android/printer.ts` (`AndroidPrinter`) + `KassaPrinter.java`. Yo'llar ikkalasini bitta
+`LocalPrinter` interfeysi orqali ko'radi (`core/routes.ts`).
+
+#### Android'da printer
+
+| Tur | Qanday ulanadi | Eslatma |
+|---|---|---|
+| Bluetooth | Printer avval **telefon sozlamalarida juftlanadi**, keyin ro'yxatda ko'rinadi | SPP (klassik Bluetooth). Android 12+ da ilova «Yaqin atrofdagi qurilmalar» ruxsatini so'raydi. Quloqchin, telefon, soat ro'yxatga chiqmaydi. Faqat BLE printerlar ishlamaydi |
+| USB | OTG kabel bilan; USB printer sinfidagi qurilma | Birinchi chop etishda Android ruxsat so'raydi — ruxsat berib, qayta chop etiladi |
+| Tarmoq | IP manzil va port qo'lda kiritiladi | Telefon va printer bitta Wi-Fi tarmog'ida bo'lishi kerak |
+
+Butun chek bitta ulanishda yuboriladi (Bluetooth har bo'lakda qayta ulanmaydi). Kirill bor chek telefon shrifti bilan rasmga
+chiziladi (`KassaPrinter.render`, Canvas) — kompyuterdagi kabi `GS v 0`, 24 qatorli bo'laklarda. Rasm chizilmasa, lotinga o'girilib chiqadi.
+
+**Sinalmagan:** Android'dagi uchala uzatish yo'li haqiqiy printerda sinalmagan (kod yig'iladi, yadro tomoni soxta qobiq bilan
+testlangan — `devices.test.ts`, `android.test.ts`). Birinchi haqiqiy sinovda tekshirish kerak: Bluetooth juftlangan printer
+ro'yxatda chiqishi, sinov cheki, kirill chek, 80 mm qog'oz, printer o'chiq paytdagi xabar.
+
+### Sozlamalar (muhit o'zgaruvchilari — boshlang'ich qiymatlar)
 
 | O'zgaruvchi | Qiymat | Ma'nosi |
 |---|---|---|
@@ -82,6 +132,8 @@ Masalan, PowerShellda: `$env:POS_PRINTER='queue:POS-80'; pnpm demo:pos`.
 | Yo'l | Vazifasi |
 |---|---|
 | `GET /api/printer` | Holat: `{ configured, autoPrint, description, lastError }` |
+| `GET /api/printers` | Barcha mavjud printerlar va joriy tanlov: `{ items, error, settings, status, platform }` |
+| `POST /api/printer/settings` `{ printerId?, printerName?, paper?, autoPrint? }` | Printerni belgilash (ro'yxat bo'yicha tekshiriladi; xato — `BAD_PRINTER`), bazaga saqlanadi |
 | `POST /api/printer/test` | Sinov cheki ("PRINTER SINOV CHEKI / FISKAL CHEK EMAS"). Kassir ekranida **Kassa → Printer sinovi** |
 | `POST /api/print` `{ saleId }` | Chekni qayta chop etish (chek oynasidagi "Chop etish") |
 | `POST /api/checkout`, `/api/refund` | Javobda `print: { ok, error? } \| null` (`null` — avtomatik chop etish o'chiq) |
@@ -116,8 +168,9 @@ Sinash uchun printer ro'yxatini yordamchining o'zidan olish mumkin:
 
 - Pul qutisini ochish (ESC p), logotip rasmi. Rasm rejimidagi (kirill) chekda QR — printer buyrug'i bilan alohida bo'lak sifatida (`splitQrSegments`).
 - Rasm rejimi faqat Windowsda (boshqa tizimda kirill lotinga o'giriladi).
-- Tarmoq (Ethernet, 9100 port) va Bluetooth printerlar; Linux/macOS da USB printer.
-- Chek printeri sozlamasini interfeysdan tanlash (hozir muhit o'zgaruvchisi orqali).
+- Linux/macOS da USB printer; kompyuterda Bluetooth printer (tarmoq printeri — bor, Android'da Bluetooth — bor).
+- Shrift, rasm rejimi va rastr usulini ekrandan tanlash (hozir muhit o'zgaruvchisi orqali; printer, qog'oz va avtomatik chop etish — ekranda).
+- Android'da Bluetooth printerni ilova ichidan qidirish va juftlash (hozir telefon sozlamalarida juftlanadi); faqat BLE printerlar.
 
 ## Shtrix-kod skaneri
 

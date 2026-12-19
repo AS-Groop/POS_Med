@@ -180,6 +180,17 @@ Manba va to'liq jadval: `docs/VM-943.md`. Qaror (VM 23, VM 393, PF-191 tahrirlar
 63. **Yadro va interfeys ikki alohida sahifada**, orada faqat so'rov ko'prigi: kompyuterdagi chegara saqlanadi, tarmoq porti ochilmaydi.
 64. **Gradle va tashqi Java kutubxonasi yo'q.** SDK vositalari bilan skript yig'adi: tekshiriladigan narsa kam, ta'minot zanjiri qisqa (X7).
 
+## 2026-12-19 — printerni kassir tanlaydi (Aziz talabi)
+
+65. **Kassada printer sozlash bo'limi; cheklar faqat belgilangan printerdan.** Kompyuterda ham, Android'da ham bitta oyna va bitta
+    yo'llar (`/api/printers`, `/api/printer/settings`). Belgilangan printer ishlamasa chek boshqa printerga o'zicha ketmaydi —
+    aks holda chek ofis printeridan yoki begona qurilmadan chiqib ketishi mumkin. Kompyuterda «Avtomatik» (USB chek printerini
+    o'zi topish) tanlov sifatida qoldi: bitta printerli dorixonada sozlashsiz ishlaydi. Android'da «o'zi topish» yo'q.
+66. **Android'da Bluetooth printer telefon sozlamalarida juftlanadi, ilova faqat juftlanganlarni ko'rsatadi.** Shunda ilovaga
+    qidiruv (`BLUETOOTH_SCAN`) va joylashuv ruxsati kerak emas — faqat `BLUETOOTH_CONNECT`. Tashqi Java kutubxonasi qo'shilmadi (64-qaror).
+67. **Tarmoq printeri faqat ichki tarmoq manzili bilan.** Kassa tashqi manzilga bayt yubormaydi (X-qoidalar ruhida: chiquvchi
+    so'rovlar cheklangan).
+
 ## Azizdan kutilayotgan qarorlar
 
 - Operator paneli: ikki bosqichli kirish (TOTP) va alohida manzil + IP ro'yxati (XAVFSIZLIK.md X10) qachon qilinadi.

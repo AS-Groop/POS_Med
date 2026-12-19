@@ -52,7 +52,7 @@ run(aapt2, [
 
 // 3. Java → dex.
 const src = join(android, 'java/uz/posmed/kassa');
-run(jdk('javac'), ['-encoding', 'UTF-8', '-Xlint:-options', '-source', '11', '-target', '11', '-classpath', [platform, join(tools, 'core-lambda-stubs.jar')].join(delimiter), '-d', 'classes', join(src, 'MainActivity.java'), join(src, 'KassaCore.java')]);
+run(jdk('javac'), ['-encoding', 'UTF-8', '-Xlint:-options', '-source', '11', '-target', '11', '-classpath', [platform, join(tools, 'core-lambda-stubs.jar')].join(delimiter), '-d', 'classes', ...readdirSync(src).filter((f) => f.endsWith('.java')).map((f) => join(src, f))]);
 run(jdk('jar'), ['cf', 'classes.jar', '-C', 'classes', '.']);
 run(jdk('java'), ['-cp', join(tools, 'lib/d8.jar'), 'com.android.tools.r8.D8', '--release', '--min-api', '30', '--lib', platform, '--output', '.', 'classes.jar']);
 // `aapt2 -A` Windowsda fayl nomini teskari chiziq bilan yozadi va ilova sahifasini topa olmaydi — shuning uchun yo'l bu yerda beriladi.

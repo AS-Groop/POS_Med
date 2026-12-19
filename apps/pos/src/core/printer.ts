@@ -10,6 +10,7 @@
  *   none            — chop etilmaydi (chek faqat ekranda).
  *   usb:<yo'l>      — aniq USB qurilma yo'li (\\?\USB#VID_...#{28d78fad-...}).
  *   queue:<nom>     — o'rnatilgan Windows printeri (masalan "Generic / Text Only"), RAW turida.
+ *   tcp:<ip>:<port> — tarmoq printeri (odatda 9100-port), faqat ichki tarmoq manzili.
  *   file:<fayl>     — baytlarni faylga qo'shib boradi (sinov va nosozlikni tekshirish uchun).
  *
  * `POS_PRINTER_FONT` — `A` (standart, 12×24 nuqta: 58 mm da 32 belgi, 80 mm da 48 belgi). 943-son qaror, 1-ilova 7-band:
@@ -20,28 +21,30 @@
  * `POS_PRINTER_PAPER`— `58` (standart, 384 nuqta) yoki `80` (576 nuqta): rasm rejimidagi qog'oz kengligi.
  * `POS_AUTO_PRINT`   — `1` (standart): chek urilganda o'zi chiqadi; `0` — faqat "Chop etish" tugmasi bilan.
  *
+ * Bular — boshlang'ich qiymatlar. Kassir «Kassa → Printer sozlamalari» da printerni, qog'oz kengligini va avtomatik chop
+ * etishni o'zi belgilaydi; tanlov kassa bazasida saqlanadi (`PRINTER_META`) va muhit o'zgaruvchilaridan USTUN turadi.
+ * Belgilangan printer ishlamasa, chek boshqa printerga yuborilmaydi (printing.ts).
+ *
  * Chop etish xatosi sotuvni bekor qilmaydi (chek urilgan — dori berilgan): kassirga ogohlantirish ko'rsatiladi,
  * chekni keyin "Chop etish" tugmasi bilan qayta chiqarish mumkin.
  */
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BAND_PAUSE_MS, type PrintMode, type RasterMethod, type TextRenderer, columnsFor, encodeReceipt } from './escpos.ts';
+import { type PrinterDevice, type PrinterSettings, type PrinterSettingsPatch, checkPrinterChoice, paperDots, parseTcpId } from './printing.ts';
 
-/** `auto` — kirill bo'lsa rasm, bo'lmasa tez matn; `text` — doim matn (kirill lotinga o'giriladi); `image` — doim rasm. */
-export type PrintMode = 'auto' | 'text' | 'image';
-/** Rasm bo'laklari orasidagi tanaffus: printer bir bo'lakni (24 nuqta qatori, ~3 mm) bosib ulgurishi uchun. */
-const BAND_PAUSE_MS = 40;
-/** 30 mm 203 dpi (8 nuqta/mm) printerda — QR-kodning eng kichik tomoni (943-son qaror, 1-ilova 7-band: kamida 30×30 mm). */
-export const QR_MIN_DOTS = 240;
-/** Chekdagi QR qatori belgisi (receipt.ts dagi `QR_MARK` bilan bir xil). */
-const QR_MARK = '[QR] ';
+export * from './escpos.ts';
+
 
 export type PrinterTarget =
   | { kind: 'auto' }
   | { kind: 'none' }
   | { kind: 'usb'; path: string }
   | { kind: 'queue'; name: string }
+  | { kind: 'tcp'; host: string; port: number }
   | { kind: 'file'; path: string };
 
 export interface PrinterStatus {
@@ -68,176 +71,11 @@ export function parsePrinterSetting(value: string | undefined): PrinterTarget {
   if (kind === 'usb' && rest) return { kind: 'usb', path: rest };
   if (kind === 'queue' && rest) return { kind: 'queue', name: rest };
   if (kind === 'file' && rest) return { kind: 'file', path: rest };
-  throw new Error(`POS_PRINTER noto'g'ri: "${v}" (auto | none | usb:<yo'l> | queue:<nom> | file:<fayl>)`);
-}
-
-/* ================================================================ ESC/POS kodlash */
-
-const CYRILLIC: Record<string, string> = {
-  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
-  п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'x', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sh', ъ: "'", ы: 'i', ь: '', э: 'e', ю: 'yu',
-  я: 'ya', ў: "o'", қ: 'q', ғ: "g'", ҳ: 'h',
-};
-
-/**
- * Matnni printer albatta chiqaradigan ASCII ga o'giradi. Arzon termoprinterlarning kod sahifalari har xil
- * (CP437/CP866/GB18030...), shuning uchun kirill lotinga o'giriladi, tutuq belgilari oddiy apostrofga,
- * qolgan noma'lum belgilar "?" ga almashtiriladi. Chek rekvizitlari baribir lotin yozuvida.
- */
-export function toPrinterAscii(text: string): string {
-  let out = '';
-  for (const ch of text.normalize('NFC')) {
-    const code = ch.codePointAt(0)!;
-    if (ch === '\n' || (code >= 0x20 && code < 0x7f)) out += ch;
-    else if ('‘’ʻʼ`´'.includes(ch)) out += "'";
-    else if ('“”«»'.includes(ch)) out += '"';
-    else if ('–—−'.includes(ch)) out += '-';
-    else if ('   \t'.includes(ch)) out += ' ';
-    else if (ch === '№') out += 'No';
-    else if (ch === '…') out += '...';
-    else if (ch === '×') out += 'x';
-    else if (ch === '\r' || ch === '\u001d') continue;
-    else {
-      const lower = ch.toLowerCase();
-      const t = CYRILLIC[lower];
-      if (t !== undefined) out += ch === lower ? t : t.charAt(0).toUpperCase() + t.slice(1);
-      else out += '?';
-    }
+  if (kind === 'tcp') {
+    const tcp = parseTcpId(v);
+    if (tcp) return { kind: 'tcp', ...tcp };
   }
-  return out;
-}
-
-const ESC = 0x1b;
-const GS = 0x1d;
-
-/** Chek matnini ESC/POS baytlariga aylantiradi: boshlash, shrift, matn, qog'oz surish, kesish. */
-export function encodeEscPos(text: string, opts: { font?: 'A' | 'B'; feedLines?: number; cut?: boolean } = {}): Buffer {
-  const body = toPrinterAscii(text).replace(/\n*$/, '\n');
-  return Buffer.concat([
-    Buffer.from([ESC, 0x40]), // printerni boshlang'ich holatga keltirish
-    Buffer.from([ESC, 0x74, 0x00]), // kod sahifasi: CP437 (ASCII qismi hamma printerda bir xil)
-    Buffer.from([ESC, 0x4d, opts.font === 'B' ? 0x01 : 0x00]), // shrift: A (standart) — harf ≥ 2 mm
-    Buffer.from([ESC, 0x32]), // standart qator oralig'i
-    Buffer.from(body, 'latin1'),
-    Buffer.from([ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))]), // kesgichgacha qog'oz surish
-    ...(opts.cut === false ? [] : [Buffer.from([GS, 0x56, 0x01])]), // qisman kesish (kesgichi yo'q printer e'tiborsiz qoldiradi)
-  ]);
-}
-
-/** QR (model 2, xatoni tuzatish darajasi M) bayt rejimida har bir versiya sig'imi, bayt. */
-const QR_BYTE_CAPACITY_M = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666, 711, 779, 857, 911, 997, 1059, 1125, 1190, 1264, 1370, 1452, 1538, 1628, 1722, 1809, 1911, 1989, 2099, 2213, 2331];
-
-/**
- * QR o'lchami: ma'lumot uzunligidan versiya (modullar soni) aniqlanadi va modul kattaligi (nuqta) shunday tanlanadiki,
- * QR tomoni kamida `QR_MIN_DOTS` (30 mm) bo'lsin va qog'oz kengligiga sig'sin. `ok: false` — 30 mm ga yetkazib bo'lmaydi.
- */
-export function qrLayout(data: string, widthDots = 384): { version: number; modules: number; moduleDots: number; sizeDots: number; sizeMm: number; ok: boolean } {
-  const bytes = Buffer.byteLength(data, 'utf8');
-  const index = QR_BYTE_CAPACITY_M.findIndex((c) => c >= bytes);
-  if (index < 0) throw new Error("QR uchun ma'lumot juda uzun");
-  const version = index + 1;
-  const modules = 17 + 4 * version;
-  const fit = Math.floor(widthDots / modules);
-  const moduleDots = Math.max(1, Math.min(16, fit, Math.ceil(QR_MIN_DOTS / modules)));
-  const sizeDots = modules * moduleDots;
-  return { version, modules, moduleDots, sizeDots, sizeMm: sizeDots / 8, ok: sizeDots >= QR_MIN_DOTS };
-}
-
-/** Printerning o'z QR buyrug'i (GS ( k, model 2, daraja M), markazda. Modul kattaligi `qrLayout` dan. */
-export function encodeEscPosQr(data: string, widthDots = 384): Buffer {
-  const layout = qrLayout(data, widthDots);
-  if (!layout.ok) throw new Error(`QR-kod ${layout.sizeMm} mm dan katta chiqmaydi (kamida 30 mm kerak)`);
-  const payload = Buffer.from(data, 'utf8');
-  const len = payload.length + 3;
-  return Buffer.concat([
-    Buffer.from([ESC, 0x61, 0x01]), // markazga
-    Buffer.from([GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]), // model 2
-    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, layout.moduleDots]), // modul kattaligi
-    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31]), // xatoni tuzatish: M
-    Buffer.from([GS, 0x28, 0x6b, len & 0xff, len >> 8, 0x31, 0x50, 0x30]), payload, // ma'lumotni saqlash
-    Buffer.from([GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30]), // chop etish
-    Buffer.from([0x0a, ESC, 0x61, 0x00]), // chapga qaytarish
-  ]);
-}
-
-/** Chek matnini oddiy matn va QR bo'laklariga ajratadi (`[QR] <havola>` qatori). */
-export function splitQrSegments(text: string): ({ kind: 'text'; text: string } | { kind: 'qr'; data: string })[] {
-  const out: ({ kind: 'text'; text: string } | { kind: 'qr'; data: string })[] = [];
-  let buf: string[] = [];
-  for (const line of text.split('\n')) {
-    if (line.startsWith(QR_MARK) && line.length > QR_MARK.length) {
-      if (buf.length) out.push({ kind: 'text', text: buf.join('\n') });
-      buf = [];
-      out.push({ kind: 'qr', data: line.slice(QR_MARK.length).trim() });
-    } else buf.push(line);
-  }
-  if (buf.length) out.push({ kind: 'text', text: buf.join('\n') });
-  return out;
-}
-
-/** Matnda printerning ASCII shriftida yo'q belgi (kirill va h.k.) bormi — bo'lsa chek rasm qilib chop etiladi. */
-export function needsImage(text: string): boolean {
-  // "№", tirnoq va shunga o'xshash belgilar uchun rasm shart emas: matn rejimida ularning ASCII muqobili chiqadi.
-  return /[^\n\x20-\x7e]/.test(softAscii(text).replace(/[\u2116\u2026\u00d7\u201c\u201d\u00ab\u00bb]/g, ''));
-}
-
-/** ASCII muqobili aniq bo'lgan tinish belgilarini almashtiradi; harflarga tegmaydi. */
-function softAscii(text: string): string {
-  return text
-    .normalize('NFC')
-    .replace(/[‘’ʻʼ´]/g, "'")
-    .replace(/[–—−]/g, '-')
-    .replace(/[   \t]/g, ' ')
-    .replace(/[\r\u001d]/g, '');
-}
-
-/** Uzun qatorlarni `cols` belgidan bo'lib chiqadi (rasm rejimida printer o'zi ko'chirmaydi). */
-export function wrapLines(text: string, cols: number): string {
-  const out: string[] = [];
-  for (const line of text.split('\n')) {
-    const chars = [...line];
-    if (chars.length <= cols) out.push(line);
-    else for (let i = 0; i < chars.length; i += cols) out.push(chars.slice(i, i + cols).join(''));
-  }
-  return out.join('\n');
-}
-
-/** Rasmni printerga yuborish usuli: `gsv0` — rastr (GS v 0); `escstar` — eski ustunli usul (ESC * 33). */
-export type RasterMethod = 'gsv0' | 'escstar';
-
-/** Bitta bo'lakdagi nuqta qatorlari soni. 24 — termoprinter boshining bir o'tishi; ESC * uchun majburiy. */
-const BAND_ROWS = 24;
-
-/**
- * Bir bitli rasmni ESC/POS buyruqlariga aylantiradi. Natija — BO'LAKLAR ro'yxati: arzon printerlarning qabul
- * buferi kichik (bir necha KB) va USB orqali katta rasm bir yo'la yuborilsa baytlar yo'qolib, rasmning qolgani
- * matn (xitoycha belgilar) bo'lib bosiladi. Shuning uchun har bir 24 qatorli bo'lak alohida yoziladi va orasida
- * printerga bosib ulgurishi uchun qisqa tanaffus qilinadi (ReceiptPrinter.send).
- */
-export function encodeEscPosRaster(bits: Buffer, widthBytes: number, height: number, opts: { feedLines?: number; cut?: boolean; method?: RasterMethod } = {}): Buffer[] {
-  if (bits.length !== widthBytes * height) throw new Error("Rasm o'lchami noto'g'ri");
-  const method = opts.method ?? 'gsv0';
-  const parts: Buffer[] = [Buffer.from(method === 'escstar' ? [ESC, 0x40, ESC, 0x33, BAND_ROWS] : [ESC, 0x40])];
-  for (let y = 0; y < height; y += BAND_ROWS) {
-    if (method === 'gsv0') {
-      const rows = Math.min(BAND_ROWS, height - y);
-      parts.push(Buffer.concat([Buffer.from([GS, 0x76, 0x30, 0x00, widthBytes & 0xff, widthBytes >> 8, rows & 0xff, rows >> 8]), bits.subarray(y * widthBytes, (y + rows) * widthBytes)]));
-    } else {
-      // ESC * 33: 24 nuqtali ikki zichlikdagi ustunlar — har ustunga 3 bayt (yuqoridan pastga), keyin qator o'tkazish.
-      const width = widthBytes * 8;
-      const data = Buffer.alloc(width * 3);
-      for (let x = 0; x < width; x++) {
-        for (let k = 0; k < BAND_ROWS && y + k < height; k++) {
-          if (bits[(y + k) * widthBytes + (x >> 3)]! & (0x80 >> (x & 7))) data[x * 3 + (k >> 3)]! |= 0x80 >> (k & 7);
-        }
-      }
-      parts.push(Buffer.concat([Buffer.from([ESC, 0x2a, 33, width & 0xff, width >> 8]), data, Buffer.from([0x0a])]));
-    }
-  }
-  const tail = [...(method === 'escstar' ? [ESC, 0x32] : []), ESC, 0x64, Math.max(0, Math.min(255, opts.feedLines ?? 4))];
-  if (opts.cut !== false) tail.push(GS, 0x56, 0x01);
-  parts.push(Buffer.from(tail));
-  return parts;
+  throw new Error(`Printer sozlamasi noto'g'ri: "${v}" (auto | none | usb:<yo'l> | queue:<nom> | tcp:<ichki manzil>:<port> | file:<fayl>)`);
 }
 
 /* ================================================================ Windows yordamchisi */
@@ -315,25 +153,43 @@ export interface DetectedPrinters {
   queues: { name: string; driver: string; port: string }[];
 }
 
+type FixedTarget = Exclude<PrinterTarget, { kind: 'auto' }>;
+
+/** Printer identifikatori (printing.ts) ↔ ichki nishon. */
+export function targetId(t: PrinterTarget): string {
+  if (t.kind === 'auto' || t.kind === 'none') return t.kind;
+  if (t.kind === 'usb') return `usb:${t.path}`;
+  if (t.kind === 'queue') return `queue:${t.name}`;
+  if (t.kind === 'tcp') return `tcp:${t.host}:${t.port}`;
+  return `file:${t.path}`;
+}
+
+/** Windows navbati chek printeri emasligi deyarli aniq bo'lgan holatlar (PDF, faks, XPS...). */
+const NOT_RECEIPT = /pdf|xps|onenote|fax|microsoft print|send to/i;
+
 export class ReceiptPrinter {
-  readonly autoPrint: boolean;
   private readonly font: 'A' | 'B';
   private readonly mode: PrintMode;
-  private readonly widthDots: number;
   private readonly raster: RasterMethod;
-  private resolved: { target: Exclude<PrinterTarget, { kind: 'auto' }>; label: string } | null = null;
+  private readonly platform: NodeJS.Platform;
+  private target: PrinterTarget;
+  private widthDots: number;
+  private auto: boolean;
+  /** Tanlangan printerning kassirga ko'rinadigan nomi (ro'yxatdan tanlanganda saqlanadi). */
+  private selectedName: string | null = null;
+  private resolved: { target: FixedTarget; label: string } | null = null;
   private lastError: string | null = null;
   private helper: WindowsRawHelper | null = null;
-  private readonly platform: NodeJS.Platform;
 
   constructor(
-    private readonly target: PrinterTarget,
+    target: PrinterTarget,
     opts: { autoPrint?: boolean; font?: 'A' | 'B'; platform?: NodeJS.Platform; mode?: PrintMode; widthDots?: number; raster?: RasterMethod } = {},
   ) {
+    this.target = target;
     this.raster = opts.raster ?? 'gsv0';
     this.mode = opts.mode ?? 'auto';
     this.widthDots = opts.widthDots ?? 384;
-    this.autoPrint = opts.autoPrint ?? true;
+    this.auto = opts.autoPrint ?? true;
     this.font = opts.font ?? 'A';
     this.platform = opts.platform ?? process.platform;
     if (target.kind !== 'auto') this.resolved = { target, label: describeTarget(target) };
@@ -352,9 +208,13 @@ export class ReceiptPrinter {
     return new ReceiptPrinter(parsePrinterSetting(env.POS_PRINTER), { autoPrint: env.POS_AUTO_PRINT !== '0', font, mode, raster, widthDots: paper === '80' ? 576 : 384 });
   }
 
+  get autoPrint(): boolean {
+    return this.auto;
+  }
+
   /** Chek qatori kengligi (belgi): A shriftda 58 mm — 32, 80 mm — 48. Chek matni shu kenglikda tayyorlanadi. */
   get columns(): number {
-    return Math.floor(this.widthDots / (this.font === 'A' ? 12 : 9));
+    return columnsFor(this.widthDots, this.font);
   }
 
   private winHelper(): WindowsRawHelper {
@@ -374,6 +234,59 @@ export class ReceiptPrinter {
     return { usb: arr(parsed.usb), queues: arr(parsed.queues) };
   }
 
+  /* ---------------------------------------------------------------- tanlash (printer sozlamalari bo'limi) */
+
+  /**
+   * Kassir tanlashi mumkin bo'lgan barcha printerlar: USB chek printerlari (drayversiz), Windowsda o'rnatilgan printerlar
+   * va — tanlangan bo'lsa — tarmoq printeri. Hozir tanlangan printer ulanmagan bo'lsa ham ro'yxatda qoladi (kassir nima
+   * tanlanganini ko'rishi kerak).
+   */
+  async list(): Promise<PrinterDevice[]> {
+    const found = await this.detect();
+    const devices: PrinterDevice[] = [
+      ...found.usb.map((u): PrinterDevice => ({ id: `usb:${u.path}`, name: u.name, kind: 'usb', detail: 'USB chek printeri (drayversiz)', receipt: true })),
+      ...found.queues.map((q): PrinterDevice => ({
+        id: `queue:${q.name}`, name: q.name, kind: 'windows', detail: [q.driver, q.port].filter(Boolean).join(' · '),
+        ...(NOT_RECEIPT.test(`${q.name} ${q.driver}`) || /^(PORTPROMPT:|nul:?|FILE:)$/i.test(q.port) ? { receipt: false } : {}),
+      })),
+    ];
+    const id = targetId(this.target);
+    if (this.target.kind === 'tcp') devices.push({ id, name: this.selectedName ?? `Tarmoq printeri ${this.target.host}`, kind: 'network', detail: `${this.target.host}:${this.target.port}`, receipt: true });
+    else if ((this.target.kind === 'usb' || this.target.kind === 'queue') && !devices.some((d) => d.id === id)) {
+      devices.push({ id, name: this.selectedName ?? describeTarget(this.target), kind: this.target.kind === 'usb' ? 'usb' : 'windows', detail: 'Hozir ulanmagan' });
+    }
+    return devices;
+  }
+
+  settings(): PrinterSettings {
+    return { printerId: targetId(this.target), printerName: this.selectedName ?? (this.target.kind === 'auto' ? 'Avtomatik' : describeTarget(this.target)), paper: this.widthDots === 576 ? 80 : 58, autoPrint: this.auto };
+  }
+
+  /**
+   * Sozlamani o'zgartiradi. `checked: false` — bazadan o'qilgan (avval tekshirilgan) qiymat: ro'yxat so'ralmaydi, printer hozir
+   * ulanmagan bo'lsa ham tanlov saqlanib qoladi. Interfeysdan kelgan tanlov esa ro'yxat bo'yicha tekshiriladi.
+   */
+  async configure(patch: PrinterSettingsPatch, checked = true): Promise<PrinterSettings> {
+    if (patch.printerId !== undefined && patch.printerId !== targetId(this.target)) {
+      const devices = checked ? await this.list() : [];
+      if (checked) {
+        const problem = checkPrinterChoice(patch.printerId, devices, true);
+        if (problem) throw new PrinterChoiceError(problem);
+      }
+      const next = parsePrinterSetting(patch.printerId);
+      if (next.kind === 'file' && checked) throw new PrinterChoiceError("Bu printer turini ekrandan tanlab bo'lmaydi");
+      this.target = next;
+      this.resolved = next.kind === 'auto' ? null : { target: next, label: describeTarget(next) };
+      this.selectedName = patch.printerName?.trim() || devices.find((d) => d.id === patch.printerId)?.name || null;
+      this.lastError = null;
+    } else if (patch.printerName !== undefined && patch.printerName.trim()) {
+      this.selectedName = patch.printerName.trim();
+    }
+    if (patch.paper !== undefined) this.widthDots = paperDots(patch.paper);
+    if (patch.autoPrint !== undefined) this.auto = patch.autoPrint;
+    return this.settings();
+  }
+
   /** auto rejimida printerni qidiradi; topilmasa null. */
   private async ensureResolved(force = false): Promise<typeof this.resolved> {
     if (this.target.kind !== 'auto') return this.resolved;
@@ -389,16 +302,17 @@ export class ReceiptPrinter {
   async status(): Promise<PrinterStatus> {
     try {
       const r = await this.ensureResolved();
-      return { configured: Boolean(r) && this.target.kind !== 'none', autoPrint: this.autoPrint, description: r?.label ?? 'Chek printeri topilmadi', lastError: this.lastError };
+      const label = this.target.kind === 'auto' ? r?.label : (this.selectedName ?? r?.label);
+      return { configured: Boolean(r) && this.target.kind !== 'none', autoPrint: this.auto, description: label ?? 'Chek printeri topilmadi', lastError: this.lastError };
     } catch (err) {
-      return { configured: false, autoPrint: this.autoPrint, description: 'Chek printeri topilmadi', lastError: err instanceof Error ? err.message : String(err) };
+      return { configured: false, autoPrint: this.auto, description: 'Chek printeri topilmadi', lastError: err instanceof Error ? err.message : String(err) };
     }
   }
 
   async print(text: string): Promise<PrintResult> {
-    if (this.target.kind === 'none') return { ok: false, error: 'Chek printeri o\'chirilgan (POS_PRINTER=none)' };
+    if (this.target.kind === 'none') return { ok: false, error: 'Chek printeri tanlanmagan (chop etish o\'chirilgan)' };
     try {
-      const data = await this.encode(text);
+      const data = await encodeReceipt(text, { font: this.font, mode: this.mode, widthDots: this.widthDots, raster: this.raster, ...(this.platform === 'win32' ? { render: this.render } : {}) });
       const r = await this.ensureResolved();
       if (!r) {
         throw new Error('Chek printeri topilmadi: USB kabel va printer quvvatini tekshiring');
@@ -406,7 +320,8 @@ export class ReceiptPrinter {
       try {
         await this.send(r.target, data);
       } catch (err) {
-        // USB qayta ulanganda qurilma yo'li o'zgarishi mumkin: auto rejimida bir marta qayta qidiriladi.
+        // Belgilangan printer ishlamasa chek BOSHQA printerga yuborilmaydi (printing.ts). Faqat hech narsa belgilanmagan
+        // (auto) holatda bir marta qayta qidiriladi: USB qayta ulanganda qurilma yo'li o'zgarishi mumkin.
         if (this.target.kind !== 'auto') throw err;
         const again = await this.ensureResolved(true);
         if (!again) throw err;
@@ -420,51 +335,21 @@ export class ReceiptPrinter {
     }
   }
 
-  /**
-   * Chekni baytlarga aylantiradi. Matnda kirill (yoki ASCII da yo'q boshqa belgi) bo'lsa, chek Windows shrifti bilan
-   * rasmga chizilib yuboriladi — printerning kod sahifasiga bog'liq emas. Rasm chizib bo'lmasa (Windows emas,
-   * yordamchi xatosi), lotinga o'girilgan matn chop etiladi: chek baribir chiqishi kerak.
-   */
-  private async encode(text: string): Promise<Buffer[]> {
-    // Fiskal chekdagi QR qatori printerning o'z QR buyrug'i bilan kamida 30×30 mm qilib chiziladi; qolgan qism — matn/rasm.
-    const segments = splitQrSegments(text);
-    const image = this.mode === 'image' || (this.mode === 'auto' && needsImage(text));
-    const out: Buffer[] = [];
-    for (const [i, seg] of segments.entries()) {
-      const last = i === segments.length - 1;
-      if (seg.kind === 'qr') {
-        out.push(encodeEscPosQr(seg.data, this.widthDots));
-        if (last) out.push(Buffer.from([ESC, 0x64, 4, GS, 0x56, 0x01]));
-        continue;
-      }
-      out.push(...(await this.encodeText(seg.text, image, last)));
-    }
-    return out;
-  }
+  /** Kirill matnni Windows shrifti bilan rasmga chizadi (print-raw.ps1, RENDER). */
+  private readonly render: TextRenderer = async (body, widthDots, cols) => {
+    const reply = await this.winHelper().request(`RENDER ${widthDots} ${cols} ${Buffer.from(body, 'utf8').toString('base64')}`);
+    const m = /^OK (\d+) (\d+) (\S+)$/.exec(reply);
+    if (!m) throw new Error(reply.replace(/^ERR\s*/, '') || 'rasm chizilmadi');
+    return { widthBytes: Number(m[1]), height: Number(m[2]), bits: Buffer.from(m[3]!, 'base64') };
+  };
 
-  private async encodeText(text: string, image: boolean, last: boolean): Promise<Buffer[]> {
-    const tail = { feedLines: last ? 4 : 0, cut: last };
-    if (image && this.platform === 'win32') {
-      try {
-        const cols = this.columns;
-        const body = wrapLines(softAscii(text), cols);
-        const reply = await this.winHelper().request(`RENDER ${this.widthDots} ${cols} ${Buffer.from(body, 'utf8').toString('base64')}`);
-        const m = /^OK (\d+) (\d+) (\S+)$/.exec(reply);
-        if (!m) throw new Error(reply.replace(/^ERR\s*/, '') || 'rasm chizilmadi');
-        return encodeEscPosRaster(Buffer.from(m[3]!, 'base64'), Number(m[1]), Number(m[2]), { method: this.raster, ...tail });
-      } catch (err) {
-        console.error("Chekni rasm qilib bo'lmadi, lotin matnda chop etiladi:", err instanceof Error ? err.message : err);
-      }
-    }
-    return [encodeEscPos(text, { font: this.font, ...tail })];
-  }
-
-  private async send(target: Exclude<PrinterTarget, { kind: 'auto' }>, parts: Buffer[]): Promise<void> {
+  private async send(target: FixedTarget, parts: Buffer[]): Promise<void> {
     if (target.kind === 'none') throw new Error('Chek printeri o\'chirilgan');
     if (target.kind === 'file') {
       appendFileSync(target.path, Buffer.concat(parts));
       return;
     }
+    if (target.kind === 'tcp') return sendTcp(target.host, target.port, parts);
     // Windows navbati (spooler) oqimni o'zi boshqaradi — bitta hujjat qilib yuboriladi. USB ga to'g'ridan-to'g'ri
     // yozishda esa rasm bo'laklari alohida-alohida, orasida tanaffus bilan ketadi (printer buferi to'lib ketmasin).
     const chunks = target.kind === 'queue' ? [Buffer.concat(parts)] : parts;
@@ -484,9 +369,42 @@ export class ReceiptPrinter {
   }
 }
 
-function describeTarget(t: Exclude<PrinterTarget, { kind: 'auto' }>): string {
+/** Interfeysdan kelgan printer tanlovi qabul qilinmadi (yo'llar buni 422 qilib qaytaradi). */
+export class PrinterChoiceError extends Error {}
+
+/** Tarmoq printeri (odatda 9100-port, "RAW/JetDirect"): baytlar to'g'ridan-to'g'ri TCP orqali yuboriladi. */
+function sendTcp(host: string, port: number, parts: Buffer[]): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const socket = connect({ host, port });
+    let done = false;
+    const finish = (err?: Error) => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      if (err) reject(new Error(`Tarmoq printeri ${host}:${port} — ${err.message}`));
+      else resolve();
+    };
+    socket.setTimeout(8000, () => finish(new Error('javob bermadi (manzil va tarmoqni tekshiring)')));
+    // Tizim xatosi (ECONNREFUSED, EHOSTUNREACH...) kassirga tushunarsiz — nima tekshirish kerakligi aytiladi.
+    socket.once('error', () => finish(new Error("ulanib bo'lmadi (printer yoqilganini, manzil va portni tekshiring)")));
+    socket.once('connect', async () => {
+      try {
+        for (const [i, chunk] of parts.entries()) {
+          if (i > 0) await new Promise((r) => setTimeout(r, BAND_PAUSE_MS));
+          await new Promise<void>((ok, bad) => socket.write(chunk, (e) => (e ? bad(e) : ok())));
+        }
+        socket.end(() => finish());
+      } catch (e) {
+        finish(e as Error);
+      }
+    });
+  });
+}
+
+function describeTarget(t: FixedTarget): string {
   if (t.kind === 'none') return 'Chop etish o\'chirilgan';
   if (t.kind === 'usb') return `USB printer (${t.path.split('#')[1] ?? t.path})`;
   if (t.kind === 'queue') return `Windows printeri: ${t.name}`;
+  if (t.kind === 'tcp') return `Tarmoq printeri ${t.host}:${t.port}`;
   return `Fayl: ${t.path}`;
 }

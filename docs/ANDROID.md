@@ -94,8 +94,9 @@ bir xil (`submitQuery`). Kadrning ramka atrofidagi qismi o'qiladi. Bluetooth ska
 
 ## Hali yo'q
 
-- **Chek printeri** (Bluetooth / tarmoq ESC/POS): kodlash `core/printer.ts` da tayyor, Android uzatish qismi va printer tanlash yozilmagan.
-  Hozir chek ekranda ko'rsatiladi, «Chop etish» — «Chek printeri sozlanmagan».
+- **Chek printeri haqiqiy qurilmada sinalmagan.** Printer tanlash (Kassa → Printer sozlamalari) va uzatish yozilgan: juftlangan
+  Bluetooth (SPP), USB (OTG) va tarmoq printeri — `KassaPrinter.java`, `src/android/printer.ts`; tartibi `docs/QURILMALAR.md`
+  («Android'da printer»). Faqat BLE printerlar va ilova ichidan juftlash yo'q.
 - Fiskal modul — kompyuterdagi kabi faqat interfeys (`packages/fiscal`). Android uchun modul drayveri operator bilan alohida kelishiladi.
 - Ishchi imzo kaliti, Google Play yoki boshqa tarqatish yo'li, avtomatik yangilanish.
 - iPhone: so'ralmagan. Yadro va interfeys shu holda yaraydi, faqat qobiq qismi Swift'da qayta yoziladi.

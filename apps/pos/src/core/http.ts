@@ -67,7 +67,7 @@ export async function buildLocalApi(options: LocalApiOptions): Promise<FastifyIn
   });
 
   registerLocalRoutes(app as unknown as LocalRouter, {
-    engine, store, printer: options.printer,
+    engine, store, printer: options.printer, platform: 'windows',
     saveScannerDiag: options.scannerDiagFile ? (line) => appendFileSync(options.scannerDiagFile!, `${line}\n`) : undefined,
   });
 

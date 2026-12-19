@@ -344,3 +344,12 @@
 .camera .phone-bar, .camera-hint, .camera-problem { z-index: 1; }
 .camera-hint { position: absolute; left: 16px; right: 16px; bottom: calc(40px + env(safe-area-inset-bottom)); text-align: center; font-size: 16px; }
 .camera-problem { position: relative; margin: auto 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* Printer sozlamalari: tanlanadigan printerlar ro'yxati */
+.printer-list { display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow-y: auto; }
+.printer-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.printer-row:hover { border-color: var(--border-strong); }
+.printer-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.printer-row input { margin-top: 3px; accent-color: var(--accent); }
+.printer-row .small { display: block; overflow-wrap: anywhere; }
+.printer-net { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
