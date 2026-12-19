@@ -6,7 +6,7 @@ import { type CartLine, type CatalogPage, type ProductView, type Quote, type Ref
 import { Icon, PHONE_UI, PhoneBar, PhoneCart, PhoneCartBar, PhoneCartButton, PhoneMenu, PhoneProduct } from './phone.tsx';
 import { useScannerWedge } from './scanner.ts';
 import { HeldDialog, PaymentDialog, PrescriptionDialog, type PrintResult, ReceiptDialog, type ReceiptView, RefundDialog } from './dialogs.tsx';
-import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, PrinterSettingsDialog, ScannerTestDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
+import { CashDialog, CashHistoryDialog, CloseShiftDialog, type MenuItem, SalesJournalDialog, PrinterSettingsDialog, ScannerTestDialog, ServerAddressDialog, ShiftReportDialog, ShiftsDialog, TopMenu } from './menus.tsx';
 
 // Kamera faqat Android ilovasida: shart shu yerda to'g'ridan-to'g'ri yozilgani uchun kompyuter yig'masiga modul umuman tushmaydi.
 const CameraScanner = import.meta.env.MODE === 'android' ? lazy(() => import('./camera.tsx').then((m) => ({ default: m.CameraScanner }))) : null;
@@ -109,7 +109,7 @@ function offlineLabel(status: Status): { cls: string; text: string; short: strin
 
 type Dialog =
   | null
-  | 'menu' | 'camera' | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest' | 'printer'
+  | 'menu' | 'camera' | 'pay' | 'held' | 'journal' | 'cashIn' | 'cashOut' | 'cashHistory' | 'xreport' | 'closeShift' | 'shifts' | 'scannerTest' | 'printer' | 'server'
   | { rx: number }
   | { receipt: ReceiptView }
   | { refund: number | undefined }
@@ -377,6 +377,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
     'sep',
     { label: 'Skaner sinovi', onClick: () => setDialog('scannerTest') },
     { label: 'Printer sozlamalari', hint: 'Chek printerini tanlash va sinash', onClick: () => setDialog('printer') },
+    { label: 'Server manzili', hint: status.serverUrl ?? undefined, onClick: () => setDialog('server') },
   ];
   const shiftMenu: MenuItem[] = [
     { label: 'Smena hisoboti (X-hisobot)', kbd: 'F8', disabled: !hasShift, hint: needShift, onClick: () => setDialog('xreport') },
@@ -697,6 +698,7 @@ function Workplace(props: { status: Status; refresh: () => Promise<void>; locked
       {dialog === 'closeShift' && <CloseShiftDialog onClose={closeDialog} onChanged={refresh} />}
       {dialog === 'scannerTest' && <ScannerTestDialog onClose={closeDialog} />}
       {dialog === 'printer' && <PrinterSettingsDialog onClose={closeDialog} />}
+      {dialog === 'server' && <ServerAddressDialog current={status.serverUrl ?? null} onClose={closeDialog} onChanged={afterChange} />}
       {dialog === 'shifts' && <ShiftsDialog onClose={closeDialog} onOpen={(shiftId) => setDialog({ shiftReport: shiftId })} />}
       {isObj && 'shiftReport' in dialog && <ShiftReportDialog shiftId={dialog.shiftReport} onClose={closeDialog} onBack={() => setDialog('shifts')} />}
     </div>

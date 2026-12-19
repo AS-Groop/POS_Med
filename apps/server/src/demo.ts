@@ -5,6 +5,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SESSION_MAX_HOURS } from '@pos-med/domain';
@@ -36,7 +37,11 @@ const panelServed = await servePanel(app.http);
 const { seeded } = await seedDemo(app);
 
 const port = Number(process.env.PORT ?? 3000);
-await app.http.listen({ port, host: '127.0.0.1' });
+// Standart — faqat shu kompyuter. `--lan` (pnpm demo:server:lan) yoki HOST=0.0.0.0 — ichki tarmoqdagi telefon va planshet ham
+// ulanadi (kabelsiz). DIQQAT: namoyish parollari hammaga ma'lum (seed.ts) — faqat ishonchli tarmoqda, vaqtincha yoqing.
+const lan = process.argv.includes('--lan');
+const host = process.env.HOST ?? (lan ? '0.0.0.0' : '127.0.0.1');
+await app.http.listen({ port, host });
 const stopUplink = app.uplink.start(30_000);
 
 // Faollashtirilmagan kassalar uchun kod chiqariladi (kassa dasturida bir marta kiritiladi).
@@ -45,6 +50,11 @@ const login = await app.http.inject({ method: 'POST', url: '/auth/login', payloa
 const token = login.statusCode === 200 ? (JSON.parse(login.body) as { token: string }).token : null;
 
 console.log(`\nNamoyish serveri: http://127.0.0.1:${port}  ${seeded ? '(namoyish ma\'lumotlari yuklandi)' : ''}`);
+if (host !== '127.0.0.1' && host !== 'localhost') {
+  const addresses = Object.values(networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => `http://${a!.address}:${port}`);
+  console.log(`ICHKI TARMOQDA OCHIQ. Telefon va planshetda server manzili: ${addresses.join('  yoki  ') || '(tarmoq manzili topilmadi)'}`);
+  console.log("  Namoyish parollari ma'lum — faqat ishonchli tarmoqda ishlating. Windows xavfsizlik devori so'rasa, xususiy tarmoq uchun ruxsat bering.");
+}
 console.log(panelServed ? `Boshqaruv paneli shu manzilda ochiladi.` : `Boshqaruv paneli yig'ilmagan: pnpm --filter @pos-med/web build (yoki pnpm dev:web).`);
 console.log(`Kirish ma'lumotlari: apps/server/src/seed.ts faylidagi DEMO konstantasida.`);
 if (token) {

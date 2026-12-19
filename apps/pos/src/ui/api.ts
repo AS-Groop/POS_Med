@@ -36,6 +36,8 @@ export async function api<T>(method: 'GET' | 'POST', path: string, body?: unknow
 
 export interface Status {
   appVersion: string;
+  /** Tugun (server) manzili; faollashtirilmagan bo'lsa null. */
+  serverUrl?: string | null;
   /** Virtual kassa seriya raqami (faollashtirilgandan keyin). */
   registerSerial: string | null;
   /** Kompyuter soati server vaqtidan sezilarli farq qilsa — ogohlantirish matni. */

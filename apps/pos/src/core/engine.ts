@@ -53,6 +53,7 @@ import {
 import { verifyPassword } from '@pos-med/domain/node';
 import { type FiscalLock, type FiscalModule, type FiscalModuleState, type FiscalReceiptRequest, type FiscalZReport, FiscalError, fiscalBindingLock, fiscalLock } from '@pos-med/fiscal';
 import { type CardTerminal, type QrPaymentProvider, paymentConnections } from './payments.ts';
+import { isLanHost } from './printing.ts';
 import { Store } from './store.ts';
 
 export const APP_VERSION = PRODUCT_VERSION;
@@ -274,6 +275,7 @@ export class PosEngine {
     const config = this.config;
     return {
       appVersion: APP_VERSION,
+      serverUrl: this.serverUrl,
       registerSerial: config ? registerSerial(config.registerId) : null,
       activated: Boolean(config),
       config: this.config,
@@ -339,6 +341,45 @@ export class PosEngine {
     this.store.setMeta('token', body.token);
     await this.sync();
     if (!this.config) throw new PosError('ACTIVATION_FAILED', this.lastSyncError ?? 'Birinchi sinxronlash amalga oshmadi');
+  }
+
+  /** Tugun manzili (kassirga ko'rsatish uchun); faollashtirilmagan bo'lsa null. */
+  get serverUrl(): string | null {
+    return this.config ? this.store.getMeta('server_url') : null;
+  }
+
+  /**
+   * Tugun manzilini almashtiradi: tugun boshqa manzilga ko'chgan yoki kassa kabel o'rniga Wi-Fi orqali ulanadigan bo'lgan.
+   * Kassa qayta faollashtirilmaydi — token, cheklar va chek raqamlari joyida qoladi.
+   *
+   * Yangi manzil O'SHA tugun ekani shu yerda tekshiriladi: mavjud token bilan sinxron o'tishi kerak (token faqat o'z tugunida
+   * tanilgan). O'tmasa eski manzil qaytariladi. Token begona qurilmaga ketib qolmasligi uchun manzil faqat `https://` yoki
+   * ichki tarmoqdagi `http://` bo'lishi mumkin — faollashtirishdagi kabi.
+   */
+  async changeServer(serverUrl: string): Promise<void> {
+    this.requireCashier();
+    this.requireConfig();
+    const base = serverUrl.trim().replace(/\/+$/, '');
+    let url: URL;
+    try {
+      url = new URL(base);
+    } catch {
+      throw new PosError('BAD_SERVER_URL', "Server manzili noto'g'ri. Namuna: http://192.168.1.10:3000");
+    }
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLanHost(url.hostname))) {
+      throw new PosError('BAD_SERVER_URL', "Internetdagi server manzili https:// bilan boshlanishi kerak; http:// faqat ichki tarmoqdagi manzil uchun");
+    }
+    const previous = this.store.getMeta('server_url');
+    if (!previous) throw new PosError('NOT_ACTIVATED', 'Kassa faollashtirilmagan');
+    if (base === previous) return;
+    await this.syncing; // ketayotgan sinxron eski manzil bilan tugasin
+    this.store.setMeta('server_url', base);
+    const result = await this.sync();
+    if (!result.ok) {
+      this.store.setMeta('server_url', previous);
+      void this.sync();
+      throw new PosError('SERVER_UNREACHABLE', `Yangi manzil bilan ulanib bo'lmadi (${result.error ?? 'javob yo\'q'}). Avvalgi manzil qoldirildi`);
+    }
   }
 
   private async api<T>(method: string, path: string, body?: unknown, timeoutMs = 30_000): Promise<T> {

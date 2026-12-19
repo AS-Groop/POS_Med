@@ -53,6 +53,16 @@ pnpm android:sinov    # apps/pos/android/pos-med-kassa-<versiya>-sinov.apk
    tugunda esa `unique (register_id, number)` bor — cheklar «Serverda qayta ishlash xatosi» bilan navbatda qolib ketadi (telefonda kuzatilgan,
    2026-12-11; Android'ga xos emas, kompyuter kassasini almashtirganda ham shunday bo'ladi). Tuzatilmagan, ochiq masala.
 
+**Kabelsiz (Wi-Fi) ulanish.** `adb reverse` har safar kabel uzilib ulanganda o'chadi; kassa serverni topa olmay, 48 soatdan keyin
+bloklanadi (2026-12-19 da telefonda aynan shunday bo'lgan). Kabelsiz ishlash uchun:
+
+1. Kompyuterda namoyish tugunini tarmoqda oching: `pnpm demo:server:lan` (yoki `HOST=0.0.0.0`). Konsolda telefon uchun manzil chiqadi
+   (`http://192.168.x.x:3000`). Windows xavfsizlik devori so'rasa — xususiy tarmoq uchun ruxsat bering. Namoyish parollari hammaga
+   ma'lum (`seed.ts`), shuning uchun faqat ishonchli tarmoqda va vaqtincha.
+2. Telefon/planshet shu Wi-Fi tarmog'ida bo'lsin (mobil internet orqali ko'rinmaydi).
+3. Yangi qurilma: faollashtirishda shu manzilni kiriting. Allaqachon faollashtirilgan kassa: **Kassa → Server manzili** —
+   manzilni almashtiradi, qayta faollashtirish kerak emas (cheklar va raqamlar joyida qoladi).
+
 Jurnal: `adb logcat -s chromium`; sahifani tekshirish (SINOV yig'masida): kompyuterdagi Chrome → `chrome://inspect`.
 
 ## Xavfsizlik

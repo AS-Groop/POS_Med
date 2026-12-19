@@ -189,6 +189,7 @@ xatti-harakat: `apps/hub/test/hub.test.ts`.
 |---|---|
 | `GET /api/printer` | Printer holati: `{ configured, autoPrint, description, lastError }` |
 | `POST /api/diagnostics/scanner` `{ events, decoded }` | "Skaner sinovi" oynasi: xom tugma hodisalarini `scanner-diag.jsonl` ga yozadi |
+| `POST /api/server` `{ serverUrl }` | Tugun manzilini almashtirish (qayta faollashtirishsiz); `https://` yoki ichki tarmoqdagi `http://`; token bilan sinxron o'tmasa avvalgi manzil qoladi (`BAD_SERVER_URL`, `SERVER_UNREACHABLE`). `GET /api/status` da `serverUrl` |
 | `GET /api/printers` | Printer sozlamalari bo'limi: barcha mavjud printerlar, joriy tanlov va holat (`{ items, error, settings, status, platform }`) |
 | `POST /api/printer/settings` `{ printerId?, printerName?, paper?, autoPrint? }` | Printerni belgilash; faqat ro'yxatdagi printer, ichki tarmoqdagi `tcp:` manzil, `none` yoki (kompyuterda) `auto`. Xato — 422 `BAD_PRINTER` |
 | `POST /api/printer/test` | Sinov cheki (FISKAL CHEK EMAS) |

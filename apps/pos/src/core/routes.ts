@@ -84,6 +84,11 @@ export function registerLocalRoutes(app: LocalRouter, options: LocalRouteOptions
     return engine.status();
   });
   app.post('/api/sync', async () => engine.sync());
+  // Tugun manzilini almashtirish (kabel → Wi-Fi, tugun ko'chgan): kassir kirgan bo'lishi shart; yangi manzil token bilan tekshiriladi.
+  app.post('/api/server', async (req) => {
+    await engine.changeServer(z.object({ serverUrl: z.string().trim().min(8).max(200) }).parse(req.body).serverUrl);
+    return engine.status();
+  });
   app.post('/api/login', async (req) => {
     const body = z.object({ login: z.string().min(1).max(60), password: z.string().min(1).max(200) }).parse(req.body);
     return engine.login(body.login, body.password);

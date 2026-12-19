@@ -708,3 +708,39 @@ export function PrinterSettingsDialog(props: { onClose: () => void }) {
     </Modal>
   );
 }
+
+/* ================================================================ Server manzili */
+
+/**
+ * Tugun (dorixona serveri) manzilini almashtirish: kassa kabel o'rniga Wi-Fi orqali ulanadigan bo'lganda yoki server
+ * boshqa manzilga ko'chganda. Kassa qayta faollashtirilmaydi; yangi manzil shu dorixona serveri ekanini yadro tekshiradi.
+ */
+export function ServerAddressDialog(props: { current: string | null; onClose: () => void; onChanged: () => Promise<void> }) {
+  const [url, setUrl] = useState(props.current ?? '');
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, run] = useAction();
+  const changed = url.trim().replace(/\/+$/, '') !== (props.current ?? '');
+  const save = () => changed && !busy && run(async () => {
+    setNote(null);
+    try {
+      await api('POST', '/server', { serverUrl: url.trim() });
+      await props.onChanged();
+      setNote({ ok: true, text: 'Saqlandi: kassa yangi manzil orqali server bilan sinxronlandi.' });
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error ? err.message : 'Saqlab bo\'lmadi' });
+    }
+  });
+  return (
+    <Modal title="Server manzili" onClose={props.onClose} footer={<><button className="btn" onClick={props.onClose}>Yopish</button><button className="btn primary" disabled={busy || !changed || url.trim().length < 8} onClick={save}>{busy ? 'Tekshirilmoqda…' : 'Tekshirish va saqlash'}</button></>}>
+      <div className="stack">
+        <div className="alert info small">Kassa shu manzildagi dorixona serveri bilan ishlaydi. Manzilni faqat server ko'chganda yoki ulanish usuli o'zgarganda (masalan, kabel o'rniga Wi-Fi) almashtiring. Cheklar va sozlamalar saqlanib qoladi.</div>
+        <div className="totals-row"><span className="muted">Hozirgi manzil</span><b style={{ overflowWrap: 'anywhere' }}>{props.current ?? '—'}</b></div>
+        <Field label="Yangi manzil" hint="Ichki tarmoqda: http://192.168.1.10:3000 · internetda faqat https://">
+          <input className="input" value={url} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="http://192.168.1.10:3000" onChange={(e) => { setUrl(e.target.value); setNote(null); }} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        </Field>
+        {note && <div className={`alert ${note.ok ? 'ok' : 'danger'} small`}>{note.text}</div>}
+        <div className="small muted">Saqlashdan oldin kassa yangi manzilga ulanib ko'radi. Ulanmasa yoki u boshqa dorixona serveri bo'lsa, avvalgi manzil qoladi.</div>
+      </div>
+    </Modal>
+  );
+}

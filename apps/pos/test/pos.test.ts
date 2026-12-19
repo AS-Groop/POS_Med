@@ -311,6 +311,21 @@ describe('kassa yadrosi', () => {
   });
 
   it('kechiktirilgan chek, kassa amallari, smena hisoboti', async () => {
+    // Server manzilini almashtirish (kabel → Wi-Fi): qayta faollashtirishsiz; yangi manzil token bilan sinxron o'tsa saqlanadi.
+    expect((await engine.status()).serverUrl).toBe(SERVER);
+    await expect(engine.changeServer('192.168.1.10:3000')).rejects.toMatchObject({ code: 'BAD_SERVER_URL' });
+    await expect(engine.changeServer('http://8.8.8.8:3000')).rejects.toMatchObject({ code: 'BAD_SERVER_URL' }); // internetda faqat https
+    await expect(engine.changeServer('ftp://192.168.1.10')).rejects.toMatchObject({ code: 'BAD_SERVER_URL' });
+    online = false; // yangi manzilda server javob bermaydi → avvalgi manzil qoladi
+    await expect(engine.changeServer('http://192.168.1.10:3000')).rejects.toMatchObject({ code: 'SERVER_UNREACHABLE' });
+    expect(engine.serverUrl).toBe(SERVER);
+    online = true;
+    await engine.changeServer('http://192.168.1.10:3000/');
+    expect(engine.serverUrl).toBe('http://192.168.1.10:3000');
+    expect((await engine.sync()).ok).toBe(true);
+    expect(store.verifyIntegrity()).toBeNull(); // manzil — muhrlangan sozlama: Store orqali o'zgargani uchun buzilish emas
+    store.setMeta('server_url', SERVER); // sinovdagi manzil (http://server.test) ekrandan qabul qilinmaydi — to'g'ridan-to'g'ri qaytariladi
+
     const held = engine.hold({ lines: [{ productId: ids.otc!, units: 2 }] }, 'Kutayotgan xaridor');
     expect(engine.listHeld()).toHaveLength(1);
     expect(engine.resumeHeld(held.id).lines[0]!.units).toBe(2);

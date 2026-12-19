@@ -170,3 +170,16 @@ ajratish va faqat ishonchli IP manzillardan ruxsat berish.
 - Shu hujjatning 1-bo'limi va 6.1-jadvalning bajarilish holati.
 - Topshirishdan oldin o'z stendimizda OWASP ZAP bilan skan va 6.1 bo'yicha qo'lda tekshiruv; `pnpm audit --prod` toza.
 - Fiskal qism o'zgarsa qayta xulosa kerak: ekspertiza vaqtini fiskal modul ulanishiga moslash.
+
+## Kassada server manzilini almashtirish (2026-12-19)
+
+`POST /api/server` (kassa lokal API, kassir kirgan bo'lishi shart) → `engine.changeServer`. `server_url` — muhrlangan sozlama
+(`SEALED_META`), shuning uchun faqat `Store` orqali o'zgaradi. Himoya:
+
+- manzil faqat `https://` yoki ichki tarmoqdagi `http://` (faollashtirishdagi qoida bilan bir xil) — token internetga ochiq ketmaydi;
+- yangi manzil **o'sha tugun** ekani mavjud token bilan sinxron o'tishi orqali tasdiqlanadi; o'tmasa avvalgi manzil qaytariladi;
+- qoldiq xavf: kassir aldab ichki tarmoqdagi begona qurilma manzilini kiritsa, token o'sha qurilmaga bir marta yuboriladi
+  (faollashtirish kodi bilan ham shunday xavf bor). Ishchi muhitda HTTPS va tugun sertifikatini tekshirish buni yopadi.
+
+Namoyish tuguni (`demo.ts`) standart holatda faqat `127.0.0.1` da tinglaydi; `--lan` — ataylab yoqiladigan rejim, ishchi tugunga
+(`node-main.ts`) aloqasi yo'q.

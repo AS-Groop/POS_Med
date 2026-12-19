@@ -131,6 +131,7 @@ pnpm check            # typecheck + testlar + yig'ish — har bir o'zgarishdan k
 pnpm test             # vitest (domen, tugun, kassa + tugun, markaz + tugun — hammasi PGlite ustida)
 pnpm demo:hub         # markaziy server + operator paneli, http://127.0.0.1:3100
 pnpm demo:server      # dorixona tuguni + boshqaruv paneli, http://127.0.0.1:3000 (PostgreSQL shart emas)
+pnpm demo:server:lan  # o'sha, lekin ichki tarmoqda ochiq: telefon/planshet kabelsiz ulanadi (docs/ANDROID.md); namoyish parollari ma'lum — vaqtincha
 pnpm demo:pos         # kassa (sinov fiskal rejimi), http://127.0.0.1:4310
 pnpm android:sinov    # Android kassa APK (SINOV) — docs/ANDROID.md
 pnpm dev:web | dev:operator | dev:pos    # interfeyslarni issiq qayta yuklash bilan (5173 / 5175 / 5174)
