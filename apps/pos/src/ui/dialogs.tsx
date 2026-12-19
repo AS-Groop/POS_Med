@@ -193,7 +193,7 @@ export function PrescriptionDialog(props: { value: Prescription | null; onClose:
     <Modal title="Retsept ma'lumoti" onClose={props.onClose} footer={<>{props.value && <button className="btn danger" onClick={() => props.onSave(null)}>O'chirish</button>}<button className="btn" onClick={props.onClose}>Bekor qilish</button><button className="btn primary" disabled={!ok} onClick={save}>Saqlash</button></>}>
       <div className="stack">
         <div className="alert info small">Retsept bilan beriladigan dori faqat elektron retsept bilan sotiladi, retsept raqami chekda chiqadi. Qog'oz retsept qabul qilinmaydi. Elektron retsept platformasi bilan avtomatik tekshiruv hali ulanmagan.</div>
-        <Field label="Elektron retsept raqami (retsept ID)"><input className="input" value={number} autoFocus onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></Field>
+        <Field label="Elektron retsept raqami (retsept ID)"><input className="input" value={number} autoFocus={!isTouch()} onChange={(e) => setNumber(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} /></Field>
         <Field label="Shifokor (ixtiyoriy)"><input className="input" value={doctor} onChange={(e) => setDoctor(e.target.value)} /></Field>
       </div>
     </Modal>
@@ -254,7 +254,7 @@ export function RefundDialog(props: { initialNumber?: number; onClose: () => voi
     <Modal title="Xaridordan qaytarish" wide onClose={props.onClose} footer={<>{!phone && <button className="btn" onClick={props.onClose}>Yopish</button>}<button className={`btn primary${phone ? ' phone-main' : ''}`} disabled={busy || items.length === 0 || buyerName.trim().length < 3 || (method !== 'cash' && rrn.trim() !== '' && !validTxn(rrn))} onClick={submit}>Qaytarish chekini urish</button></>}>
       <div className="stack">
         <div className="row">
-          <div className="grow"><Field label="Sotuv cheki raqami"><input className="input" value={number} autoFocus inputMode="numeric" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && number && search()} /></Field></div>
+          <div className="grow"><Field label="Sotuv cheki raqami"><input className="input" value={number} autoFocus={!isTouch()} inputMode="numeric" onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && number && search()} /></Field></div>
           <button className="btn" style={{ alignSelf: 'flex-end' }} disabled={!number || busy} onClick={search}>Topish</button>
         </div>
         {found && (

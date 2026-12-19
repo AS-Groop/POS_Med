@@ -72,7 +72,7 @@ function Activation(props: { onDone: () => void }) {
     <Centered title="Kassani faollashtirish">
       <p className="muted">Boshqaruv panelidagi «Kassalar» bo'limidan bir martalik faollashtirish kodini oling.</p>
       <Field label="Server manzili"><input className="input" value={serverUrl} inputMode={ANDROID ? 'url' : undefined} placeholder={ANDROID ? 'http://192.168.1.10:3000' : undefined} onChange={(e) => setServerUrl(e.target.value)} /></Field>
-      <Field label="Faollashtirish kodi"><input className="input" value={code} maxLength={8} autoFocus style={{ letterSpacing: '0.2em', textTransform: 'uppercase' }} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
+      <Field label="Faollashtirish kodi"><input className="input" value={code} maxLength={8} autoFocus={!isTouch()} style={{ letterSpacing: '0.2em', textTransform: 'uppercase' }} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
       <button className="btn primary lg" disabled={busy || code.length !== 8} onClick={submit}>Faollashtirish</button>
     </Centered>
   );
@@ -91,8 +91,8 @@ function Login(props: { status: Status; onDone: () => void }) {
     <Centered title={idle ? 'Kassa qulflangan' : 'Kassaga kirish'}>
       {idle && <div className="alert info small">Bir muddat harakat bo'lmagani uchun ekran qulflandi ({idle.fullName}). Savat va smena saqlangan — davom etish uchun parolni kiriting.</div>}
       <p className="muted">{props.status.config?.orgName} · {props.status.config?.branchName} · {props.status.config?.registerName}{props.status.registerSerial ? ` (${props.status.registerSerial})` : ''} · POS_Med {props.status.appVersion}</p>
-      <Field label="Login"><input className="input" value={login} autoFocus={!idle} autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
-      <Field label="Parol"><input className="input" type="password" value={password} autoFocus={Boolean(idle)} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
+      <Field label="Login"><input className="input" value={login} autoFocus={!isTouch() && (!idle)} autoComplete="username" onChange={(e) => setLogin(e.target.value)} /></Field>
+      <Field label="Parol"><input className="input" type="password" value={password} autoFocus={!isTouch() && (Boolean(idle))} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} /></Field>
       <button className="btn primary lg" disabled={busy || !login || !password} onClick={submit}>Kirish</button>
     </Centered>
   );

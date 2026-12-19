@@ -10,8 +10,16 @@ export const COMPACT = '(max-width: 1024px)';
 /** Asosiy ko'rsatkich — barmoq (sensorli ekran). Sichqonchali noutbuk bunga kirmaydi. */
 export const TOUCH = '(pointer: coarse) and (max-width: 1280px)';
 
-/** Sensorli qurilmada maydonga o'zicha fokus berilmaydi: ekran klaviaturasi chiqib, oynaning yarmini yopib qo'yadi. */
-export const isTouch = (): boolean => window.matchMedia(TOUCH).matches;
+/**
+ * Sensorli qurilmada maydonga o'zicha fokus berilmaydi: ekran klaviaturasi chiqib, oynaning yarmini yopib qo'yadi.
+ *
+ * `TOUCH` dagi kenglik chegarasi (1280) katta sensorli kassa monitorlarini (Windows, klaviatura va skaner bilan) kompyuter deb
+ * hisoblash uchun. Lekin yirik planshetlar ham undan keng bo'ladi: Samsung Tab A7 — 1333 px (2026-12-19 da aynan shu planshetda
+ * qidiruv maydoni doim fokusda qolib, ekran klaviaturasi yopilmagan). Shuning uchun Android va iOS da kenglikka qaralmaydi —
+ * ularda jismoniy klaviatura yo'q deb olinadi; faqat ko'rsatkich barmoq bo'lishi yetarli.
+ */
+export const isTouch = (): boolean =>
+  window.matchMedia(TOUCH).matches || (window.matchMedia('(pointer: coarse)').matches && /Android|iPhone|iPad|iPod/.test(navigator.userAgent));
 
 export function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);

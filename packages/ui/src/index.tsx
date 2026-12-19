@@ -60,7 +60,7 @@ export function MoneyInput(props: { value: number | null; onChange: (tiyin: numb
       inputMode="decimal"
       value={text}
       disabled={props.disabled}
-      autoFocus={props.autoFocus}
+      autoFocus={props.autoFocus && !isTouch()}
       placeholder={props.placeholder ?? '0'}
       data-autofocus={props.autoFocus ? '' : undefined}
       onFocus={(e) => e.currentTarget.select()}
