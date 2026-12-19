@@ -136,6 +136,7 @@ va vazifasini (`data-cell`: `title` — birinchi ustun, `value`, `action` — no
 **Boshqa qoidalar**
 - Kenglikni `style={{ width: 340 }}` bilan qotirmang: klass (`.w-search`) yoki `minmax(min(360px, 100%), 1fr)`.
 - Sensorli ekranda avtomatik fokus berilmaydi (`autoFocus={!isTouch()}`): ekran klaviaturasi oynaning yarmini yopadi. Bluetooth skaner
-  fokussiz ham ishlaydi (`useScannerWedge` butun oynada ushlaydi).
+  fokussiz ham ishlaydi (`useScannerWedge` butun oynada ushlaydi). `isTouch()` Android va iOS da ekran kengligiga qaramaydi
+  (yirik planshet 1280 px dan keng bo'ladi: Samsung Tab A7 — 1333 px); `MoneyInput` buni o'zi hisobga oladi.
 - Ma'lumot faqat `hover` da ko'rinmasin: bosilganda ham ochilsin.
 - Hech narsa yashirilmaydi: joy yetmasa ko'chadi yoki ochiladigan bo'ladi. «SINOV REJIMI», «NAMOYISH» va blok qatorlari hamma o'lchamda ochiq turadi.
