@@ -110,7 +110,7 @@ o'zgarishdan keyin `scripts/mobil-tekshiruv.mjs` ni yuriting (tartibi: `docs/RUN
 | ≤ 1100px (kassa) | yuqori qator ixcham: holat, kassir, sinxron, chiqish bitta menyuda (`.compact-only`); savat qatori to'r ko'rinishida, −/+ tugmalari bilan |
 | ≤ 900px (kassa) | jami bloki pastki yo'lakka tushadi: summa + «To'lov», tafsilot va amallar `.side-toggle` bilan ochiladi |
 | ≤ 640px (telefon) | panelda pastki qator (`.tabbar`), hujjatda uning o'rnida «Saqlash / O'tkazish» (`.doc-dock`), bo'lim nomi faqat yuqori qatorda; formalar bitta ustun, barcha jadvallar kartochka, oyna butun ekran, xabar (toast) tepada |
-| telefon, kassa (≤ 640px yoki sensorli va balandlik ≤ 500px — `PHONE_UI`) | alohida tartib: `apps/pos/src/ui/phone.tsx` (8.1); yotiq telefonda oynalar ham butun ekran |
+| telefon, kassa (≤ 640px yoki sensorli va EKRAN balandligi ≤ 500px, `max-device-height` — `PHONE_UI`; oyna balandligi emas, aks holda planshetda klaviatura ochilganda tartib almashib ketadi) | alohida tartib: `apps/pos/src/ui/phone.tsx` (8.1); yotiq telefonda oynalar ham butun ekran |
 | `pointer: coarse` va eni ≤ 1280px (sensorli telefon/planshet; kattaroq sensorli monoblok — kompyuter ko'rinishida) | tugma/maydon 44px, kichigi 38–40px; maydon yozuvi 16px (kichigida iPhone sahifani kattalashtirib yuboradi); Esc/F-tugma izohlari yashirin |
 
 ### 8.1. Telefondagi kassa (`apps/pos/src/ui/phone.tsx`)

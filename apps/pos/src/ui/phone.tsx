@@ -8,8 +8,13 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { CartLine, ProductView, Quote, QuotedLine } from './api.ts';
 import type { MenuItem } from './menus.tsx';
 
-/** Telefon: tik (≤ 640px) yoki yotqizilgan (sensorli, balandligi ≤ 500px). */
-export const PHONE_UI = `${PHONE}, (max-height: 500px) and (pointer: coarse)`;
+/**
+ * Telefon: tik (≤ 640px) yoki yotqizilgan (sensorli, EKRAN balandligi ≤ 500px).
+ * `max-device-height` — ekranning o'zi, oyna emas: ekran klaviaturasi ochilganda oyna balandligi kichrayadi, ekranniki esa yo'q.
+ * `max-height` bilan planshetda (Tab A7, yotiq — 800px) klaviatura ochilishi bilan kassa telefon ko'rinishiga o'tib, maydon qayta
+ * chizilar va klaviatura darhol yopilib qolardi (2026-12-19). base.css dagi @media bilan bir xil bo'lishi shart.
+ */
+export const PHONE_UI = `${PHONE}, (max-device-height: 500px) and (pointer: coarse)`;
 
 const PATHS = {
   menu: 'M4 7h16M4 12h16M4 17h16',

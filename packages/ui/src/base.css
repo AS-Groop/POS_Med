@@ -317,8 +317,9 @@ pre.receipt { font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; 
   .table[data-cards][data-wide] > tbody > tr > td[data-cell=action]:empty { display: none; }
 }
 
-/* Telefon, tik va yotiq (yotiqda balandlik kam — asosiy tugma ekrandan chiqib ketmasin) */
-@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+/* Telefon, tik va yotiq (yotiqda balandlik kam — asosiy tugma ekrandan chiqib ketmasin).
+   max-device-height — ekran balandligi: planshetda klaviatura ochilganda bu qoida yoqilib ketmasligi kerak (phone.tsx, PHONE_UI). */
+@media (max-width: 640px), (max-device-height: 500px) and (pointer: coarse) {
   /* Oyna — butun ekran: sarlavha va tugmalar doim ko'rinib turadi */
   .modal-backdrop { padding: 0; overflow: hidden; }
   .modal, .modal.wide { display: flex; flex-direction: column; max-width: none; height: 100dvh; border-radius: 0; }
